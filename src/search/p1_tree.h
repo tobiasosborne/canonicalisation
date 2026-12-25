@@ -93,6 +93,11 @@ void canon_p1_search_init(canon_p1_search *s);
 /* Release all storage; valid on an initialised or failed state. */
 void canon_p1_search_free(canon_p1_search *s);
 
+/* Spec 7.3: reconstruct the one trace and return x and id. The caller must
+ * have proved that every generator of G fixes x. No certificate is emitted. */
+canon_status canon_p1_singleton_image(canon_p1_search *s, const canon_group *g,
+                                      const canon_root *x);
+
 /* spec 7.1-7.2: run the P1 tree for the root x under g (same degree n), keeping the least key
  * (complete trace, CDAG-2 bytes of x^t_L), compared trace first, each by unsigned byte order
  * with a proper prefix smaller; among the explored leaves attaining that key, the

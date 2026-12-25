@@ -351,6 +351,74 @@ static canon_status decide_before(canon_p1_search *s, uint32_t depth, const uint
     return CANON_COMPLETE;
 }
 
+static uint32_t target_cell(const canon_partition *p)
+{
+    /* spec 7.1: "choose cell minimising (cell size, cell position), among size > 1" */
+    uint32_t target = UINT32_MAX, best_size = UINT32_MAX;
+    for (uint32_t i = 0; i < p->cells; ++i) {
+        uint32_t size = canon_partition_cell_size(p, i);
+        if (size > 1 && size < best_size) {
+            best_size = size;
+            target = i;
+        }
+    }
+    return target;
+}
+
+/* Spec 7.3, 11.1: on the proved A = G route the image is x and the least
+ * witness is id. Reconstruct the mandatory P1 trace without a tree search.
+ * After the last G sweep the target cell lies in one orbit of G_F, where F
+ * contains every individualised atom. Thus any two children are related by a
+ * prefix-fixing automorphism of x and have the same set of keys. See
+ * docs/pruning-rules.md, singleton-orbit lemma. No CERT-0 run uses this path. */
+canon_status canon_p1_singleton_image(canon_p1_search *s, const canon_group *g,
+                                      const canon_root *x)
+{
+    if (g->degree != x->n) {
+        return CANON_INVALID_INPUT;
+    }
+    canon_status st = prepare(s, x);
+    if (st != CANON_COMPLETE) {
+        return st;
+    }
+    s->cert = NULL;
+    s->prune = s->implicit = s->have_best = false;
+    s->nodes = s->leaves = s->images = s->pruned = s->explored = 0;
+    s->implicit_candidates = s->implicit_inserted = 0;
+    s->fixing = g->gens.count;
+    memset(&s->sym.stats, 0, sizeof s->sym.stats);
+    canon_buf_truncate(&s->best_trace, 0);
+    canon_buf_truncate(&s->best_bytes, 0);
+    canon_p1_initial(&s->part, x, &s->scratch);
+    for (uint32_t depth = 0;; ++depth) {
+        ++s->nodes; /* actual trace tokens; this root shortcut costs no quota */
+        st = canon_p1_refine_node(&s->part, g, x, depth, &s->best_trace, &s->scratch, NULL);
+        if (st != CANON_COMPLETE) {
+            return st;
+        }
+        if (canon_partition_is_discrete(&s->part)) {
+            break;
+        }
+        const uint32_t target = target_cell(&s->part);
+        const uint32_t a = s->part.lab[s->part.start[target]];
+        ++s->explored;
+        canon_partition_individualise(&s->part, target, a);
+    }
+    ++s->leaves;
+    st = canon_p1_trace_leaf(&s->best_trace);
+    if (st == CANON_COMPLETE) {
+        st = canon_root_stream_write(x, &s->best_bytes);
+    }
+    if (st == CANON_COMPLETE) {
+        ++s->images;
+        for (uint32_t i = 0; i < x->n; ++i) {
+            s->best_t[i] = i;
+        }
+        s->have_best = true;
+    }
+    return st;
+}
+
 /* spec 7.1: one node of the tree; the partition on entry is the node's partition before
  * refinement.  Recursion depth is bounded by the number of individualisations, at most n - 1
  * (spec 7.2 termination). */
@@ -392,15 +460,7 @@ static canon_status visit(canon_p1_search *s, const canon_group *g, const canon_
         canon_buf_truncate(&s->trace, mark);
         return st;
     }
-    /* spec 7.1: "choose cell minimising (cell size, cell position), among size > 1" */
-    uint32_t target = UINT32_MAX, best_size = UINT32_MAX;
-    for (uint32_t i = 0; i < s->part.cells; ++i) {
-        uint32_t size = canon_partition_cell_size(&s->part, i);
-        if (size > 1 && size < best_size) {
-            best_size = size;
-            target = i;
-        }
-    }
+    const uint32_t target = target_cell(&s->part);
     uint32_t *snap = NULL;
     st = snapshot_slot(s, depth, &snap);
     if (st != CANON_COMPLETE) {

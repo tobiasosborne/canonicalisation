@@ -63,3 +63,22 @@ Trace-prefix domination, bound pruning and exact state equality with transport (
 ## 4. Checker rule
 
 Certificate v0 (`src/search/certificate.h`, `checker/README.md`) records, for every pruned child `b`, its representative `b'` and an index into the certificate's automorphism table. The checker (`checker/cc_check.c`, rule 5) verifies that `b'` is an explored child of the same node, that the named automorphism `a` is a member of `G` fixing `x` (rule 2, by its own sift and action), that `a` fixes the node's prefix pointwise and that `b'^a = b`. The lemma then applies with that `a`, so the checker's minimum over the explored leaves is the canonical image. The checker does not need `A_known`, the orbit computation, the chain of `A_S` or the source of an automorphism: one automorphism per pruned child suffices, under either pruning policy. What the checker does not re-derive is which of the two pruning policies produced the tree: it accepts a header naming `0x0002` or `0x0003` for any correctly justified pruned tree, and checks the node count against the records and, for `0x0001`, that nothing was pruned.
+
+## 5. Singleton-orbit trace reconstruction (§§7.1–7.3, 11.1)
+
+The signed generator shortcut has already checked that every generator fixes the
+object. Hence **A = G**. For a nonzero sign it still owes the P1 trace. At a node,
+let F be the list of singletons in the final no-change sweep. It includes the
+individualised prefix. The G stage pulls back the orbits of G_M along u with
+F^u = M. Each target cell lies inside one orbit of the pointwise stabiliser G_F.
+Indeed if u[b] and u[c] are in the same orbit via h in G_M, then u h u⁻¹ fixes
+F and maps b to c. This is a prefix-fixing automorphism because A = G. By §2
+above every child has the same set of leaf keys. Repeat at each depth. Any
+root-to-leaf path gives the unique trace and the image is x. Identity is the
+least solution and occurs as a leaf witness by applying t_L to L.
+
+The signed shortcut writes every token along one path, including every last
+no-change sweep. The counters record the physical trace construction, while
+§11.1 charges zero search visits for this root shortcut. An odd generator still
+uses the one-sided zero route. This rule produces no CERT-0 records and never
+substitutes for an unknown stabiliser or for enumerating predicate solutions.

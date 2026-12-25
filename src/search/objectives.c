@@ -550,8 +550,19 @@ static canon_status signed_nonzero(canon_obj_search *s, canon_p1_search *p1, con
 {
     /* spec 8.4: "run/finish P1 for c=x^t, and return s=chi(t), so [x]=s[c].  If p and q reach
      * c, p q^-1 in A makes their signs equal." */
-    canon_status st = run_p1(s, p1, g, x, quota);
-    if (st == CANON_COMPLETE && deterministic) {
+    canon_status st;
+    if (even) {
+        /* Spec 7.3: A = G has been proved by exact action on the generators.
+         * The identity is already the least witness in the entire group. */
+        st = canon_p1_singleton_image(p1, g, x);
+        s->stats.p1_nodes = p1->nodes;
+        if (st == CANON_COMPLETE && x->n > 0) {
+            memcpy(s->best, p1->best_t, (size_t)x->n * sizeof *s->best);
+        }
+    } else {
+        st = run_p1(s, p1, g, x, quota);
+    }
+    if (st == CANON_COMPLETE && deterministic && !even) {
         /* spec 3 deterministic witness (M0a, docs/slices/M0a.md 2.4): the least element of
          * A t, A complete on this route; chi is constant on A t since A is even, and the sign
          * is read off the new t below all the same */

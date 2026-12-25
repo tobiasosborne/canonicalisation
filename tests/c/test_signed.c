@@ -964,6 +964,29 @@ static void graphs_and_errors(void)
     r1 = solve(NULL, g, empty, S, 1, 0, &st);
     CHECK(st == CANON_COMPLETE && sign_of(r1) == 0);
     canon_result_release(r1);
+    /* Spec 7.3, 11.1: A = G, all generators even. Reconstruct the same full
+     * trace as an unpruned traversal, even with quota one (T3-000535). */
+    for (int b = 0; b < 2; ++b) {
+        const uint32_t generators[] = {1, 0, 2, 3, 4, 1, 2, 3, 4, 0};
+        const int8_t positive[] = {1, 1};
+        canon_group *even = signed_group(b, 5, generators, 2, positive);
+        canon_object *none = subset_of(5, NULL, 0);
+        r1 = solve(NULL, even, none, S, 1, 0, &st);
+        CHECK(st == CANON_COMPLETE && sign_of(r1) == 1);
+        r2 = solve(NULL, even, none, CANON_OBJECTIVE_CANONICAL_IMAGE, 0, 0, &st);
+        CHECK(st == CANON_COMPLETE && same(canon_result_trace, r1, r2) &&
+              same(canon_result_bytes, r1, r2));
+        canon_metrics metrics;
+        CHECK(canon_result_metrics(r1, &metrics) == CANON_COMPLETE);
+        CHECK(metrics.signed_fast_path && metrics.singleton_orbit && metrics.p1_nodes == 5 &&
+              metrics.p1_leaves == 1 && metrics.enumeration_visits == 0);
+        bool valid = false;
+        CHECK(canon_result_verify_witness(r1, &valid) == CANON_COMPLETE && valid);
+        canon_result_release(r2);
+        canon_result_release(r1);
+        canon_object_release(none);
+        canon_group_release(even);
+    }
     /* output bound: the exact stream length (33 bytes for one atom) */
     r1 = solve(NULL, g, x, S, 0, 33, &st);
     CHECK(st == CANON_COMPLETE);
