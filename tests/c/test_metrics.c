@@ -111,7 +111,7 @@ static void golden_counters(void)
     canon_capacity tight = {0, 0, 1, 0, 0, 0, 0, CANON_WORK_POLICY_UNPRUNED, 0};
     CHECK(run(ws, g, empty, NULL, CANON_OBJECTIVE_CANONICAL_IMAGE, CANON_PROFILE_P1, NULL, &tight,
               &m) == CANON_CAPACITY_LIMIT);
-    CHECK(m.planned_bytes > 0 && m.p1_nodes == 1 && m.output_bytes == 0); /* the root was visited */
+    CHECK(m.planned_bytes > 0 && m.p1_nodes == 1 && !m.root_discrete && m.output_bytes == 0); /* the root was visited */
     /* spec 11.1 admission: a budget below the plan refuses the problem before any search */
     canon_capacity small = {0, 0, 0, 0, 0, 0, 0, 0, 1};
     canon_problem *p = NULL;
@@ -600,10 +600,68 @@ static void review(void)
     canon_group_release(c9);
 }
 
+/* Spec 3, 8.1-4, 11.1: a quota below |G| cannot fit even the leaves of a
+ * mandatory enumeration. An ANY transporter can still stop on the identity,
+ * and a signed singleton orbit has no enumeration at all. */
+static void mandatory_traversal(void)
+{
+    const uint32_t generators[] = {1, 2, 0, 1, 0, 2};
+    const int8_t signs[] = {1, -1};
+    const uint32_t rho[] = {0, 1, 2};
+    const canon_objective objectives[] = {
+        CANON_OBJECTIVE_CANONICAL_IMAGE, CANON_OBJECTIVE_LEX_MIN_IMAGE,
+        CANON_OBJECTIVE_TRANSPORTER_ONE, CANON_OBJECTIVE_STABILISER,
+        CANON_OBJECTIVE_CANONICAL_LABELING_COSET, CANON_OBJECTIVE_TRANSPORTER_COSET,
+        CANON_OBJECTIVE_SIGNED_CANONICAL_IMAGE};
+    canon_workspace *ws = NULL;
+    canon_group *g = NULL, *sg = NULL;
+    canon_object *x = NULL, *empty = NULL;
+    CHECK(canon_workspace_create(ctx, &ws) == CANON_COMPLETE);
+    CHECK(canon_group_create(ctx, 3, generators, 2, &g) == CANON_COMPLETE);
+    CHECK(canon_group_create_signed(ctx, 3, generators, 2, signs, &sg) == CANON_COMPLETE);
+    CHECK(canon_object_create_subset(ctx, 3, rho, 1, &x) == CANON_COMPLETE);
+    CHECK(canon_object_create_subset(ctx, 3, NULL, 0, &empty) == CANON_COMPLETE);
+    canon_capacity cap = {.max_search_nodes = 5, .work_policy = CANON_WORK_POLICY_UNPRUNED};
+    canon_metrics m;
+    CHECK(run(ws, g, x, x, CANON_OBJECTIVE_TRANSPORTER_ONE, CANON_PROFILE_NO_TREE, NULL, &cap,
+              &m) == CANON_COMPLETE);
+    CHECK(m.enumeration_visits == 3 && m.enumeration_leaves == 1);
+    for (size_t i = 0; i < sizeof objectives / sizeof *objectives; ++i) {
+        const canon_objective o = objectives[i];
+        const bool labeling = o == CANON_OBJECTIVE_CANONICAL_LABELING_COSET;
+        const bool signed_image = o == CANON_OBJECTIVE_SIGNED_CANONICAL_IMAGE;
+        const bool p1 = o == CANON_OBJECTIVE_CANONICAL_IMAGE || labeling || signed_image;
+        const bool target = o == CANON_OBJECTIVE_TRANSPORTER_ONE ||
+                            o == CANON_OBJECTIVE_TRANSPORTER_COSET;
+        const canon_problem_options det = {CANON_WITNESS_DETERMINISTIC, labeling ? rho : NULL, false};
+        CHECK(run(ws, signed_image ? sg : g, x, target ? x : NULL, o,
+                  p1 ? CANON_PROFILE_P1 : CANON_PROFILE_NO_TREE, &det, &cap, &m) ==
+              CANON_CAPACITY_LIMIT);
+        CHECK(m.enumeration_visits == 0 && m.p1_nodes == 0 && m.output_bytes == 0 &&
+              !m.root_discrete && !m.singleton_orbit);
+    }
+    const canon_problem_options det = {CANON_WITNESS_DETERMINISTIC, NULL, false};
+    CHECK(run(ws, sg, empty, NULL, CANON_OBJECTIVE_SIGNED_CANONICAL_IMAGE, CANON_PROFILE_P1,
+              &det, &cap, &m) == CANON_COMPLETE);
+    CHECK(m.signed_fast_path && m.enumeration_visits == 0);
+    cap.max_search_nodes = 10; /* 1 + 3 + 6 visits exactly */
+    CHECK(run(ws, g, x, NULL, CANON_OBJECTIVE_STABILISER, CANON_PROFILE_NO_TREE, NULL, &cap,
+              &m) == CANON_COMPLETE && m.enumeration_visits == 10);
+    cap.max_search_nodes = 9;
+    CHECK(run(ws, g, x, NULL, CANON_OBJECTIVE_STABILISER, CANON_PROFILE_NO_TREE, NULL, &cap,
+              &m) == CANON_CAPACITY_LIMIT && m.enumeration_visits == 9);
+    canon_object_release(x);
+    canon_object_release(empty);
+    canon_group_release(g);
+    canon_group_release(sg);
+    canon_workspace_release(ws);
+}
+
 int main(void)
 {
     CHECK(canon_context_create(NULL, &ctx) == CANON_COMPLETE);
     golden_counters();
+    mandatory_traversal();
     boundary_and_presentation();
     ledger_overhead();
     ledger();

@@ -727,6 +727,11 @@ static canon_status signed_image(canon_obj_search *s, canon_p1_search *p1, const
         }
         return st;
     }
+    /* Spec 3, 8.1, 8.4, 11.1: outside the singleton orbit the deterministic
+     * route always exhausts G, including on an odd hit. Each leaf costs a visit. */
+    if (deterministic && g->ops->order(g) > quota) {
+        return CANON_CAPACITY_LIMIT;
+    }
     /* spec 8.4 reference algorithm: "enumerate the stabiliser as in §8.2, stopping immediately
      * if an odd witness is verified.  Otherwise exhaustion gives complete A; check chi=+1 on
      * its generators, run/finish P1".  SIGN-COVER is open: the nonzero route always completes

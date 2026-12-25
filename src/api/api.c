@@ -1148,7 +1148,7 @@ static void metrics_p1(canon_metrics *m, const canon_p1_search *s, const canon_g
     m->implicit_candidates = s->implicit_candidates;
     m->implicit_inserted = s->implicit_inserted;
     m->stabiliser_rebases = s->sym.stats.rebases;
-    m->root_discrete = s->nodes == 1u;   /* spec 7.3: the root was a leaf */
+    m->root_discrete = s->nodes == 1u && s->leaves == 1u; /* spec 7.3: root was a leaf */
     /* spec 7.3: every generator fixes x (decided before the root is visited, so only for a
      * run that reached the root) */
     m->singleton_orbit = s->nodes > 0u && s->fixing == g->gens.count;
@@ -1305,6 +1305,27 @@ static canon_status solve_enumeration(canon_workspace *ws, const canon_problem *
     return finish_result(problem, st, &a, out);
 }
 
+/* Spec 3, 8.1-2, 11.1: every *complete* reference traversal of G visits at least
+ * |G| leaves.  A deterministic transporter (and either transporter-coset mode)
+ * exhausts G on a miss, or enumerates the whole stabiliser search after a hit.
+ * The signed exception can be decided only after the generator test in signed_image.
+ * A failed bound proves capacity, never absence of solutions. */
+static bool needs_full_enumeration(const canon_problem *problem)
+{
+    switch (problem->objective) {
+    case CANON_OBJECTIVE_CANONICAL_IMAGE:
+    case CANON_OBJECTIVE_TRANSPORTER_ONE:
+        return problem->witness_mode == CANON_WITNESS_DETERMINISTIC;
+    case CANON_OBJECTIVE_LEX_MIN_IMAGE:
+    case CANON_OBJECTIVE_STABILISER:
+    case CANON_OBJECTIVE_CANONICAL_LABELING_COSET:
+    case CANON_OBJECTIVE_TRANSPORTER_COSET:
+        return true;
+    default:
+        return false;
+    }
+}
+
 canon_status canon_solve(canon_workspace *workspace, const canon_problem *problem,
                          canon_result **out)
 {
@@ -1317,6 +1338,13 @@ canon_status canon_solve(canon_workspace *workspace, const canon_problem *proble
     }
     /* Objective, profile, encoding, order, target and degrees were validated once, in
      * canon_problem_create_with_options; a problem is immutable, so they are not re-checked. */
+    if (needs_full_enumeration(problem) &&
+        problem->group->ops->order(problem->group) > problem->capacity.max_search_nodes) {
+        answer a = {0};
+        metrics_begin(&a.metrics, problem, workspace);
+        metrics_end(&a.metrics);
+        return finish_result(problem, CANON_CAPACITY_LIMIT, &a, out);
+    }
     if (problem->objective == CANON_OBJECTIVE_CANONICAL_IMAGE) {
         return solve_canonical(workspace, problem, out);
     }
