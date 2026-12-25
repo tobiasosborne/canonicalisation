@@ -109,7 +109,7 @@ if(Python3_Interpreter_FOUND)
   # checks and the golden/hexdump files need no binary at all).
   add_test(NAME review_checks
     COMMAND ${Python3_EXECUTABLE} ${CMAKE_SOURCE_DIR}/checks/review_checks.py)
-  foreach(py test_golden_vectors test_hexdump_stream test_compare test_refs)
+  foreach(py test_golden_vectors test_hexdump_stream test_compare test_refs test_refgate)
     add_test(NAME ${py}
       COMMAND ${Python3_EXECUTABLE} ${CMAKE_SOURCE_DIR}/tests/python/${py}.py)
     set_tests_properties(${py} PROPERTIES ENVIRONMENT "${CANON_E2E_ENV}")

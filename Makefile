@@ -57,7 +57,7 @@ FORMAT_FILES = $(shell find include src checker tests/c tools -name '*.c' -o -na
 FUZZ     = $(BUILD)/fuzz_cdag_decode $(BUILD)/fuzz_checker
 FUZZ_ITER ?= 2000
 
-.PHONY: all test check format clean corpus fuzz
+.PHONY: all test check format clean corpus fuzz refgate refgate-live
 all: $(LIB) $(CHECKER) $(CLI) $(TESTS) $(FUZZ)
 
 $(BUILD)/%.o: %.c
@@ -119,6 +119,14 @@ corpus:
 	nice -n 19 python3 tools/gen_cases.py --tier T2 --seed 20261013 --count 200 --out refs/vectors/generated/T2-seed20261013-count200.json
 	nice -n 19 python3 tools/gen_cases.py --tier T3 --seed 20261013 --count 50 --out refs/vectors/generated/T3-seed20261013-count50.json
 	nice -n 19 python3 tools/gen_cases.py --check-manifest refs/vectors/generated/MANIFEST.json
+
+# S9: replay against the independently sealed Julia records. The short sample
+# already runs with make check. Only the live variant needs Julia.
+refgate: $(CLI) corpus
+	nice -n 19 python3 tools/refgate.py --full --cli $(abspath $(CLI))
+
+refgate-live: $(CLI) corpus
+	nice -n 19 python3 tools/refgate.py --full --live --cli $(abspath $(CLI))
 
 format:
 	@if command -v clang-format >/dev/null 2>&1; then \
