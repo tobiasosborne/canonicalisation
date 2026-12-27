@@ -1,0 +1,126 @@
+# Canonicalisation
+
+Find the least representative of a mathematical object under its allowed
+symmetries. Return the moves that take it there and enough evidence for an
+independent checker to verify the answer.
+
+[Run the example](#three-wires-two-answers) · [Rust API](src/lib.rs) ·
+[Proof index](docs/proofs/README.md) · [File formats](docs/protocol.md) ·
+[Algorithm roadmap](docs/plan.md)
+
+The first working domain is **signed words**. A move can permute positions,
+rename labels and change sign, all at once. This covers the wiring between
+two sets of ports. The long-term goal is to **generate inequivalent tensor
+contractions and Feynman diagrams directly**, with exact multiplicities,
+signs and residual symmetries.
+
+## Three wires, two answers
+
+Connect three ports on the left to three on the right. Encode a wiring by
+listing the right-hand partners in left-hand order. For example, `[2, 0, 1]`
+connects left port 0 to right port 2.
+
+- In [the scalar sunset example](examples/sunset.action), each end can
+  freely exchange its three internal ports. There are six distinct wirings.
+  Separately, six of the 36 pairs of local permutations fix the identity
+  wiring. These six automorphisms give the familiar weight $1/6$ with
+  individually fixed external legs and factorial-normalised scalar vertices.
+- In [the antisymmetric example](examples/antisymmetric.action), each
+  left-hand swap changes sign. Swap the first two positions, then exchange
+  labels 0 and 1. The wiring returns to itself with opposite sign. Thus a
+  contraction $A_{aijk}B_b{}^{ijk}$ with these antisymmetric and symmetric
+  triples vanishes over the rationals.
+
+[Lean checks all four choices of endpoint signs](lean/Canon/ThreeLines.lean)
+and independently counts the scalar stabiliser. General diagram parsing and
+automorphism-group computation are [planned](docs/plan.md#1-compute-stabilisers-and-orders).
+
+### Run it
+
+Use Rust 1.85+ with Cargo, GNU Make and [elan](https://github.com/leanprover/elan).
+The [Lean version](lean/lean-toolchain) is pinned. Both implementations use
+only their respective standard libraries.
+
+```sh
+make demo
+```
+
+```text
+sunset            verified + [0, 1, 2] (6 signed states)
+antisymmetric     verified 0 [0, 1, 2] (12 signed states)
+negative          verified - [0, 1] (2 signed states)
+```
+
+Inspect `target/demo/antisymmetric.orbit`. Its last two lines are the
+two cancellation witnesses. `word 0` is the empty path. `opposite 2 0 2`
+applies generators 0 and 2, in that order.
+
+To run either producer against the same checker after `make build`,
+
+```sh
+target/debug/canon examples/negative.action 2 > target/rust.orbit
+lean/.lake/build/bin/canon-reference examples/negative.action 2 > target/lean.orbit
+lean/.lake/build/bin/canon-check examples/negative.action target/rust.orbit
+lean/.lake/build/bin/canon-check examples/negative.action target/lean.orbit
+```
+
+The numeric argument limits distinct signed states, including the initial
+state. When the orbit exceeds the budget, the command fails without a
+partial answer. A sign of `0` certifies cancellation. A unique sign leaves
+open vanishing by other identities.
+
+## From Rust
+
+```rust
+use canonicalisation::{Generator, Sign, canonicalise};
+
+let swap = Generator {
+    negative: true,
+    positions: vec![1, 0],
+    labels: vec![0, 1],
+};
+let result = canonicalise(&[1, 0], 2, &[swap], 2).unwrap();
+assert_eq!(result.word(), &[0, 1]);
+assert_eq!(result.sign(), Sign::Negative);
+assert_eq!(result.transporter(), vec![0]);
+```
+
+A generator reads `x[positions[i]]` and maps that label through `labels`.
+The sign bit accumulates by XOR. Paths use zero-based generator indices.
+The result exposes the discovery tree and, for cancellation, a second
+transporter. Run `cargo doc --open --no-deps` for the full API.
+
+## Design and verification
+
+**Rust owns performance.** The library validates bijections, searches
+distinct signed states in FIFO order and records a parent and generator
+for each discovery. It never needs a machine-sized group order. A large
+orbit still costs one stored state per signed image. This is the exact
+small-instance baseline for future algorithms.
+
+**Lean owns the mathematical contract.** [The reference solver](lean/Canon/Solve.lean)
+has proofs of success, invalid input and exhaustion. [The independent
+checker](lean/Canon/Verify.lean) reconstructs states, checks closure under
+every generator, and verifies minimality, signs and transporters. Its
+input is the caller's problem together with the proposed certificate.
+
+The proofs concern typed Lean values. Rust's implementation, text parsing
+and native code generation have separate testing boundaries. The checker
+can validate a particular Rust result without trusting how Rust found it.
+See the [proof index](docs/proofs/README.md) for all assumptions and
+the corresponding structured mathematical arguments.
+
+| Command | Purpose |
+|---|---|
+| `make check` | Format, lint, test, build proofs, audit axioms and compare both producers with an independent Python group enumeration |
+| `make replay` | Replay the library and dependencies in a fresh Lean kernel environment |
+| `cargo bench --locked --bench orbit` | Measure five Rust workloads and write per-batch CSV to stdout |
+
+Full checks also require Python 3.10+, rustfmt and Clippy. See
+[contributing](CONTRIBUTING.md) for the proof standard and measurements.
+
+## Project history
+
+The [original project](archive/README.md) is preserved under `archive/v1`.
+It is outside the active build. This project retains the
+[GNU Affero General Public License, version 3 or later](LICENSE).

@@ -1,0 +1,19 @@
+[package]
+name = "canonicalisation"
+version = "0.1.0"
+edition = "2024"
+rust-version = "1.85"
+description = "Exact signed word canonicalisation with replayable orbit certificates"
+repository = "https://github.com/tobiasosborne/canonicalisation"
+include = ["/src/**", "/README.md", "/LICENSE", "/examples/*.action", "/tests/*.rs", "/benches/*.rs"]
+license = "AGPL-3.0-or-later"
+
+[lints.rust]
+unsafe_code = "forbid"
+
+[profile.release]
+overflow-checks = true
+
+[[bench]]
+name = "orbit"
+harness = false

@@ -1,0 +1,18 @@
+name = "canonicalisation"
+version = "0.1.0"
+defaultTargets = ["Canon", "canon-check", "canon-reference"]
+
+[leanOptions]
+autoImplicit = false
+warningAsError = true
+
+[[lean_lib]]
+name = "Canon"
+
+[[lean_exe]]
+name = "canon-check"
+root = "Main"
+
+[[lean_exe]]
+name = "canon-reference"
+root = "Reference"
