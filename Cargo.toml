@@ -5,7 +5,7 @@ edition = "2024"
 rust-version = "1.85"
 description = "Exact signed word canonicalisation with replayable orbit certificates"
 repository = "https://github.com/tobiasosborne/canonicalisation"
-include = ["/src/**", "/README.md", "/LICENSE", "/examples/*.action", "/tests/*.rs", "/benches/*.rs"]
+include = ["/src/**", "/README.md", "/LICENSE", "/examples/*.action", "/examples/*.rs", "/tests/*.rs", "/benches/*.rs"]
 license = "AGPL-3.0-or-later"
 
 [lints.rust]

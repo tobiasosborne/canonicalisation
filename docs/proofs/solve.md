@@ -55,7 +55,13 @@ the [finite cover](existence.md) has length $2m^n$. Any duplicate-free
 list of reachable states is contained in the cover, so has length at most
 $2m^n$. If $B$ is at least this large then $D(P,B)$ is false. Apply ⟨1⟩3.
 
-**⟨1⟩5. QED.** The bound counts possible states. The algorithm allocates
+**⟨1⟩5. Read the exact threshold from any verified certificate**
+(`Verified.exhausted_iff`). Write $X$ for its distinct list. If the
+budget is less than $|X|$, use $X$ as a witness to $D(P,B)$. Conversely
+any witness is a duplicate-free subset of $X$, so $B<|X|$. Step ⟨1⟩3
+and the tree length equation yield exhaustion iff $B<|E|+1$.
+
+**⟨1⟩6. QED.** The bound counts possible states. The algorithm allocates
 as it discovers them. Termination follows from finite [validation](action.md),
 fuel-bounded [search and edge reconstruction](search.md), and finite
 [minimum and path extraction](extract.md).

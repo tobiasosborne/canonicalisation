@@ -4,8 +4,11 @@
 //! caller supplies a bound on the number of distinct signed states, including
 //! the input. A successful result includes discovery edges that replay the orbit.
 
+pub mod analysis;
+pub mod group;
+
 use std::cmp::Ordering;
-use std::collections::{HashMap, VecDeque, hash_map::Entry};
+use std::collections::{HashSet, VecDeque};
 use std::fmt;
 use std::rc::Rc;
 
@@ -259,81 +262,137 @@ pub fn canonicalise(
     state_budget: usize,
 ) -> Result<Canonicalisation, CanonicalisationError> {
     validate_action(input, label_count, generators)?;
-    let budget_error = CanonicalisationError::StateBudgetExceeded { state_budget };
+    let limit = CanonicalisationError::StateBudgetExceeded { state_budget };
     if state_budget == 0 {
-        return Err(budget_error);
+        return Err(limit);
     }
 
-    let root = SignedState {
-        word: Rc::from(input),
-        negative: false,
-    };
-    let mut least_word = Rc::clone(&root.word);
-    let mut least_states = [Some(0), None];
-    let mut seen = HashMap::from([(root.clone(), ())]);
-    let mut queue = VecDeque::from([(0, root)]);
-    let mut discovery_edges = Vec::new();
-
-    while let Some((parent, state)) = queue.pop_front() {
-        for (generator_index, generator) in generators.iter().enumerate() {
-            let next = state.apply(generator);
-            let Entry::Vacant(entry) = seen.entry(next.clone()) else {
-                continue;
-            };
-            let index = discovery_edges.len() + 1;
-            if index == state_budget {
-                return Err(budget_error);
+    // A word fixed by every generator has at most two signed states.
+    let mut best = Best::new(input);
+    let mut edges = Vec::new();
+    if generators.iter().all(|g| g.fixes(input)) {
+        if let Some(generator) = generators.iter().position(|g| g.negative) {
+            if state_budget == 1 {
+                return Err(limit);
             }
-            entry.insert(());
-            discovery_edges.push(DiscoveryEdge {
-                parent,
-                generator: generator_index,
+            edges.push(DiscoveryEdge {
+                parent: 0,
+                generator,
             });
+            best.states[1] = Some(1);
+        }
+        return Ok(best.finish(edges));
+    }
 
-            let parity = usize::from(next.negative);
-            match next.word.cmp(&least_word) {
-                Ordering::Less => {
-                    least_word = Rc::clone(&next.word);
-                    least_states = [None, None];
-                    least_states[parity] = Some(index);
-                }
-                Ordering::Equal => least_states[parity] = Some(index),
-                Ordering::Greater => {}
+    let mut next = vec![0; input.len()];
+    if let [generator] = generators {
+        // Injectivity forces the first repetition to be the *signed* root.
+        let mut current = input.to_vec();
+        let mut negative = false;
+        loop {
+            generator.apply_into(&current, &mut next);
+            negative ^= generator.negative;
+            if !negative && next == input {
+                break;
             }
-            queue.push_back((index, next));
+            let index = edges.len() + 1;
+            if index == state_budget {
+                return Err(limit);
+            }
+            edges.push(DiscoveryEdge {
+                parent: index - 1,
+                generator: 0,
+            });
+            best.observe(&next, negative, index);
+            std::mem::swap(&mut current, &mut next);
+        }
+        return Ok(best.finish(edges));
+    }
+
+    // Splitting the seen set by parity admits borrowed slice lookups.
+    // Allocate one shared word only when a new state is discovered.
+    let root: Rc<[usize]> = Rc::from(input);
+    let mut seen = [HashSet::from([Rc::clone(&root)]), HashSet::new()];
+    let mut queue = VecDeque::from([(0, root, false)]);
+    while let Some((parent, word, phase)) = queue.pop_front() {
+        for (i, generator) in generators.iter().enumerate() {
+            generator.apply_into(&word, &mut next);
+            let negative = phase ^ generator.negative;
+            let states = &mut seen[usize::from(negative)];
+            if states.contains(next.as_slice()) {
+                continue;
+            }
+            let index = edges.len() + 1;
+            if index == state_budget {
+                return Err(limit);
+            }
+            let child: Rc<[usize]> = Rc::from(next.as_slice());
+            states.insert(Rc::clone(&child));
+            edges.push(DiscoveryEdge {
+                parent,
+                generator: i,
+            });
+            best.observe(&next, negative, index);
+            queue.push_back((index, child, negative));
+        }
+    }
+    Ok(best.finish(edges))
+}
+
+impl Generator {
+    fn fixes(&self, input: &[usize]) -> bool {
+        self.positions
+            .iter()
+            .zip(input)
+            .all(|(&i, &v)| self.labels[input[i]] == v)
+    }
+
+    fn apply_into(&self, input: &[usize], output: &mut [usize]) {
+        for (dst, &src) in output.iter_mut().zip(&self.positions) {
+            *dst = self.labels[input[src]];
+        }
+    }
+}
+
+/// At least one of the two indices always witnesses the current least word.
+struct Best {
+    word: Vec<usize>,
+    states: [Option<usize>; 2],
+}
+
+impl Best {
+    fn new(input: &[usize]) -> Self {
+        Self {
+            word: input.to_vec(),
+            states: [Some(0), None],
         }
     }
 
-    let (sign, state, opposite_state) = match least_states {
-        [Some(positive), Some(negative)] => (Sign::Zero, positive, Some(negative)),
-        [Some(positive), None] => (Sign::Positive, positive, None),
-        [None, Some(negative)] => (Sign::Negative, negative, None),
-        [None, None] => unreachable!("at least the input is reachable"),
-    };
-    Ok(Canonicalisation {
-        word: least_word.to_vec(),
-        sign,
-        state,
-        opposite_state,
-        discovery_edges,
-    })
-}
+    fn observe(&mut self, word: &[usize], negative: bool, index: usize) {
+        match word.cmp(&self.word) {
+            Ordering::Less => {
+                self.word.copy_from_slice(word);
+                self.states = [None, None];
+            }
+            Ordering::Equal => {}
+            Ordering::Greater => return,
+        }
+        self.states[usize::from(negative)] = Some(index);
+    }
 
-#[derive(Clone, Eq, Hash, PartialEq)]
-struct SignedState {
-    word: Rc<[usize]>,
-    negative: bool,
-}
-
-impl SignedState {
-    fn apply(&self, generator: &Generator) -> Self {
-        Self {
-            word: generator
-                .positions
-                .iter()
-                .map(|&position| generator.labels[self.word[position]])
-                .collect(),
-            negative: self.negative ^ generator.negative,
+    fn finish(self, discovery_edges: Vec<DiscoveryEdge>) -> Canonicalisation {
+        let (sign, state, opposite_state) = match self.states {
+            [Some(positive), Some(negative)] => (Sign::Zero, positive, Some(negative)),
+            [Some(positive), None] => (Sign::Positive, positive, None),
+            [None, Some(negative)] => (Sign::Negative, negative, None),
+            [None, None] => unreachable!("at least the input is reachable"),
+        };
+        Canonicalisation {
+            word: self.word,
+            sign,
+            state,
+            opposite_state,
+            discovery_edges,
         }
     }
 }

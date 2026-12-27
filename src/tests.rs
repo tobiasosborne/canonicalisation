@@ -268,3 +268,41 @@ fn replay_step((word, negative): &State, generator: &Generator) -> State {
     }
     (next, *negative != generator.negative)
 }
+
+#[test]
+fn odd_cycle_requires_a_second_lap_even_when_the_word_returns() {
+    // Words repeat after three applications. Signed states repeat after six.
+    let rotate = generator(true, &[1, 2, 0], &[0, 1, 2]);
+    let input = [2, 0, 1];
+    let steps = [rotate];
+    let answer = canonicalise(&input, 3, &steps, 6).unwrap();
+    assert_eq!(answer.signed_orbit_len(), 6);
+    assert_eq!(answer.sign(), Sign::Zero);
+    assert_eq!(answer.word(), [0, 1, 2]);
+    assert_eq!(answer.transporter(), [0, 0, 0, 0]);
+    assert_eq!(answer.opposite_transporter(), Some(vec![0]));
+    assert_eq!(replay_certificate(&input, &steps, &answer).len(), 6);
+    assert!(matches!(
+        canonicalise(&input, 3, &steps, 5),
+        Err(CanonicalisationError::StateBudgetExceeded { .. })
+    ));
+}
+
+#[test]
+fn fixed_word_can_require_both_a_position_and_a_label_permutation() {
+    let identity = [0, 1, 2];
+    let negative = generator(true, &[1, 2, 0], &[2, 0, 1]);
+    let steps = [
+        generator(false, &identity, &identity),
+        negative.clone(),
+        negative,
+    ];
+    let answer = canonicalise(&identity, 3, &steps, 2).unwrap();
+    assert_eq!(answer.opposite_transporter(), Some(vec![1]));
+    assert_eq!(answer.sign(), Sign::Zero);
+    assert_eq!(replay_certificate(&identity, &steps, &answer).len(), 2);
+    assert!(matches!(
+        canonicalise(&identity, 3, &steps, 1),
+        Err(CanonicalisationError::StateBudgetExceeded { .. })
+    ));
+}

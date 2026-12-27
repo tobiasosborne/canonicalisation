@@ -114,4 +114,16 @@ theorem solve_sufficient (hp : p.Valid) (fit : 2 * p.m ^ p.n ≤ budget) :
     exact absurd (Nat.le_trans bound fit) (Nat.not_le.mpr big)
   | ok cert => exact ⟨cert, rfl, (solve_verified h).1⟩
 
+/-- A proof from any producer pins down the exact search budget threshold. -/
+theorem Verified.exhausted_iff (v : Verified p c) :
+    solve p budget = .exhausted ↔ budget < c.edges.length + 1 := by
+  obtain ⟨xs, tree, members⟩ := v.coverage
+  rw [solve_exhausted_iff, ← tree.length]
+  constructor
+  · rintro ⟨_, ys, nd, big, reach⟩
+    have sub : ys ⊆ xs := fun {y} hy => (members y).mpr (reach _ hy)
+    exact Nat.lt_of_lt_of_le big (nd.length_le_of_subset sub)
+  · intro h
+    exact ⟨v.valid, xs, tree.nodup, h, fun y => (members y).mp⟩
+
 end Canon

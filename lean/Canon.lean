@@ -1,5 +1,9 @@
+import Canon.Chain
 import Canon.Composition
+import Canon.Cyclic
 import Canon.Existence
+import Canon.Fixed
 import Canon.Protocol
+import Canon.Schreier
 import Canon.Solve
 import Canon.ThreeLines

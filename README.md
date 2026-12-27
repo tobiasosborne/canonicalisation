@@ -5,7 +5,7 @@ symmetries. Return the moves that take it there and enough evidence for an
 independent checker to verify the answer.
 
 [Run the example](#three-wires-two-answers) · [Rust API](src/lib.rs) ·
-[Proof index](docs/proofs/README.md) · [File formats](docs/protocol.md) ·
+[Groups](docs/groups.md) · [Proof index](docs/proofs/README.md) · [File formats](docs/protocol.md) ·
 [Algorithm roadmap](docs/plan.md)
 
 The first working domain is **signed words**. A move can permute positions,
@@ -32,8 +32,8 @@ connects left port 0 to right port 2.
   triples vanishes over the rationals.
 
 [Lean checks all four choices of endpoint signs](lean/Canon/ThreeLines.lean)
-and independently counts the scalar stabiliser. General diagram parsing and
-automorphism-group computation are [planned](docs/plan.md#1-compute-stabilisers-and-orders).
+and independently counts the scalar stabiliser. Use [group analysis](docs/groups.md) to compute the input stabiliser,
+its order and an explicit sign-reversing symmetry when one exists.
 
 ### Run it
 
@@ -94,8 +94,9 @@ transporter. Run `cargo doc --open --no-deps` for the full API.
 
 **Rust owns performance.** The library validates bijections, searches
 distinct signed states in FIFO order and records a parent and generator
-for each discovery. It never needs a machine-sized group order. A large
-orbit still costs one stored state per signed image. This is the exact
+for each discovery. It never needs a machine-sized group order. Fixed words and
+single generators have specialised paths. The general search stores one
+state per distinct signed image. This is the exact
 small-instance baseline for future algorithms.
 
 **Lean owns the mathematical contract.** [The reference solver](lean/Canon/Solve.lean)

@@ -14,10 +14,14 @@ inspect its dependencies. The names in the last column are in `Canon`.
 | Return paths, equivalence and cancellation | [Signed](signed.md) | [Signed](../../lean/Canon/Signed.lean) · `Verified.reroot`, `same_image_iff`, `zero_iff`, `zero_value` |
 | Existence for every valid input | [Existence](existence.md) | [Existence](../../lean/Canon/Existence.lean) · `verify_exists` |
 | FIFO search, exhaustion and tree recovery | [Search](search.md) | [Search](../../lean/Canon/Search.lean) · `search_exact`, `search_none_iff`, `search_discovery` |
+| All generators fix the unsigned input | [Fixed words](fixed.md) | [Fixed](../../lean/Canon/Fixed.lean) · `Fixed.fixesInput_iff`, `Fixed.accepted` |
+| One-generator traversal with no visited table | [Cyclic actions](cyclic.md) | [Cyclic](../../lean/Canon/Cyclic.lean) · `Cyclic.walk_eq_search`, `step_verified` |
 | Online minimum tracking and parent chase | [Extraction](extract.md) | [Extract](../../lean/Canon/Extract.lean) · `Extract.pathTo_spec`, `minimum_spec`, `extract_verified` |
 | Executable reference solver | [Solver](solve.md) | [Solve](../../lean/Canon/Solve.lean) · `solve_spec`, `solve_verified`, `solve_exhausted_iff`, `solve_sufficient` |
 | Three-wire cancellation and automorphism count | [Three lines](signed.md#three-parallel-lines) | [ThreeLines](../../lean/Canon/ThreeLines.lean) · `ThreeLines.verified`, `cancellation_iff`, `automorphisms_exact` |
 | Transport cosets and successive stabilisers | [Composition](composition.md) | [Composition](../../lean/Canon/Composition.lean) · `Composition.transport_iff`, `compose`, `pair_transport_iff`, `tie_independent` |
+| Stabiliser generators for arbitrary right actions | [Schreier](schreier.md) | [Schreier](../../lean/Canon/Schreier.lean) · `Schreier.schreier_generates`, `fromTree_exact` |
+| Exact membership and order for a valid chain | [Stabiliser chains](chain.md) | [Chain](../../lean/Canon/Chain.lean) · `Chain.sift_sound`, `chain_exact` |
 
 ## Reproduce the checks
 

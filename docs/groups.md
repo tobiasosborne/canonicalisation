@@ -1,0 +1,93 @@
+# Which symmetries remain?
+
+A canonical word tells you where an object can go. The stabiliser tells
+you what you can still do to it. Try the same wiring with two choices
+of sign.
+
+```sh
+cargo run --example stabiliser
+```
+
+Three indistinguishable ports at each end give $3!\times3!=36$ local
+reorderings. Pick the identity wiring. Every slot permutation $p$ has
+exactly one matching label permutation $p^{-1}$ that restores it.
+There are six such pairs. The [small Lean example](proofs/signed.md#three-parallel-lines)
+checks the count independently.
+
+| Input | Unsigned images | Signed images | Group order | Stabiliser order | Odd fixer |
+|---|---:|---:|---:|---:|---|
+| Symmetric at both ends | 6 | 6 | 36 | 6 | No |
+| Antisymmetric at one end | 6 | 12 | 36 | 6 | Yes |
+
+The orbit–stabiliser identity here uses **unsigned** images. The
+stabiliser fixes the word and may reverse the sign. Dividing by 12 in
+the second row would count only those elements fixing the positive state.
+
+## Ask for the group data
+
+[`analysis::analyse`](../src/analysis.rs) takes the same four arguments as
+`canonicalise`. It returns the existing result plus the unsigned orbit size,
+generators of the input stabiliser, an odd fixer when present, and chains
+for the whole group and for the stabiliser.
+
+The implementation represents a signed generator on $n+m+2$ points.
+
+| Block | Pushforward |
+|---|---|
+| $n$ positions | Inverse of the position lookup table |
+| $m$ labels | Label permutation, offset by $n$ |
+| Two sign points | Exchange exactly for a negative generator |
+
+The blocks are disjoint, so observing all their images recovers every
+field. This matters when unused labels can move, or a negative generator
+leaves both other blocks fixed. The resulting order includes precisely
+those symmetries encoded by the action. Using that number as a physical
+symmetry factor requires an appropriate model of the diagram.
+
+## How to get generators without listing the group
+
+Record a transport $t_v$ to each unsigned image $v$, taking $t_x=1$.
+For every generator $s$ with $v^s=u$, follow a route out and back,
+
+$$x \xrightarrow{t_v} v \xrightarrow{s} u \xrightarrow{t_u^{-1}} x.$$
+
+The product $t_v s t_u^{-1}$ fixes $x$. Chaining such loops along a
+path cancels consecutive transports, recovering every fixer. This is the
+[Schreier argument](proofs/schreier.md). The implementation removes
+identities and identical group elements. Agreement on the input word
+alone is insufficient to identify two group elements.
+
+## A group with more than a machine word of elements
+
+[`group::StabilizerChain`](../src/group.rs) also works independently of words.
+This example constructs $S_{64}$ from adjacent swaps.
+
+```rust
+use canonicalisation::group::{Permutation, StabilizerChain};
+
+let swaps: Vec<_> = (1..64).map(|i| {
+    let mut images: Vec<_> = (0..64).collect();
+    images.swap(i - 1, i);
+    Permutation::new(images).unwrap()
+}).collect();
+let chain = StabilizerChain::build(64, &swaps).unwrap();
+assert!(chain.contains(&swaps[0]));
+assert_eq!(chain.order_factors()[0], 64);
+println!("{}", chain.order_decimal());
+```
+
+At level $i$ the preceding points are fixed. The orbit length of the
+next point is the index of the next stabiliser. Multiplying those lengths
+gives the order. The empty chain has order one. Membership strips a
+representative for the image at each level, then tests that the final
+residue is the identity. See the [proof of sifting and order](proofs/chain.md).
+
+## What is checked today
+
+The `orbit-v1` checker verifies the canonical word, its signs, paths and
+signed orbit size. It does not read the extra Rust group data. Lean
+proves the group-theoretic algorithms under their stated hypotheses.
+The Rust chain builder is tested against small enumerated groups. Its
+explicit inverse transversals can require cubic space in the degree.
+The orbit budget bounds the number of signed states, independently of
+the cost of group analysis.
