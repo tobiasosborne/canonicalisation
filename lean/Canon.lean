@@ -3,6 +3,7 @@ import Canon.Composition
 import Canon.Cyclic
 import Canon.Existence
 import Canon.Fixed
+import Canon.Network
 import Canon.Protocol
 import Canon.Schreier
 import Canon.Solve

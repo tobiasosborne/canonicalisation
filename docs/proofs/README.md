@@ -19,6 +19,7 @@ inspect its dependencies. The names in the last column are in `Canon`.
 | Online minimum tracking and parent chase | [Extraction](extract.md) | [Extract](../../lean/Canon/Extract.lean) · `Extract.pathTo_spec`, `minimum_spec`, `extract_verified` |
 | Executable reference solver | [Solver](solve.md) | [Solve](../../lean/Canon/Solve.lean) · `solve_spec`, `solve_verified`, `solve_exhausted_iff`, `solve_sufficient` |
 | Three-wire cancellation and automorphism count | [Three lines](signed.md#three-parallel-lines) | [ThreeLines](../../lean/Canon/ThreeLines.lean) · `ThreeLines.verified`, `cancellation_iff`, `automorphisms_exact` |
+| Reduction of signed port moves to mate words | [Port networks](network.md) | [Network](../../lean/Canon/Network.lean) · `Network.transport_iff`, `orbit_iff`, `answer_exact` |
 | Transport cosets and successive stabilisers | [Composition](composition.md) | [Composition](../../lean/Canon/Composition.lean) · `Composition.transport_iff`, `compose`, `pair_transport_iff`, `tie_independent` |
 | Stabiliser generators for arbitrary right actions | [Schreier](schreier.md) | [Schreier](../../lean/Canon/Schreier.lean) · `Schreier.schreier_generates`, `fromTree_exact` |
 | Exact membership and order for a valid chain | [Stabiliser chains](chain.md) | [Chain](../../lean/Canon/Chain.lean) · `Chain.sift_sound`, `chain_exact` |

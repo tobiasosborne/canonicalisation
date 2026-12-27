@@ -6,6 +6,8 @@
 
 pub mod analysis;
 pub mod group;
+pub mod network;
+pub mod protocol;
 
 use std::cmp::Ordering;
 use std::collections::{HashSet, VecDeque};

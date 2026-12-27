@@ -79,13 +79,14 @@ exhaustion.
 > exists in the proof alone.
 >
 > **⟨2⟩2. Positive fuel.** Compute $g(x)$. If it equals $r$, return $S$
-> by reversing the accumulated list. Step ⟨1⟩2.2 gives the cycle and
+> by reversing the accumulated list. `Path.close` from ⟨1⟩2 gives the cycle and
 > $|P|+1\le B$ gives the bound. This test still runs when $f=1$, so
 > closing a cycle at capacity succeeds without charging another state.
 >
-> **⟨2⟩3. Otherwise**, use ⟨1⟩2.1, prepend $x$ to the reversed prefix and
-> decrease $f$ by one. The count is unchanged. Apply the induction
-> hypothesis. Every recursive call decreases fuel, proving termination.
+> **⟨2⟩3. Otherwise**, apply `Path.extend` from ⟨1⟩2, prepend $x$ to the
+> reversed prefix and decrease $f$ by one. The count is unchanged. Apply
+> the induction hypothesis. Every recursive call decreases fuel, proving
+> termination.
 >
 > **⟨2⟩4. Initialise** with $P=[]$, $x=r$ and $f=B$. The list equation
 > and distinctness are immediate and `Reach.refl` gives reachability.
@@ -128,13 +129,13 @@ This argument uses only the tree conditions.
 > The same checker call returns both lists, so they agree at every index.
 
 **⟨1⟩8. Prove C4** (`step_injective`, `step_none_iff`, `step_verified`).
-Let the valid problem have generator list $[h]$, root $(w,\mathrm{false})$
-and $g=$ `Generator.step h`. The [action](action.md) sends $(u,b)$ to
+Let the valid problem have generator list $[h]$ and root $(w,\mathrm{false})$.
+Take $g$ to be `Generator.step h`. The [action](action.md) sends $(u,b)$ to
 $(v,b\oplus h.\mathrm{negative})$, where $v[i]=q[u[p[i]]]$ for the
 position permutation $p$ and label permutation $q$.
 
-> **⟨2⟩1.** `Problem.Valid.reachable` makes both reachable predecessors
-> valid words. `Generator.Valid.step_injective` then cancels the full
+> **⟨2⟩1.** By `Problem.Valid.reachable` the word in each reachable
+> predecessor is valid. `Generator.Valid.step_injective` cancels the full
 > signed step. In particular, equality with the root tests both word
 > and parity.
 >

@@ -5,7 +5,8 @@ symmetries. Return the moves that take it there and enough evidence for an
 independent checker to verify the answer.
 
 [Run the example](#three-wires-two-answers) · [Rust API](src/lib.rs) ·
-[Groups](docs/groups.md) · [Proof index](docs/proofs/README.md) · [File formats](docs/protocol.md) ·
+[Networks](docs/networks.md) · [Groups](docs/groups.md) ·
+[Proof index](docs/proofs/README.md) · [File formats](docs/protocol.md) ·
 [Algorithm roadmap](docs/plan.md)
 
 The first working domain is **signed words**. A move can permute positions,
@@ -49,11 +50,19 @@ make demo
 sunset            verified + [0, 1, 2] (6 signed states)
 antisymmetric     verified 0 [0, 1, 2] (12 signed states)
 negative          verified - [0, 1] (2 signed states)
+network           verified + [4, 5, 6, 8, 0, 1, 2, 9] (192 signed states)
 ```
 
 Inspect `target/demo/antisymmetric.orbit`. Its last two lines are the
 two cancellation witnesses. `word 0` is the empty path. `opposite 2 0 2`
 applies generators 0 and 2, in that order.
+
+The final example starts with [two four-slot vertices](examples/network.rs)
+and distinguishes the external legs. There are 1,152 ways to permute the
+ports and exchange the vertices. Exactly 192 different labelled wirings
+result. The quotient $1152/192 = 6$ recovers the symmetry factor's
+denominator without first fixing the external slots. The [network
+guide](docs/networks.md) also covers loops, odd factors and pinned indices.
 
 To run either producer against the same checker after `make build`,
 

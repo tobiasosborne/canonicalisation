@@ -5,9 +5,9 @@ PRODUCER := $(CARGO_TARGET_DIR)/debug/canon
 CHECKER := lean/.lake/build/bin/canon-check
 REFERENCE := lean/.lake/build/bin/canon-reference
 
-.PHONY: check build rust lean rust-test audit replay roundtrip demo
+.PHONY: check build rust lean rust-test audit replay roundtrip network-check demo
 
-check: rust-test audit roundtrip
+check: rust-test audit roundtrip network-check
 
 build: rust lean
 
@@ -35,6 +35,15 @@ roundtrip: build
 	python3 tests/roundtrip.py "$(PRODUCER)" "$(CHECKER)"
 	python3 tests/roundtrip.py "$(REFERENCE)" "$(CHECKER)"
 
+network-check: build
+	@mkdir -p "$(CARGO_TARGET_DIR)/demo"
+	@set -e; base="$(CARGO_TARGET_DIR)/demo/network"; \
+		cargo run --quiet --locked --example network -- --action > "$$base.action"; \
+		"$(PRODUCER)" "$$base.action" 192 > "$$base.orbit"; \
+		result=$$("$(CHECKER)" "$$base.action" "$$base.orbit"); \
+		printf '%-17s %s\n' 'network' "$$result"; \
+		test "$$result" = 'verified + [4, 5, 6, 8, 0, 1, 2, 9] (192 signed states)'
+
 demo: build
 	@mkdir -p "$(CARGO_TARGET_DIR)/demo"
 	@set -e; for name in sunset antisymmetric negative; do \
@@ -44,3 +53,5 @@ demo: build
 		printf '%-17s ' "$$name"; \
 		"$(CHECKER)" "$$input" "$$proof"; \
 	done
+	@$(MAKE) --no-print-directory network-check
+	@cargo run --quiet --locked --example network
