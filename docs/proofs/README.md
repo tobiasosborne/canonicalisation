@@ -4,6 +4,8 @@ Start with [the verifier contract](answer.md). The producer can change
 without changing what acceptance means. Each paper proof uses nested
 Lamport steps. Read the top level first, then descend into a step to
 inspect its dependencies. The names in the last column are in `Canon`.
+The second table lists recovered Lean results whose separate written
+proofs were unfinished at the checkpoint.
 
 | Result or algorithm | Structured proof | Lean module and entry points |
 |---|---|---|
@@ -23,6 +25,25 @@ inspect its dependencies. The names in the last column are in `Canon`.
 | Transport cosets and successive stabilisers | [Composition](composition.md) | [Composition](../../lean/Canon/Composition.lean) · `Composition.transport_iff`, `compose`, `pair_transport_iff`, `tie_independent` |
 | Stabiliser generators for arbitrary right actions | [Schreier](schreier.md) | [Schreier](../../lean/Canon/Schreier.lean) · `Schreier.schreier_generates`, `fromTree_exact` |
 | Exact membership and order for a valid chain | [Stabiliser chains](chain.md) | [Chain](../../lean/Canon/Chain.lean) · `Chain.sift_sound`, `chain_exact` |
+| Executable chain construction and generator compression | [Building a chain](build-chain.md) | [BuildChain](../../lean/Canon/BuildChain.lean) · `BuildChain.build_exact`, `build_complete`, `compress_exact` |
+| Two matchings, their cycles and connectivity | [Alternating cycles](alternating.md) | [Alternating](../../lean/Canon/Alternating.lean) · `Alternating.decompose_spec`, `profile_eq_iff`, `connected_iff_profile_length` |
+| Bijection between wiring classes and partitions | [Wirings](wiring.md) | [Wiring](../../lean/Canon/Wiring.lean) · `Wiring.signature_eq_iff`, `signature_range`, `stabiliserBij`, `classes_ten` |
+| Order and sign for a family of alternating cycles | [Cycle symmetries](cycle-symmetry.md) | [CycleSymmetry](../../lean/Canon/CycleSymmetry.lean) · `CycleSymmetry.family_order`, `family_parity`, `transported_odd_iff` |
+| Enumeration, survival counts and the $20!$ sum | [Counting partitions](partitions.md) | [Partitions](../../lean/Canon/Partitions.lean) · `Partitions.count_partitions_ten`, `count_surviving_ten`, `orbitCount_sum_ten` |
+| Stabiliser order and survival for arbitrary paired wirings | [Paired wirings](paired.md) | [Paired](../../lean/Canon/Paired.lean) · `Paired.paired_blocks_exact`, `survivors_ten`, `connected_survivors_ten` |
+
+## Additional checked Lean results
+
+| Result | Lean module and entry points |
+|---|---|
+| Faithful position, label and sign encoding | [Embedding](../../lean/Canon/Embedding.lean) · `Embedding.faithful`, `step_eq`, `signed_orbit_iff`, `odd_stabiliser_iff` |
+| Coset certificate soundness given a valid chain and a sound bound checker | [Coset](../../lean/Canon/Coset.lean) · `Coset.verify_exact`, `Exact.signs`, `Exact.zero_iff` |
+| Paired orbit sizes, exact division and the factorial sum for all pair counts | [WiringOrbit](../../lean/Canon/WiringOrbit.lean) · `Wiring.orbit_size`, `Partitions.orbitCount_mul_div`, `Partitions.orbitCount_sum` |
+| Streaming partitions without omissions or repetitions | [Successor](../../lean/Canon/Successor.lean) · `Successor.no_between`, `signatures_nodup`, `signatures_perm` |
+| Port table decoding, representative entries and possible signs | [PairCheck](../../lean/Canon/PairCheck.lean) · `PairCheck.readRaw_iff`, `readBoundary_iff`, `representative_get`, `reaches_iff` |
+| Limb arithmetic and bounds on intermediate values | [Order](../../lean/Canon/Order.lean) · `Order.add_spec`, `mulWord_spec`, `product_spec`, `div_fits` |
+
+See the [handoff](../handoff.md) for the limits of these results.
 
 ## Reproduce the checks
 

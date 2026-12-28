@@ -5,7 +5,9 @@
 //! discovery edges and inverse transversals at each nontrivial level.
 
 use std::borrow::Cow;
-use std::fmt::{self, Write};
+use std::fmt;
+
+use crate::order::Order;
 
 /// Invalid images or incompatible degrees in a permutation operation.
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
@@ -314,33 +316,11 @@ impl StabilizerChain {
 
     /// Returns the exact order as a decimal string.
     pub fn order_decimal(&self) -> String {
-        const RADIX: u128 = 1_000_000_000;
-        let mut limbs = vec![1u32];
-        for factor in self
-            .order_factors
+        self.order_factors
             .iter()
             .copied()
-            .filter(|&factor| factor > 1)
-        {
-            let mut carry = 0;
-            for limb in &mut limbs {
-                let product = u128::from(*limb) * factor as u128 + carry;
-                *limb = (product % RADIX) as u32;
-                carry = product / RADIX;
-            }
-            while carry != 0 {
-                limbs.push((carry % RADIX) as u32);
-                carry /= RADIX;
-            }
-        }
-        let mut decimal = limbs
-            .pop()
-            .expect("the order has at least one limb")
-            .to_string();
-        for limb in limbs.iter().rev() {
-            write!(decimal, "{limb:09}").expect("writing to a String succeeds");
-        }
-        decimal
+            .product::<Order>()
+            .to_string()
     }
 
     /// Returns the orbit of `base` under the subgroup fixing every point
@@ -355,6 +335,43 @@ impl StabilizerChain {
             return Some(Cow::Owned(vec![base]));
         }
         Some(Cow::Borrowed(self.levels[base].points()))
+    }
+
+    /// Returns the inverse discovery representative for `point` at this level.
+    ///
+    /// The permutation sends `point` to `base` and fixes all points below
+    /// `base`. Together these representatives give one branch per orbit
+    /// point when searching by right multiplication. Returns `None` if
+    /// `point` is outside the orbit or the dense table cannot be reserved.
+    pub fn inverse_transversal(&self, base: usize, point: usize) -> Option<Permutation> {
+        if point < base || point >= self.degree {
+            return None;
+        }
+        let suffix = if point == base {
+            None
+        } else {
+            let orbit = self.levels.get(base)?.orbit.as_ref()?;
+            let index = orbit.index[point - base];
+            Some(&orbit.transversals.get(index)?.inverse)
+        };
+        let mut images = Vec::new();
+        images.try_reserve_exact(self.degree).ok()?;
+        if let Some(inverse) = suffix {
+            images.extend(0..base);
+            images.extend_from_slice(inverse);
+        } else {
+            images.extend(0..self.degree);
+        }
+        Some(Permutation { images })
+    }
+
+    /// Strong generators of the subgroup fixing all points below `base`.
+    /// At or beyond the degree this is the trivial subgroup.
+    pub fn stabilizer_generators(&self, base: usize) -> impl Iterator<Item = &Permutation> {
+        self.generators
+            .iter()
+            .filter(move |g| g.first_moved >= base)
+            .map(|g| &g.permutation)
     }
 
     /// Returns the strong generators in insertion order. Those fixing all
@@ -653,6 +670,8 @@ mod tests {
             Some([degree - 1].as_slice())
         );
         assert_eq!(chain.stabilizer_orbit(degree), None);
+        assert!(chain.inverse_transversal(0, 0).is_none());
+        assert!(chain.inverse_transversal(degree, degree).is_none());
     }
 
     #[test]
@@ -736,6 +755,21 @@ mod tests {
                     .map(|images| images[base])
                     .collect();
                 let actual = chain.stabilizer_orbit(base).unwrap();
+                let residual: Vec<_> = chain.stabilizer_generators(base).cloned().collect();
+                let expected_residual: BTreeSet<_> = expected
+                    .iter()
+                    .filter(|images| images[..base].iter().copied().eq(0..base))
+                    .cloned()
+                    .collect();
+                assert_eq!(enumerate(5, &residual), expected_residual);
+                for point in 0..=5 {
+                    let rep = chain.inverse_transversal(base, point);
+                    assert_eq!(rep.is_some(), expected_orbit.contains(&point));
+                    if let Some(rep) = rep {
+                        assert_eq!(rep.images()[point], base);
+                        assert!(expected_residual.contains(rep.images()));
+                    }
+                }
                 assert_eq!(
                     actual.iter().copied().collect::<BTreeSet<_>>(),
                     expected_orbit

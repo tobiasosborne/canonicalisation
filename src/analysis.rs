@@ -193,14 +193,14 @@ pub fn analyse(
     })
 }
 
-struct Embedding {
+pub(crate) struct Embedding {
     position_count: usize,
     sign_point: usize,
-    degree: usize,
+    pub(crate) degree: usize,
 }
 
 impl Embedding {
-    fn new(position_count: usize, label_count: usize) -> Result<Self, AnalysisError> {
+    pub(crate) fn new(position_count: usize, label_count: usize) -> Result<Self, AnalysisError> {
         let degree = position_count
             .checked_add(label_count)
             .and_then(|points| points.checked_add(2))
@@ -216,7 +216,7 @@ impl Embedding {
         })
     }
 
-    fn encode(&self, generator: &Generator) -> Result<Permutation, AnalysisError> {
+    pub(crate) fn encode(&self, generator: &Generator) -> Result<Permutation, AnalysisError> {
         let mut images = reserved_vec(self.degree)?;
         images.resize(self.position_count, 0);
         for (output, &input) in generator.positions.iter().enumerate() {
@@ -233,7 +233,7 @@ impl Embedding {
         Ok(Permutation::new(images)?)
     }
 
-    fn decode(&self, permutation: &Permutation) -> Result<Generator, AnalysisError> {
+    pub(crate) fn decode(&self, permutation: &Permutation) -> Result<Generator, AnalysisError> {
         let images = permutation.images();
         let mut positions = reserved_vec(self.position_count)?;
         positions.resize(self.position_count, 0);

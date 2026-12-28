@@ -5,11 +5,14 @@ PRODUCER := $(CARGO_TARGET_DIR)/debug/canon
 CHECKER := lean/.lake/build/bin/canon-check
 REFERENCE := lean/.lake/build/bin/canon-reference
 
-.PHONY: check build rust lean rust-test audit replay roundtrip network-check demo
+.PHONY: check build rust lean rust-test audit replay roundtrip network-check demo book
 
 check: rust-test audit roundtrip network-check
 
 build: rust lean
+
+book:
+	python3 tools/book.py
 
 rust:
 	cargo build --locked --bin canon
@@ -55,3 +58,4 @@ demo: build
 	done
 	@$(MAKE) --no-print-directory network-check
 	@cargo run --quiet --locked --example network
+	@cargo run --quiet --locked --example paired

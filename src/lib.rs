@@ -5,8 +5,11 @@
 //! the input. A successful result includes discovery edges that replay the orbit.
 
 pub mod analysis;
+pub mod coset;
 pub mod group;
 pub mod network;
+pub mod order;
+pub mod paired;
 pub mod protocol;
 
 use std::cmp::Ordering;

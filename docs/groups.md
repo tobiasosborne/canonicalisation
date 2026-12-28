@@ -82,11 +82,26 @@ gives the order. The empty chain has order one. Membership strips a
 representative for the image at each level, then tests that the final
 residue is the identity. See the [proof of sifting and order](proofs/chain.md).
 
+## Searching by cosets
+
+[`coset::canonicalise`](../src/coset.rs) searches sets of transports
+that share a prefix. A prefix $t$ followed by a residual subgroup $H$
+represents $tH$. The search splits that set using inverse transversals.
+It can skip a branch if its lower bound is strictly greater than the
+best word seen so far. An equal word can still reveal a sign change.
+
+The fourth argument counts visited nodes, including the root and branches
+pruned or reused. Building the chain and computing the bounds cost extra.
+The result includes a concrete signed permutation as transporter, the
+input stabiliser and search statistics. The [handoff](handoff.md) describes
+the current gap between this Rust path and the Lean certificate rules.
+
 ## What is checked today
 
 The `orbit-v1` checker verifies the canonical word, its signs, paths and
 signed orbit size. It does not read the extra Rust group data. Lean
-proves the group-theoretic algorithms under their stated hypotheses.
+proves the group-theoretic algorithms under their stated hypotheses,
+including an [executable chain construction](proofs/build-chain.md).
 The Rust chain builder is tested against small enumerated groups. Its
 explicit inverse transversals can require cubic space in the degree.
 The orbit budget bounds the number of signed states, independently of

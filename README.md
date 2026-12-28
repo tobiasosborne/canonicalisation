@@ -1,19 +1,35 @@
 # Canonicalisation
 
-Find the least representative of a mathematical object under its allowed
-symmetries. Return the moves that take it there and enough evidence for an
-independent checker to verify the answer.
+Canonicalise signed words, tensor networks and paired wirings under their
+allowed symmetries. The default word solver returns the least image,
+the moves that take it there and a certificate for an independent checker.
 
 [Run the example](#three-wires-two-answers) · [Rust API](src/lib.rs) ·
-[Networks](docs/networks.md) · [Groups](docs/groups.md) ·
+[Networks](docs/networks.md) · [Paired wirings](docs/paired.md) · [Groups](docs/groups.md) ·
 [Proof index](docs/proofs/README.md) · [File formats](docs/protocol.md) ·
-[Algorithm roadmap](docs/plan.md)
+[Algorithm roadmap](docs/plan.md) · [Handoff and verification status](docs/handoff.md)
 
-The first working domain is **signed words**. A move can permute positions,
-rename labels and change sign, all at once. This covers the wiring between
-two sets of ports. The long-term goal is to **generate inequivalent tensor
-contractions and Feynman diagrams directly**, with exact multiplicities,
-signs and residual symmetries.
+Start with **signed words**. One move may permute positions, rename
+labels and change sign. A tensor network becomes a word by recording
+the partner of each port. For an important family of diagrams we can
+also **generate the classes directly**.
+
+## From 20! wirings to 42 diagrams
+
+Take ten unordered pairs of ports on each side. Connect each left port
+to a distinct right port. Follow the alternating cycles and record their
+half-lengths. Every shape occurs exactly once among the partitions of ten.
+Making the left pairs antisymmetric leaves **seven** surviving classes.
+Only one of those is connected.
+
+```sh
+cargo run --release --example paired
+```
+
+The [twenty-port guide](docs/paired.md) walks through the smallest example
+and explains why all 42 orbit sizes add up to $20!$. Use the optional
+[reading edition](docs/reading.md) to browse the mathematics, search
+the proofs and jump to the Lean sources offline.
 
 ## Three wires, two answers
 
@@ -57,7 +73,7 @@ Inspect `target/demo/antisymmetric.orbit`. Its last two lines are the
 two cancellation witnesses. `word 0` is the empty path. `opposite 2 0 2`
 applies generators 0 and 2, in that order.
 
-The final example starts with [two four-slot vertices](examples/network.rs)
+The `network` example starts with [two four-slot vertices](examples/network.rs)
 and distinguishes the external legs. There are 1,152 ways to permute the
 ports and exchange the vertices. Exactly 192 different labelled wirings
 result. The quotient $1152/192 = 6$ recovers the symmetry factor's
@@ -101,14 +117,14 @@ transporter. Run `cargo doc --open --no-deps` for the full API.
 
 ## Design and verification
 
-**Rust owns performance.** The library validates bijections, searches
-distinct signed states in FIFO order and records a parent and generator
-for each discovery. It never needs a machine-sized group order. Fixed words and
-single generators have specialised paths. The general search stores one
-state per distinct signed image. This is the exact
-small-instance baseline for future algorithms.
+| Rust entry point | Result | Independent checking |
+|---|---|---|
+| [`canonicalise`](src/lib.rs) | Least word, sign and generator paths within a signed-state budget | `canon-check` replays the orbit certificate |
+| [`analysis::analyse`](src/analysis.rs) | The same result plus the group and input stabiliser | The orbit certificate covers the word result |
+| [`coset::canonicalise`](src/coset.rs) | Least word, sign, transport and stabiliser by branch and bound within a node budget | Experimental Rust path. Its search trace is outside the file protocol |
+| [`paired::canonicalise`](src/paired.rs) | Cycle normal form and signed transport for two distinguished sides of pairs | Lean proves the classification. The Rust result has no end-to-end checker |
 
-**Lean owns the mathematical contract.** [The reference solver](lean/Canon/Solve.lean)
+[The Lean reference solver](lean/Canon/Solve.lean)
 has proofs of success, invalid input and exhaustion. [The independent
 checker](lean/Canon/Verify.lean) reconstructs states, checks closure under
 every generator, and verifies minimality, signs and transporters. Its
@@ -124,6 +140,7 @@ the corresponding structured mathematical arguments.
 |---|---|
 | `make check` | Format, lint, test, build proofs, audit axioms and compare both producers with an independent Python group enumeration |
 | `make replay` | Replay the library and dependencies in a fresh Lean kernel environment |
+| `make book` | Build a searchable offline edition with native mathematical typesetting, using Pandoc |
 | `cargo bench --locked --bench orbit` | Measure five Rust workloads and write per-batch CSV to stdout |
 
 Full checks also require Python 3.10+, rustfmt and Clippy. See

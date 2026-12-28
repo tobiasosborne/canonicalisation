@@ -2,7 +2,7 @@
 
 The target is to enumerate diagrams once up to symmetry, assemble larger diagrams from those results, and recover the exact sign and symmetry factor of every term. The same engine should reduce tensor monomials with thousands of interchangeable factors. Its general interface must accept a group given by generators and a checked action.
 
-Gate 0 is the executable reference. Gates 1–6 describe the next deliverables in dependency order. Their theorem names and benchmarks are targets. Develop linear reduction independently once gate 3 closes. See the [proof index](proofs/README.md) for what is checked today.
+Gate 0 is the executable reference. Gates 1–6 describe the intended design and acceptance criteria. Parts of several gates are implemented, including the twenty-port classification in gate 6. The [handoff](handoff.md) records the current boundaries and the [proof index](proofs/README.md) lists the checked theorems. Names and benchmarks below are targets unless the index records a result.
 
 ## Contract and proof discipline
 
