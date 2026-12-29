@@ -8,6 +8,7 @@ from pathlib import Path
 import subprocess
 import sys
 import tempfile
+from quartic_join import compare_queries, join
 
 
 def run(*command, data=b"", expect=True):
@@ -17,10 +18,10 @@ def run(*command, data=b"", expect=True):
     return done.stdout
 
 
-def pack(n, data):
+def pack(n, lines):
     """Sort uncompressed triangles, then independently pack the sorted rows."""
     buf = bytearray(b"QUARTIC\x01" + bytes([n]))
-    rows = sorted([list(map(int, row.split())) for row in data.splitlines()], reverse=True)
+    rows = sorted([list(map(int, row.split())) for row in lines], reverse=True)
     end = 0
     for degree, *row in rows:
         assert degree == n
@@ -38,8 +39,19 @@ def main(index, producer, checker, maximum=7):
         for n in range(int(maximum)+1):
             path = Path(directory) / f"atlas-{n}.idx"
             run(index, "build", n, path)
-            expected, rows, end = pack(n, run(producer, "export", n))
+            graphs = run(producer, "export", n).splitlines()
+            expected, rows, end = pack(n, graphs)
             assert path.read_bytes() == expected
+            size, dimension, answers = join(path, reversed(graphs), [0, end//2, end-1])
+            assert (size, dimension) == (rows, end)
+            compare_queries(index, path, answers)
+            for bad in [graphs[:-1], graphs + graphs[:1],
+                        [graphs[0].rsplit(b" ", 1)[0] + b" 999999"] + graphs[1:]]:
+                try:
+                    join(path, bad)
+                except ValueError:
+                    continue
+                raise AssertionError("invalid graph census matched index")
             run(index, "verify", path)
             for k in sorted({0, end//2, end-1} if n < 6 else {end//2}):
                 rust = run(index, "basis", path, k).splitlines()[0]
