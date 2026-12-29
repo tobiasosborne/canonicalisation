@@ -365,9 +365,12 @@ is equality of complex numbers.
 Input entries of F have $|c_j|\le2^{16}$ and $n\le16$. A product of two
 numbers bounded by $A$ and $B$ is bounded by $8AB$, so three factors are at
 most $2^{54}$. Aligning denominators adds at most 48 bits. A sum over fewer
-than $2^{24}$ channels fits in `i128`. No law multiplies more than three F
-entries, and multiplication by a phase only rotates the coordinates. Every
-operation is also overflow checked.
+than $2^{24}$ channels fits in `i128`. This channel bound is automatic on
+32-bit and 64-bit targets. For $r$ charges the admissibility table has
+$r^3$ entries and the F table includes at least one entry per triple, since
+all products are nonempty. No core law multiplies more than three F entries,
+and multiplication by a phase only rotates the coordinates. The raw `Number`
+operators outside the bounded verifier panic on arithmetic overflow.
 
 R, U and $\eta$ are restricted to sixteenth roots of unity. This loses
 nothing for unitary scalars in $\mathbb Z[\frac12,\zeta]$. There is one prime

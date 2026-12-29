@@ -391,8 +391,8 @@ theorem layers_bijective (s : Signs) :
   | (cases schur <;> cases electric <;> decide)
   | (rintro ⟨a, b⟩; cases schur <;> cases electric <;> cases a <;> cases b <;> decide)
 
-/-- The two theories have different gauged twists: with κ = 1 the right
-vortex has twist ζ^±1, and with κ = -1 it has twist ζ^±3. -/
+/-- The right vortex exponents are −1 or 1 for κ = 1, and 3 or 5 for κ = −1.
+The partner has the opposite exponent. Odd characters add 8 modulo 16. -/
 theorem vortex_twists (s : Signs) :
     spin s plus % 16 = (match s.schur, s.fermion with
       | false, false => 15 | false, true => 1 | true, false => 3 | true, true => 5) ∧
