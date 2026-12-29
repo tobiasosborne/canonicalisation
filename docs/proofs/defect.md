@@ -4,8 +4,9 @@
 [tests](../../tests/defect.rs) · [trace oracle](../../tests/defect_oracle.py).
 **Guide** [A million defects](../defects.md).
 **Local data** [Crossed theory](crossed.md).
+**Lean** [Wave functions, measurement and typed replay](defect-replay.md).
 
-Put $N=2m$ defects $\sigma^s$ of one species on a line. With the total charge
+Put $N=2m$ defects $\sigma^s$ of one species on a line, with $m>0$. With the total charge
 fixed they span a space of dimension $2^{m-1}$. This page proves that a perfect
 matching of the defects, with one sign per pair, describes every state reached
 from paired defects by exchanges and by measurements of two defects. It gives

@@ -46,6 +46,8 @@ The optimisations of a separate Rust producer have their own paper proofs.
 | Crossed duality and heptagons | [Crossed](crossed.md) | [CrossedNumber](../../lean/Canon/CrossedNumber.lean) · `Root.same_sound` · [Crossed](../../lean/Canon/Crossed.lean) · `check_sound`, `coherent` |
 | Crossed gauge, stacking and obstructions | [Crossed](crossed.md) | [CrossedGauge](../../lean/Canon/CrossedGauge.lean) · `inequivalent`, `layer_exchanges`, `swapped_obstructed` |
 | Gauged fusion, modular data and Verlinde relations | [Crossed](crossed.md) | [CrossedGauging](../../lean/Canon/CrossedGauging.lean) · `gauged_is_ising_pair`, `pair_modular`, `layers_bijective` |
+| Infinite projective order on a fixed charge | [Three strands](fibonacci-projective.md) | [FibonacciOrder](../../lean/Canon/FibonacciOrder.lean) · `trace_powers`, `trace_ne_two`, `infinite_order` · [FibonacciProjective](../../lean/Canon/FibonacciProjective.lean) · `determinant_powers`, `projective_powers` |
+| Bounded enumeration of fusion paths | [Path budget](fibonacci-limits.md) | [FusionBudget](../../lean/Canon/FusionBudget.lean) · `exact_count`, `over_iff`, `prune_exact`, `stop`, `fits` |
 | Fusion gauge criteria and channel counts | [Fusion](fusion.md) · [Proof coverage](category.md#proof-coverage-for-the-fusion-algorithms) | [FusionGauge](../../lean/Canon/FusionGauge.lean) · `Diagonal.equivalence`, `square_obstruction` · [FusionSpace](../../lean/Canon/FusionSpace.lean) · `Character.unique`, `count_exact` |
 | Pointed, crossed and fusion conversions | [Category](category.md) | [Category](../../lean/Canon/Category.lean) · `pull`, `symmetry_gauge`, `twist`, `cup` |
 | Ising classification after gauge fixing | [Reduced table](ising.md#deriving-the-table-from-the-pentagon) | [IsingClass](../../lean/Canon/IsingClass.lean) · `Ising.Reduced.classification` |
@@ -66,7 +68,10 @@ The optimisations of a separate Rust producer have their own paper proofs.
 | Repetition with exchange of identical factors | [Wreath powers](power.md) | [Power](../../lean/Canon/Power.lean) · `Power.check_verified` |
 | Projecting local sign changes to one shared sign | [Projection](power.md) | [SharedSign](../../lean/Canon/SharedSign.lean) · `SignedImage.shared_exact`, `SignedImage.power_order` |
 | Exact connected counts and inversion from totals | [Multisets](connected.md) | [Connected](../../lean/Canon/Connected.lean) · `Connected.check_iff`, `unique`, `certificate_sound`, `has_certificate` |
-| Signed defect traces, measurement and charge sectors | [Defects](defect.md) | [DefectTrace](../../lean/Canon/DefectTrace.lean) · `Defect.check_sound`, `Defect.run_exact`, [DefectSector](../../lean/Canon/DefectSector.lean) · `Defect.million_scalar` |
+| Pair coordinates and braid representation | [Defects](defect.md) · [Lean derivation](defect-replay.md) | [Defect](../../lean/Canon/Defect.lean) · `coordinates`, `within`, `across` · [DefectClifford](../../lean/Canon/DefectClifford.lean) · `gamma_anti`, `exchange_odd` · [DefectBraid](../../lean/Canon/DefectBraid.lean) · `transport`, `exchange_artin` |
+| Measurements, ancillas and alternating cycles | [Projections](defect-replay.md#2-measurement-semantics) | [DefectMeasure](../../lean/Canon/DefectMeasure.lean) · `repair`, `post_live` · [DefectBorn](../../lean/Canon/DefectBorn.lean) · `probability` · [DefectProtocol](../../lean/Canon/DefectProtocol.lean) · `distant`, `measurement_exchange`, `Cycle.cycle` |
+| Signed matching and independent trace replay | [Replay](defect-replay.md#3-typed-replay-and-the-trust-boundary) | [DefectLedger](../../lean/Canon/DefectLedger.lean) · `initial_realises`, `cross_realises`, `cut_realises` · [DefectTrace](../../lean/Canon/DefectTrace.lean) · `check_sound`, `run_exact`, `calibrate` |
+| Signed cycle powers and a million-strand full twist | [Powering](defect-replay.md#4-a-full-twist-on-one-million-defects) | [DefectPower](../../lean/Canon/DefectPower.lean) · `Motion.jump`, `million_channel` · [DefectSector](../../lean/Canon/DefectSector.lean) · `trace_charge`, `million_scalar`, `million_live` |
 
 See the [handoff](../handoff.md) for the limits of these results.
 

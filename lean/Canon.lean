@@ -28,7 +28,9 @@ import Canon.FibonacciClass
 import Canon.FibonacciConjugate
 import Canon.FibonacciField
 import Canon.FibonacciModular
+import Canon.FibonacciProjective
 import Canon.Fixed
+import Canon.FusionBudget
 import Canon.FusionGauge
 import Canon.FusionSpace
 import Canon.GaugeDescent
