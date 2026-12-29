@@ -8,6 +8,7 @@ pub mod analysis;
 pub mod category;
 pub mod coset;
 pub mod crossed;
+pub mod defect;
 pub mod fusion;
 pub mod group;
 pub mod network;
