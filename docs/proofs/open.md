@@ -196,5 +196,61 @@ each side and complete gluings, that sum is $n!$ (`complete_count`,
 
 All names are in `Canon.Open`. Step ⟨1⟩7 is proved only here. The Rust
 [tests](../../tests/open.rs) compare it with direct enumeration on small
-networks. The number of typed matchings is a hypothesis of `gluings_exhaust`
-unless all legs have one type and all are joined.
+networks. The more general count below discharges the size hypothesis of
+`gluings_exhaust` for partial typed matchings.
+
+## Counting partial matchings by leg type
+
+**Given** left colours $a:[l]→T$, dualised right colours $b:[r]→T$
+with decidable equality, and $k$ requested pairs. A matching is a partial
+bijection joining equal colours. The multiplicity of a colour counts legs
+individually, including legs equivalent by a symmetry of a piece.
+
+**Claim.** [`typed_order`](../../lean/Canon/OpenCount.lean) gives exactly
+the number of such matchings. Consequently `typed_gluings_exhaust` needs
+only a type check on generators and representatives, accepted certificates
+with distinct minima, and the sum of their unsigned orbit sizes.
+
+**⟨1⟩1. Represent a matching by one table of right partners.**
+
+> **⟨2⟩1.** Each entry is empty or a single right leg. The partner law
+> precludes using any right leg twice. The table determines the inverse
+> by `Matching.ext`.
+>
+> **⟨2⟩2.** Conversely, for a table with no repeated nonempty value,
+> take as inverse at $j$ its unique preimage if present, and no partner
+> otherwise. Restricting to allowed colours and exactly $k$ nonempty
+> entries thus gives a bijection. QED.
+
+**⟨1⟩2. Count the tables.** Write $C(X,q,k)$ for the count with remaining
+left colours $X$ in order and right capacities $q$. Initially
+$q(t)=\#\{j:b(j)=t\}$. With zero pairs the empty assignment is unique.
+With no left legs and positive demand there is no solution. Otherwise
+
+$$C(cX,q,k+1)=C(X,q,k+1)+q(c)C(X,q-\delta_c,k).$$
+
+> **⟨2⟩1.** Maintain a duplicate-free list of available right legs.
+> If the first entry is empty, deleting it leaves exactly the first
+> summand's problem (`empty_row`). Otherwise choose a leg $j$ of colour
+> $c$. The tail uses precisely the old choices except $j$, with one
+> fewer required pair (`paired_row`).
+>
+> **⟨2⟩2.** There are $q(c)$ choices of $j$, each giving capacities
+> $q-\delta_c$ by `capacity_erase`. Induct on the number of left legs.
+> Prefixing the entry is injective, and distinct entries have disjoint
+> images. Thus the sizes add (`extend_order`, `branches`, `table_count`).
+> If $q(c)=0$ the product contributes zero regardless of the saturating
+> subtraction. QED.
+
+**⟨1⟩3.** A type-preserving permutation of each boundary preserves both
+requirements. It relabels partners by bijections and permutes the entries
+of the table (`Matching.Typed.act`). Products and inverses preserve types
+if the generators do (`preserves_generated`). Apply ⟨1⟩12 above with
+the total from ⟨1⟩1–2 and this closure fact. QED.
+
+The executable recurrence branches on leaving a leg free or pairing it.
+It can take exponential time. The Rust implementation instead sums over
+numbers allocated to each colour. For a colour with $u,v$ available legs
+and $s$ assigned pairs, choose both $s$-subsets and their bijection in
+$\binom us\binom vs s!$ ways. Multiply across colours and add over allocations
+totalling $k$. The Lean count provides an independent check of that calculation.
