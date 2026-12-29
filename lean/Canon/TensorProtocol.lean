@@ -45,8 +45,10 @@ def entries (x : Term) : Nat :=
   let moves := (x.factors.map fun f => (x.ctx.kind f.kind).moves.length + 1).sum
   (slots + x.ctx.bound + copies) * (moves + 2 * x.ctx.pairCount)
 
-def parse (text : String) : Except String Term := do
-  let x ← parseAll (do
+/-- Syntax shared by the sparse and dense replay engines. Each caller
+must check validity before use. Parsing alone imposes no action bound. -/
+def parseSyntax (text : String) : Except String Term :=
+  parseAll (do
     expect "tensor-v1"
     expect "types"
     let ts ← readMany space (← natural "type count")
@@ -57,6 +59,9 @@ def parse (text : String) : Except String Term := do
     expect "factors"
     let fs ← readMany (factor ks.toArray) (← natural "factor count")
     return Term.mk ⟨ts,ks,ns⟩ fs) text
+
+def parse (text : String) : Except String Term := do
+  let x ← parseSyntax text
   if entries x > 2^26 then throw "tensor action too large for dense replay"
   unless validate x do throw "invalid tensor declarations, factors or index use"
   return x

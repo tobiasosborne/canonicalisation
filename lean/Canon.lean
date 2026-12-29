@@ -84,6 +84,7 @@ import Canon.Schreier
 import Canon.SharedSign
 import Canon.Skeleton
 import Canon.Solve
+import Canon.SparseReplay
 import Canon.Successor
 import Canon.TensorIntervals
 import Canon.TensorProtocol

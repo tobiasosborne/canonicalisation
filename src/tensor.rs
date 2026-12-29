@@ -36,6 +36,7 @@ mod group;
 mod protocol;
 mod search;
 mod solve;
+mod sparse;
 pub mod symmetry;
 
 use std::fmt;
@@ -50,6 +51,7 @@ pub use algebra::{Algebra, Term};
 pub use compile::{Compiled, Layout};
 pub use protocol::{Document, parse_document, write_answer, write_document};
 pub use solve::{Canonical, Certified, Method, Symmetry, Transport};
+pub use sparse::{SparseCanonical, SparseError};
 
 /// The largest number of permutation entries in a compiled action.
 ///
