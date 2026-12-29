@@ -94,6 +94,15 @@ theorem readPiece_iff {D : Diagram 2 n (4 * n)} :
     subst_vars
     simp
 
+/-- The two vertex colours are reserved even on an unmarked piece. A
+matched flag has global colour 2 and a free one has colour 3 plus its rank. -/
+theorem readPiece_pin_colour {D : Diagram 2 n (4 * n)} (h : readPiece n w = some D)
+    (i : Slot n) : D.pin.graph.colour (n + i.val) =
+      if D.mate i = none then 3 + D.rank i else 2 := by
+  rw [Diagram.colour_flag]
+  simp only [Diagram.pin, (readPiece_iff.mp h).2.1, Nat.mul_zero, Nat.add_zero]
+  split <;> omega
+
 private def closedMatching (n : Nat) (m : Vector (Slot n) (4 * n)) : Option (Matching n) :=
   if ok : ∀ i, m (m i) = i ∧ m i ≠ i then
     some ⟨m, fun i => (ok i).1, fun i => (ok i).2⟩

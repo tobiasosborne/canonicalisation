@@ -99,6 +99,26 @@ theorem quartic_exact (ok : checkQuartic n left w c) :
   have v := Coverage.sound checked
   exact ⟨le, M, eq, v, quartic_order v, quartic_full v⟩
 
+/-- Pinned representatives agree exactly when a transport carries leg
+number `r` to leg number `r`, even when the open slots have moved. -/
+theorem pinned_canonical {k m f l : Nat} {D : Diagram k n f} {E : Diagram k m l}
+    (v : Coverage.Verified D.pin.graph c) (u : Coverage.Verified E.pin.graph d) :
+    (∃ t : Transport D E, ∀ r, (t.onLeg r).val = r.val) ↔
+      c.representative = d.representative := by
+  rw [← checked_canonical v u]
+  exact ⟨fun ⟨t, h⟩ => ⟨t.pin (t.fixesBoundary_iff_onLeg.mpr h)⟩,
+    fun ⟨t⟩ => ⟨t.unpin, t.unpin.fixesBoundary_iff_onLeg.mp t.unpin_fixes⟩⟩
+
+/-- Count the induced permutations in free-leg numbering. -/
+theorem numbered_boundary_order {k f : Nat} {D : Diagram k n f}
+    (v : Coverage.Verified D.graph c) (u : Coverage.Verified D.pin.graph d) :
+    ∃ r, CycleSymmetry.Size {p // ∃ t : Transport D D, t.onLeg = p} r ∧
+      r * d.order = c.order := by
+  apply QuarticCheck.Size.image Transport.onLeg (checked_order v)
+  intro a
+  simp only [Transport.onLeg_eq_iff]
+  exact CycleSymmetry.Size.via (boundaryFibre a) (checked_order u)
+
 /-- Use one and the same parsed piece for the free and pinned checks. -/
 def checkPiece (n : Nat) (w : Array Nat) (c d : Coverage.Certificate) : Bool :=
   (readPiece n w).any fun D => Coverage.check D.graph c && Coverage.check D.pin.graph d
