@@ -126,7 +126,8 @@ impl Geometry {
     ///
     /// The metric is the identity at the origin plus a polynomial without
     /// constant term, of degree `derivatives + 2`. Its first derivatives do
-    /// not vanish. The antisymmetric tensor has arbitrary components.
+    /// not vanish. The antisymmetric tensor has arbitrary components, except
+    /// that it is the volume form in dimension four.
     ///
     /// # Errors
     ///
@@ -281,7 +282,8 @@ impl Geometry {
             if slots.windows(2).all(|w| w[0] < w[1]) {
                 let sorted = slots.iter().fold(0, |sum, &s| sum * n + s);
                 if sorted == index {
-                    form[index] = random.next();
+                    // In dimension four this is the volume form.
+                    form[index] = if n == 4 { 1 } else { random.next() };
                 } else {
                     form[index] = if odd { neg(form[sorted]) } else { form[sorted] };
                 }

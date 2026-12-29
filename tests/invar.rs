@@ -5,7 +5,7 @@ use std::process::Command;
 use canonicalisation::Sign;
 use canonicalisation::invar::{
     Canoniser, Case, Census, Contraction, Error, Evidence, Expression, Geometry, Hierarchy,
-    Identity, Options, Reduction, Source, Stage, connected_scalars, scalars,
+    Identity, Monomial, Options, Reduction, Source, Stage, connected_scalars, scalars,
 };
 use canonicalisation::linear::{Rational, Vector, read_certificate, read_system, verify};
 
@@ -64,8 +64,8 @@ const PUBLISHED: [(&str, [u64; 6]); 48] = [
     ("0,0,0,0,0,0,0", [19610, 16532, 1639, 1639, 1639, 7]),
 ];
 
-/// Table 3, without the last case. The columns are the same.
-const PUBLISHED_DUAL: [(&str, [u64; 6]); 14] = [
+/// Table 3. The columns are the same.
+const PUBLISHED_DUAL: [(&str, [u64; 6]); 15] = [
     ("0*", [1, 1, 0, 0, 0, 0]),
     ("0,0*", [5, 4, 1, 1, 1, 1]),
     ("2*", [3, 3, 0, 0, 0, 0]),
@@ -80,6 +80,7 @@ const PUBLISHED_DUAL: [(&str, [u64; 6]); 14] = [
     ("1,3*", [920, 920, 296, 60, 2, 2]),
     ("2,2*", [484, 478, 163, 37, 3, 3]),
     ("6*", [435, 435, 220, 95, 0, 0]),
+    ("0,0,0,0,0*", [3031, 2582, 330, 330, 330, 2]),
 ];
 
 const GENERAL: [Stage; 4] = [Stage::Slots, Stage::Cyclic, Stage::Bianchi, Stage::Commute];
@@ -134,6 +135,152 @@ fn the_published_cases_are_all_cases() {
     assert_eq!(case("8").closure().unwrap(), Case::of_order(10).unwrap());
     let reached = case("0,1,3").closure().unwrap();
     assert_eq!(reached, [case("0,0,1,1"), case("0,1,3")]);
+}
+
+/// The last column of Tables 1 and 2 where it differs from the one before.
+const DUALS: [(&str, u64); 13] = [
+    ("0,0,0,0", 3),
+    ("0,0,0,0,0", 3),
+    ("0,0,0,2", 25),
+    ("0,0,1,1", 74),
+    ("0,0,0,0,0,0", 4),
+    ("0,0,0,0,2", 58),
+    ("0,0,0,1,1", 228),
+    ("0,0,0,4", 36),
+    ("0,0,1,3", 240),
+    ("0,0,2,2", 165),
+    ("0,1,1,2", 503),
+    ("1,1,1,1", 83),
+    ("0,0,0,0,0,0,0", 3),
+];
+
+/// Pairs of dual cases whose product has the factors of the given case.
+fn dual_pairs(case: &Case) -> Vec<[Case; 2]> {
+    let orders: Vec<usize> = case.orders().iter().map(|&k| usize::from(k)).collect();
+    let mut pairs: Vec<[Case; 2]> = (1..(1 << orders.len()) - 1)
+        .filter_map(|set: usize| {
+            let part = |side: usize| {
+                let own = (orders.iter().enumerate()).filter(|(i, _)| set >> i & 1 == side);
+                Case::dual(&own.map(|(_, &k)| k).collect::<Vec<_>>()).ok()
+            };
+            let mut pair = [part(0)?, part(1)?];
+            pair.sort();
+            Some(pair)
+        })
+        .collect();
+    pairs.sort();
+    pairs.dedup();
+    pairs
+}
+
+/// Two volume forms make a metric expression. So the product of two dual
+/// scalars is an ordinary scalar, which the paper then no longer counts.
+#[test]
+fn products_of_two_duals_explain_the_last_column() {
+    let dual: HashMap<Case, u64> = (PUBLISHED_DUAL.iter())
+        .map(|(name, row)| (case(name), row[5]))
+        .collect();
+    let count = |c: &Case| dual.get(c).copied();
+    let expected: HashMap<Case, u64> = DUALS.iter().map(|(n, left)| (case(n), *left)).collect();
+    let mut removed = 0;
+    for (name, row) in PUBLISHED {
+        let case = case(name);
+        let products: u64 = (dual_pairs(&case).iter())
+            .map(|[a, b]| match (count(a), count(b)) {
+                (Some(n), _) if a == b => n * (n + 1) / 2,
+                (Some(m), Some(n)) => m * n,
+                (Some(0), None) | (None, Some(0)) => 0,
+                _ => panic!("{a} and {b} are not in Table 3"),
+            })
+            .sum();
+        assert_eq!(
+            expected.get(&case).unwrap_or(&row[5]) + products,
+            row[5],
+            "{case}"
+        );
+        removed += products;
+    }
+    assert_eq!(removed, 51);
+}
+
+/// Metrics show that those products are independent of each other and of all
+/// products of ordinary scalars. So they do replace as many scalars.
+#[test]
+fn products_of_two_duals_are_independent() {
+    let cases: &[&str] = if FULL {
+        &["0,0,0,0", "0,0,0,2", "0,1,3"]
+    } else {
+        &["0,0,0,0"]
+    };
+    for name in cases {
+        let reduction = Reduction::new(&[case(name)], options(Some(4))).unwrap();
+        let connected = |own: &Case| -> Vec<Monomial> {
+            let reduction = Reduction::new(std::slice::from_ref(own), options(Some(4))).unwrap();
+            (reduction.basis(Stage::Dimension).unwrap().into_iter())
+                .filter(|m| m.parts().len() == 1 && m.case().as_ref() == Some(own))
+                .cloned()
+                .collect()
+        };
+        let basis = reduction.basis(Stage::Dimension).unwrap();
+        let mut functions: Vec<Vec<Monomial>> = (basis.iter().filter(|m| m.parts().len() > 1))
+            .map(|&m| vec![m.clone()])
+            .collect();
+        let ordinary = functions.len();
+        for own in reduction.hierarchy().cases() {
+            for [a, b] in dual_pairs(own) {
+                let (left, right) = (connected(&a), connected(&b));
+                for (i, x) in left.iter().enumerate() {
+                    let least = if a == b { i } else { 0 };
+                    functions.extend(right[least..].iter().map(|y| vec![x.clone(), y.clone()]));
+                }
+            }
+        }
+        let duals = functions.len() - ordinary;
+        let left: u64 = (reduction.hierarchy().cases().iter())
+            .map(|own| {
+                let all = PUBLISHED.iter().find(|row| case(row.0) == *own).unwrap().1[5];
+                (DUALS.iter().find(|row| case(row.0) == *own)).map_or(all, |row| row.1)
+            })
+            .sum();
+        assert_eq!(basis.len() - ordinary - duals, left as usize, "{name}");
+        let top = usize::from(*case(name).orders().last().unwrap());
+        let mut matrix: Vec<Vec<u64>> = (0..functions.len() as u64)
+            .map(|seed| {
+                let metric = Geometry::random(4, top, 500 + seed).unwrap();
+                let value = |m: &Monomial| u128::from(metric.evaluate_monomial(m).unwrap());
+                (functions.iter())
+                    .map(|f| f.iter().fold(1, |v, m| v * value(m) % PRIME) as u64)
+                    .collect()
+            })
+            .collect();
+        assert_eq!(rank(&mut matrix), functions.len(), "{name}");
+    }
+}
+
+/// Without the terms of more curvatures each case stands alone.
+#[test]
+fn graded_relations_give_the_same_counts() {
+    let mut cases = vec!["0,2", "1,1", "4", "1,3", "2,2", "0,2*"];
+    if FULL {
+        cases.extend([
+            "0,1,3", "0,2,2", "8", "0,8", "4,4", "2,2,2", "1,1,1,1", "0,1,1*",
+        ]);
+    }
+    for name in cases {
+        let options = Options {
+            remainder: false,
+            ..Options::default()
+        };
+        let reduction = Reduction::new(&[case(name)], options).unwrap();
+        assert_eq!(reduction.hierarchy().cases(), [case(name)]);
+        let (_, row) = (PUBLISHED.iter().chain(&PUBLISHED_DUAL))
+            .find(|r| r.0 == name)
+            .unwrap();
+        for stage in GENERAL {
+            let count = reduction.basis(stage).unwrap().len();
+            assert_eq!(count as u64, row[stage as usize + 1], "{name} {stage}");
+        }
+    }
 }
 
 /// Solves the explicit relations and counts what is left of each case.
