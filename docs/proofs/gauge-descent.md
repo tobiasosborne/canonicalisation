@@ -104,3 +104,26 @@ a non-normal subgroup of $S_3$, a nonzero common twist and a disconnected
 action with an obstruction in the second orbit. The comparison fixes the
 action and associator. It does not decide equivalence under a relabelling
 of the symmetry group or a change of the ambient tensor category.
+
+## Agreement with the global decision procedure
+
+The [bar bridge](../../lean/Canon/BarDescent.lean) connects the criterion
+directly to the [integer elimination theorem](torus.md). Assume finite
+enumerations and a phase group with roots of every positive order, such
+as $\mathbb Q/\mathbb Z$.
+
+**⟨1⟩1.** Expanding the alternating-face definition of $d_2$ shows
+$d_2 A=-\omega$ exactly when the equation at the start of this chapter
+holds (`twisted_iff`). The same holds for $B$.
+
+**⟨1⟩2.** By `Bar.classify`, the full integer systems give equal normal
+forms exactly when $B=A+d_1 u$ with the unit coordinates of $u$ pinned
+to zero. Every such $u$ gives a normalised $b$ by evaluation. Conversely
+a normalised $b$, indexed as a vector, is unchanged by pinning. Expanding
+$d_1$ proves equality with the coboundary used here (`global_iff`).
+
+**⟨1⟩3.** Apply `compare_iff` to ⟨1⟩1 and ⟨1⟩2. The normal forms agree
+exactly when the stabiliser equations have solutions. This is
+`Bar.classify_on_loops`. In a free action every loop is the identity,
+so normalisation supplies the zero local solutions. Then $L$ itself is
+a global gauge (`Bar.free_witness`). QED.

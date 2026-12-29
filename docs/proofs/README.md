@@ -24,7 +24,7 @@ proofs were unfinished at the checkpoint.
 | Reduction of signed port moves to mate words | [Port networks](network.md) | [Network](../../lean/Canon/Network.lean) · `Network.transport_iff`, `orbit_iff`, `answer_exact` |
 | Transport cosets and successive stabilisers | [Composition](composition.md) | [Composition](../../lean/Canon/Composition.lean) · `Composition.transport_iff`, `compose`, `pair_transport_iff`, `tie_independent` |
 | Arrows between two inputs and descent of coefficients | [Changing coordinates](skeleton.md) | [Skeleton](../../lean/Canon/Skeleton.lean) · `Skeleton.normalise_iff`, `same_iff`, `contains_iff`, `signs`, `Fibres.extend_invariant`, `extend_unique` |
-| Comparing multiplication phases on representative stabilisers | [Gauge descent](gauge-descent.md) | [GaugeDescent](../../lean/Canon/GaugeDescent.lean) · `Skeleton.descent_identity`, `lift_exact`, `compare_iff` |
+| Comparing multiplication phases on representative stabilisers | [Gauge descent](gauge-descent.md) | [GaugeDescent](../../lean/Canon/GaugeDescent.lean) · `Skeleton.descent_identity`, `lift_exact`, `compare_iff` · [BarDescent](../../lean/Canon/BarDescent.lean) · `Bar.classify_on_loops`, `free_witness` |
 | Stabiliser generators for arbitrary right actions | [Schreier](schreier.md) | [Schreier](../../lean/Canon/Schreier.lean) · `Schreier.schreier_generates`, `fromTree_exact` |
 | Exact membership and order for a valid chain | [Stabiliser chains](chain.md) | [Chain](../../lean/Canon/Chain.lean) · `Chain.sift_sound`, `chain_exact` |
 | Executable chain construction and generator compression | [Building a chain](build-chain.md) | [BuildChain](../../lean/Canon/BuildChain.lean) · `BuildChain.build_exact`, `build_complete`, `compress_exact` |
