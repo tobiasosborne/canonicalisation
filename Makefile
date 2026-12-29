@@ -73,8 +73,9 @@ defect-check: lean
 	python3 tests/defect_replay.py --producer "$(CARGO_TARGET_DIR)/debug/examples/defect" $(if $(filter 1,$(MILLION)),--million)
 
 qed-check: lean
-	cargo build --locked --example qed
+	cargo build --locked --example qed --example qed_counts
 	python3 tests/qed_replay.py "$(CARGO_TARGET_DIR)/debug/examples/qed" lean/.lake/build/bin/canon-qed-check
+	python3 tests/qed_series.py "$(CARGO_TARGET_DIR)/debug/examples/qed_counts"
 
 # Replay every four-loop diagram for electron-positron annihilation into two photons.
 qed-full-check:
