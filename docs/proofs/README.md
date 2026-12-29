@@ -41,6 +41,10 @@ proofs were unfinished at the checkpoint.
 | Pointed, crossed and fusion conversions | [Category](category.md) | [Category](../../lean/Canon/Category.lean) · `pull`, `symmetry_gauge`, `twist`, `cup` |
 | Ising classification after gauge fixing | [Reduced table](ising.md#deriving-the-table-from-the-pentagon) | [IsingClass](../../lean/Canon/IsingClass.lean) · `Ising.Reduced.classification` |
 | Exact Ising pentagons, gauges and defect powers | [Ising](ising.md) | [Ising](../../lean/Canon/Ising.lean) · `Ising.pentagon`, `corruption`, `indicator_invariant`, `million`, `no_dimension` |
+| Pair coordinates and braid representation | [Defects](defect.md) · [Lean derivation](defect-replay.md) | [Defect](../../lean/Canon/Defect.lean) · `coordinates`, `within`, `across` · [DefectClifford](../../lean/Canon/DefectClifford.lean) · `gamma_anti`, `exchange_odd` · [DefectBraid](../../lean/Canon/DefectBraid.lean) · `transport`, `exchange_artin` |
+| Measurements, ancillas and alternating cycles | [Projections](defect-replay.md#2-measurement-semantics) | [DefectMeasure](../../lean/Canon/DefectMeasure.lean) · `repair`, `post_live` · [DefectBorn](../../lean/Canon/DefectBorn.lean) · `probability` · [DefectProtocol](../../lean/Canon/DefectProtocol.lean) · `distant`, `measurement_exchange`, `Cycle.cycle` |
+| Signed matching and independent trace replay | [Replay](defect-replay.md#3-typed-replay-and-the-trust-boundary) | [DefectLedger](../../lean/Canon/DefectLedger.lean) · `initial_realises`, `cross_realises`, `cut_realises` · [DefectTrace](../../lean/Canon/DefectTrace.lean) · `check_sound`, `run_exact`, `calibrate` |
+| Signed cycle powers and a million-strand full twist | [Powering](defect-replay.md#4-a-full-twist-on-one-million-defects) | [DefectPower](../../lean/Canon/DefectPower.lean) · `Motion.jump`, `million_channel` · [DefectSector](../../lean/Canon/DefectSector.lean) · `trace_charge`, `million_scalar`, `million_live` |
 
 ## Additional checked Lean results
 

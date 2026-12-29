@@ -171,6 +171,18 @@ rejected. The reader allocates no more than the text justifies.
 all exchanges in one braid and moves every measurement back to the start.
 [Claim H](proofs/defect.md#h-traces) states what acceptance means.
 
+The [Lean checker](proofs/defect-replay.md) updates the matching directly.
+It checks the probability of each selection, the total exponent and every
+final edge. For a comparison with Rust on the million-defect trace, run
+
+```sh
+python3 tests/defect_replay.py --million
+```
+
+In a separate proof Lean shows that a full twist of all one million strands
+acts by a single scalar on each total-charge sector, including arbitrary
+superpositions. This leaves the value of the scalar open.
+
 `--trace N SEED` writes other examples. `SEED` modulo 16 selects the theory. A trace
 of a million defects has 812,513 operations and takes about 20 MB. The
 [Python oracle](../tests/defect_oracle.py) checks small traces against exact
