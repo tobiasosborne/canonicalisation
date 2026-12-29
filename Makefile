@@ -4,13 +4,14 @@ export CARGO_TARGET_DIR := $(abspath $(or $(CARGO_TARGET_DIR),target))
 PRODUCER := $(CARGO_TARGET_DIR)/debug/canon
 COSET_PRODUCER := $(CARGO_TARGET_DIR)/debug/canon-coset
 BLOCK_PRODUCER := $(CARGO_TARGET_DIR)/debug/canon-blocks
+PAIRED_PRODUCER := $(CARGO_TARGET_DIR)/debug/canon-paired
 CHECKER := lean/.lake/build/bin/canon-check
 REFERENCE := lean/.lake/build/bin/canon-reference
 BLOCK_REFERENCE := lean/.lake/build/bin/canon-block-reference
 
-.PHONY: check build rust lean rust-test audit replay roundtrip coset-check block-check open-check network-check demo book
+.PHONY: check build rust lean rust-test audit replay roundtrip coset-check block-check paired-check open-check network-check fusion-check quartic-check atlas-check demo book
 
-check: rust-test audit roundtrip coset-check block-check open-check network-check
+check: rust-test audit roundtrip coset-check block-check paired-check open-check network-check fusion-check quartic-check
 
 build: rust lean
 
@@ -18,7 +19,7 @@ book:
 	python3 tools/book.py
 
 rust:
-	cargo build --locked --bin canon --bin canon-coset --bin canon-blocks
+	cargo build --locked --bin canon --bin canon-coset --bin canon-blocks --bin canon-paired
 
 lean:
 	cd lean && lake build
@@ -47,6 +48,26 @@ coset-check: build
 block-check: build
 	python3 tests/block_replay.py "$(BLOCK_PRODUCER)" "$(BLOCK_REFERENCE)"
 
+paired-check: build
+	python3 tests/paired_replay.py "$(PAIRED_PRODUCER)" "$(CHECKER)"
+
+fusion-check:
+	@mkdir -p "$(CARGO_TARGET_DIR)/demo"
+	cargo run --quiet --locked --example fusion -- --tables > "$(CARGO_TARGET_DIR)/demo/fusion.tables"
+	python3 tests/fusion_oracle.py < "$(CARGO_TARGET_DIR)/demo/fusion.tables"
+
+quartic-check:
+	cargo build --locked --example quartic_counts
+	python3 tests/quartic_counts.py "$(CARGO_TARGET_DIR)/debug/examples/quartic_counts"
+
+# Compare the two bases with independent coverage and mass checks on the same rows.
+ATLAS_DEGREE ?= 7
+atlas-check:
+	cargo build --locked --release --example quartic
+	cd lean && lake build quartic-basis quartic-check
+	python3 tests/quartic_basis.py "$(CARGO_TARGET_DIR)/release/examples/quartic" \
+		lean/.lake/build/bin/quartic-basis lean/.lake/build/bin/quartic-check "$(ATLAS_DEGREE)"
+
 open-check: build
 	cargo build --locked --example gluing
 	python3 tests/open_replay.py "$(CARGO_TARGET_DIR)/debug/examples/gluing" "$(COSET_PRODUCER)" "$(CHECKER)"
@@ -73,6 +94,8 @@ demo: build
 		printf '%-17s ' "$$name"; \
 		"$(CHECKER)" "$$input" "$$proof"; \
 	done
+	@"$(PAIRED_PRODUCER)" examples/square.wiring > "$(CARGO_TARGET_DIR)/demo/square.paired"
+	@"$(CHECKER)" examples/square.wiring "$(CARGO_TARGET_DIR)/demo/square.paired"
 	@$(MAKE) --no-print-directory network-check
 	@cargo run --quiet --locked --example network
 	@cargo run --quiet --locked --example paired
