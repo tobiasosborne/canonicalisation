@@ -180,10 +180,6 @@ pub(super) struct Residues {
     bits: usize,
 }
 
-/// Evidence that a reconstruction is not a coincidence, in bits. The final
-/// answer is checked exactly in any case.
-const GUARD: usize = 24;
-
 impl Residues {
     pub(super) fn new() -> Self {
         Self {
@@ -226,8 +222,18 @@ impl Residues {
         self.bits = limbs::bits(&self.modulus);
     }
 
-    /// The representative of least magnitude of `factor * value`, if its size
-    /// is far below what a random class would show.
+    /// Whether a numerator and a denominator with this many bits in total are
+    /// far below what a random class would show.
+    ///
+    /// The margin grows with the modulus. Therefore only finitely many moduli
+    /// admit a wrong fraction, see lemma 6 of the proof. The final answer is
+    /// checked exactly in any case.
+    fn convincing(&self, bits: usize) -> bool {
+        bits + 24 + self.bits / 16 < self.bits
+    }
+
+    /// The representative of least magnitude of `factor * value`, if it is
+    /// convincingly small.
     fn small_multiple(&self, value: &[u64], factor: &Integer) -> Option<Integer> {
         let mut rest = factor.with_limbs(|_, factor| limbs::mul(value, factor));
         limbs::div_assign_rem(&mut rest, &self.modulus);
@@ -238,7 +244,7 @@ impl Residues {
             rest = other;
             negative = true;
         }
-        (limbs::bits(&rest) + factor.bits() + GUARD < self.bits)
+        self.convincing(limbs::bits(&rest) + factor.bits())
             .then(|| Integer::from_limbs(negative, rest))
     }
 
@@ -261,7 +267,7 @@ impl Residues {
         let (numerator, extra, negative) = self.shortest(&scaled)?;
         let extra = Integer::from_limbs(false, extra);
         let numerator = Integer::from_limbs(negative, numerator);
-        if numerator.bits() + extra.bits() + denominator.bits() + GUARD >= self.bits {
+        if !self.convincing(numerator.bits() + extra.bits() + denominator.bits()) {
             return None;
         }
         *denominator = &*denominator * &extra;
