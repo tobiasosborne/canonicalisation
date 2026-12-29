@@ -12,6 +12,7 @@ import Canon.Embedding
 import Canon.Existence
 import Canon.Fixed
 import Canon.FusionGauge
+import Canon.FusionSpace
 import Canon.Ising
 import Canon.Network
 import Canon.Order
