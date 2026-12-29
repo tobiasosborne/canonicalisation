@@ -4,10 +4,10 @@ use std::io::{BufWriter, Write, stdout};
 
 fn main() -> Result<(), Box<dyn std::error::Error>> {
     let mut args = std::env::args().skip(1);
-    let command = args
-        .next()
-        .ok_or("expected atlas N, export N, basis N or reduce FLAGS...")?;
-    if command == "reduce" {
+    let command = args.next().ok_or(
+        "expected atlas N, export N, basis N, monomials N, ordinary FLAGS... or reduce FLAGS...",
+    )?;
+    if command == "reduce" || command == "ordinary" {
         let input = args.map(|arg| arg.parse()).collect::<Result<Vec<_>, _>>()?;
         let r = reduce(&input)?;
         println!(
@@ -15,6 +15,24 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
             r.topology.mates(),
             r.transport
         );
+        if r.coordinates.iter().all(|&x| x == 0) {
+            println!("zero");
+            return Ok(());
+        }
+        if command == "ordinary" {
+            let (basis, coords) = r.monomials()?;
+            for (&mask, c) in basis.masks().iter().zip(coords) {
+                if c.numerator != 0 {
+                    println!(
+                        "{}/{} * {:?}",
+                        c.numerator,
+                        c.denominator,
+                        r.topology.monomial(mask).unwrap()
+                    );
+                }
+            }
+            return Ok(());
+        }
         for (element, value) in r.basis.elements().iter().zip(r.coordinates) {
             if value != 0 {
                 println!(
@@ -27,15 +45,25 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
         return Ok(());
     }
     let n: usize = args.next().ok_or("expected degree")?.parse()?;
-    if args.next().is_some() || !matches!(command.as_str(), "atlas" | "export" | "basis" | "scalar")
+    if args.next().is_some()
+        || !matches!(
+            command.as_str(),
+            "atlas" | "export" | "basis" | "scalar" | "monomials"
+        )
     {
-        return Err("expected atlas N, export N, basis N, scalar N or reduce FLAGS...".into());
+        return Err(
+            "expected atlas N, export N, basis N, monomials N, scalar N, ordinary FLAGS... or reduce FLAGS..."
+                .into(),
+        );
+    }
+    if command == "monomials" && n > canonicalisation::quartic::MAX_MONOMIAL_DEGREE {
+        return Err(canonicalisation::quartic::MonomialError::Degree(n).into());
     }
     let mut output = BufWriter::new(stdout().lock());
     let mut result = Ok(());
     let mut count = 0usize;
     let mut connected = 0usize;
-    let mut mass = 0;
+    let mut labelled = 0;
     let mut dimension = 0usize;
     let mut connected_dimension = 0usize;
     visit(n, |g| {
@@ -44,7 +72,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
         }
         count += 1;
         connected += usize::from(g.components() == 1);
-        mass += g.orbit_size();
+        labelled += g.orbit_size();
         if command == "scalar" {
             return;
         }
@@ -53,7 +81,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
         if g.components() == 1 {
             connected_dimension += basis.dimension();
         }
-        if command == "export" || command == "basis" {
+        if matches!(command.as_str(), "export" | "basis" | "monomials") {
             result = (|| -> std::io::Result<()> {
                 write!(output, "{n}")?;
                 for m in g.triangle() {
@@ -65,17 +93,22 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
                         let (x, a, b, half) = element.descriptor();
                         write!(output, " {x} {a} {b} {}", u8::from(half))?;
                     }
+                } else if command == "monomials" {
+                    let ordinary = basis.monomial_basis().map_err(std::io::Error::other)?;
+                    for mask in ordinary.masks() {
+                        write!(output, " {mask}")?;
+                    }
                 }
                 writeln!(output)
             })();
         }
     })?;
     result?;
-    assert_eq!(mass, (1..4 * n as u128).step_by(2).product());
+    assert_eq!(labelled, (1..4 * n as u128).step_by(2).product());
     if command == "scalar" || command == "atlas" {
         writeln!(
             output,
-            "degree {n}  scalar {count}  connected {connected}  mass {mass}"
+            "degree {n}  scalar {count}  connected {connected}  labelled {labelled}"
         )?;
         if command == "atlas" {
             writeln!(

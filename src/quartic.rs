@@ -3,13 +3,32 @@
 //! Vertices have four consecutive flags. A mate word is a fixed-point-free
 //! involution on those flags. Topologies forget the order at each vertex and
 //! the vertex labels. The empty graph is a single topology with order one.
+//!
+//! [`Topology::curvature_basis`] constructs a rational basis in frequency
+//! coordinates. [`CurvatureBasis::monomial_basis`] selects actual contractions
+//! when an ordinary basis is preferred. See [`crate::quartic_counts`] for
+//! counting without explicitly constructing the spaces.
+//!
+//! ```
+//! use canonicalisation::quartic::reduce;
+//!
+//! let square = reduce(&[4, 5, 6, 7, 0, 1, 2, 3])?;
+//! assert_eq!(square.topology.flag_order(), 48);
+//! let ordinary = square.basis.monomial_basis()?;
+//! assert_eq!(ordinary.masks(), &[0]);
+//! let crossed = ordinary.coordinates(&[0, 1]).unwrap();
+//! assert_eq!((crossed[0].numerator, crossed[0].denominator), (-1, 2));
+//! # Ok::<(), Box<dyn std::error::Error>>(())
+//! ```
 
 mod curvature;
 mod graph;
+mod monomial;
 
 pub use curvature::{BasisElement, CurvatureBasis, Expansion, Reduction, reduce};
 
 pub use graph::{Topology, canonicalise, visit};
+pub use monomial::{Fraction, MAX_MONOMIAL_DEGREE, MonomialBasis, MonomialError};
 
 use std::fmt;
 

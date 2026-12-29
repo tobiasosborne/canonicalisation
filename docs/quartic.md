@@ -1,0 +1,146 @@
+# Quartic diagrams and curvature bases
+
+A single [topology](../src/quartic/graph.rs) represents all the ways of
+pairing four flags on each of $n$ identical vertices, up to vertex and
+slot permutations. It retains loops, parallel edges, disconnected pieces
+and the entire flag stabiliser. The scalar theory contributes one basis
+element per topology. The [curvature solver](../src/quartic/curvature.rs)
+computes a rational vector space on the same graph. It includes pair
+antisymmetry, pair exchange and the algebraic Bianchi identity.
+
+The scope is stable metric contractions of commuting algebraic curvature
+tensors. There are no free slots, derivatives, orientation tensors or
+dimension-specific identities. Each input flag belongs to exactly one
+pair. Dummy names play no role. An ordered quartet denotes $R_{abcd}$.
+
+## Start with a contraction
+
+```sh
+export CARGO_BUILD_JOBS=3 LEAN_NUM_THREADS=3
+cargo build --release --example quartic --locked
+target/release/examples/quartic ordinary 4 7 5 6 0 2 3 1
+```
+
+The eight numbers are a mate word. Flag 0 is paired with flag 4, flag 1
+with flag 7, and so on. The first quartet is $R_{abcd}$ and the second
+is $R_{acdb}$. The output gives the canonical matching, a pushforward
+from the input to it, and an exact ordinary reduction.
+
+```text
+mates [4, 5, 6, 7, 0, 1, 2, 3]
+transport [0, 1, 2, 3, 4, 6, 7, 5]
+-1/2 * [4, 5, 6, 7, 0, 1, 2, 3]
+```
+
+Indeed contracting the cyclic identity $R_{abcd}+R_{acdb}+R_{adbc}=0$
+with $R_{abcd}$ gives the square and twice the crossed term, by swapping
+the two tensors and renaming dummies. The word `1 0 3 2` vanishes by
+antisymmetry. The empty word gives the unit.
+
+Use `reduce` in place of `ordinary` for a compact rational basis valid
+through degree 12. Each nonzero term includes a descriptor and its
+expansion into binary pairing masks on the canonical matching. In Rust,
+`quartic::reduce` gives the whole vector. `Reduction::monomials` additionally
+returns ordinary basis masks and signed fractions through degree 9.
+`Topology::monomial` converts each mask to a mate word. At a set bit the
+slots are read as $acdb$ instead of $abcd$. Vertex zero is the low bit.
+
+## Enumerate and replay
+
+```sh
+target/release/examples/quartic scalar 12
+target/release/examples/quartic atlas 7
+target/release/examples/quartic export 7 > target/graphs
+target/release/examples/quartic basis 7 > target/bases
+target/release/examples/quartic monomials 7 > target/ordinary
+(cd lean && lake build quartic-basis quartic-check)
+lean/.lake/build/bin/quartic-check 7 target/graphs
+lean/.lake/build/bin/quartic-basis 7 target/bases
+lean/.lake/build/bin/quartic-basis --ordinary 7 target/ordinary
+```
+
+`scalar` streams only the topologies and accumulates their labelled
+orbit sizes. `atlas` also constructs each Fourier basis and reduction
+table, then discards it before moving to the next graph. The three
+exports use decimal integers separated by spaces, one topology per line.
+
+* `export` writes $n$, the $n(n+1)/2$ upper triangle entries in row order,
+  the full flag automorphism order and the curvature dimension $d$.
+  Each diagonal counts loops once, so it contributes twice to the degree.
+* `basis` appends $d$ quadruples $(x,a,b,h)$. The rational element is
+  $\mathrm{Tr}((a+b\omega)E_x)/2^h$ for $h\in\{0,1\}$.
+  [The proof](proofs/quartic.md) defines $E_x$ and explains the phase convention.
+* `monomials` appends $d$ binary masks. Each selected word represents
+  one ordinary contraction with coefficient one.
+
+Use the producer's exit status. A failed export can leave a partial file.
+The Rust entry points reject invalid mates, incomplete quartets and
+unsupported degrees. The dense ordinary conversion also reports a rank
+failure or an unrepresentable primitive row. System memory and elapsed
+time have no internal quota. Run resource-intensive checks separately
+from untrusted parsing.
+
+For one end-to-end cross-check, the following harness projects both basis
+files to their common graph records, requires equality with `export`, sends
+those exact records to the independent atlas checker and replays both
+bases. It also supplies malformed, dependent and altered certificates.
+
+```sh
+python3 tests/quartic_basis.py target/release/examples/quartic \
+    lean/.lake/build/bin/quartic-basis lean/.lake/build/bin/quartic-check 7
+cargo test --release --locked --test quartic
+```
+
+## Reproduced counts
+
+These are explicit topology and Fourier-basis runs of `atlas N` for each
+$N$. The higher degrees require constructing billions of intermediate
+frequency states across many graphs. Use `quartic_counts` for exact series
+without constructing representatives.
+
+| Degree | Topologies | Connected | Curvature dimension | Connected curvature |
+|---:|---:|---:|---:|---:|
+| 0 | 1 | 0 | 1 | 0 |
+| 1 | 1 | 1 | 1 | 1 |
+| 2 | 3 | 2 | 3 | 2 |
+| 3 | 7 | 4 | 8 | 5 |
+| 4 | 20 | 10 | 26 | 15 |
+| 5 | 56 | 28 | 90 | 54 |
+| 6 | 187 | 97 | 409 | 270 |
+| 7 | 654 | 359 | 2,246 | 1,639 |
+| 8 | 2,705 | 1,635 | 16,396 | 13,140 |
+| 9 | 12,587 | 8,296 | 150,728 | 128,527 |
+| 10 | 67,902 | 48,432 | 1,677,445 | 1,484,781 |
+| 11 | 417,065 | 316,520 | 21,538,402 | 19,487,855 |
+| 12 | 2,897,432 | 2,305,104 | 309,771,466 | 284,220,104 |
+
+The orbit sizes add to $(4n-1)!!$ labelled matchings, including
+$47!!=1192568192774434123539907640625$ at degree 12.
+The groupoid mass $\sum_G 1/|\mathrm{Aut}_{\rm flag}(G)|$ is this
+labelled count divided by $24^n n!$.
+
+## What has been checked
+
+* The [Lean library](../lean/Canon/Quartic.lean) proves local and tensor
+  inversion, the conditional normal form on a checked phase forest,
+  exact comparison of linear combinations and the two-sided inverse
+  criterion for ordinary bases. Its small double-loop examples use
+  kernel reduction. The [proof](proofs/quartic.md) states the remaining
+  analytic identifications.
+* `quartic-basis` checks individual rows of a supplied file. It recomputes
+  vertex permutations, flag moves, phases and basis descriptors. In
+  ordinary mode it additionally checks an exact rational inverse. A
+  repeated or missing graph requires the separate `quartic-check` test.
+  The combined harness binds the two calculations. No Rust traversal
+  order, graph label or pivot choice is required by the row checker.
+* The [Rust tests](../tests/quartic.rs) include labelled totals, flag
+  generator closure, transport, pair signs, Bianchi, seeded relabellings,
+  expansion followed by reduction, ordinary reconstruction and comparison
+  with the Wick and conjugacy-class sums. The release suite checks
+  generator edges and expansion at every topology through degree 7,
+  ordinary reconstruction through degree 8 and total counts through 9.
+* The large table records computed values. A successful compiled checker
+  run is evidence for its input. Neither the Rust implementation nor
+  native evaluation, file I/O or parsing is proved equivalent to a kernel
+  computation. The explicit runs through 12 are separate from high-degree
+  counting and from row-by-row Lean replay.

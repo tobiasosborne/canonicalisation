@@ -2,7 +2,7 @@
 
 use super::natural::Natural;
 
-/// Primes stay below this value, so a sum of two lazy accumulators fits `u128`.
+/// Primes stay below this value, so four products of residues fit `prime * 2^64`.
 const PRIME_LIMIT: u64 = 1 << 62;
 /// Each prime exceeds `2^PRIME_BITS`.
 pub(super) const PRIME_BITS: usize = 61;
@@ -103,12 +103,18 @@ impl Field {
     }
 
     /// Returns the inner product of two slices of residues.
+    ///
+    /// Stops at the end of the shorter slice.
     pub(super) fn dot(&self, left: &[u64], right: &[u64]) -> u64 {
-        // The accumulator stays below `limit`, the bound required by `reduce`.
+        let length = left.len().min(right.len());
+        // Four products add less than `limit`, and the sum stays below `limit`
+        // between blocks. That is the bound required by `reduce`.
         let limit = u128::from(self.prime) << 64;
         let mut sum = 0_u128;
-        for (&x, &y) in left.iter().zip(right) {
-            sum += u128::from(x) * u128::from(y);
+        for (left, right) in left[..length].chunks(4).zip(right[..length].chunks(4)) {
+            for (&x, &y) in left.iter().zip(right) {
+                sum += u128::from(x) * u128::from(y);
+            }
             if sum >= limit {
                 sum -= limit;
             }

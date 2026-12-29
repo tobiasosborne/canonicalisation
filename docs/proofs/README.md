@@ -42,6 +42,7 @@ proofs were unfinished at the checkpoint.
 | Pointed, crossed and fusion conversions | [Category](category.md) | [Category](../../lean/Canon/Category.lean) · `pull`, `symmetry_gauge`, `twist`, `cup` |
 | Ising classification after gauge fixing | [Reduced table](ising.md#deriving-the-table-from-the-pentagon) | [IsingClass](../../lean/Canon/IsingClass.lean) · `Ising.Reduced.classification` |
 | Exact Ising pentagons, gauges and defect powers | [Ising](ising.md) | [Ising](../../lean/Canon/Ising.lean) · `Ising.pentagon`, `corruption`, `indicator_invariant`, `million`, `no_dimension` |
+| Quartic graphs, rational curvature bases and ordinary reductions | [Quartic atlas](quartic.md) | [Quartic](../../lean/Canon/Quartic.lean) · `Quartic.extensions_exact`, `Quartic.Tensor.tensor_inverse`, `Quartic.normal_form`, `Quartic.reduction_exact`, `Quartic.verifyBasis_iff`, `Quartic.Ordinary.verify_exact` |
 
 ## Additional checked Lean results
 

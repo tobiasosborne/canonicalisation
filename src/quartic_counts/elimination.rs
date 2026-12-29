@@ -10,11 +10,11 @@ use std::collections::HashMap;
 use super::modular::Field;
 use super::vertex::Monomials;
 
-/// The summand `coefficient * z^degree * X^power` in the exponent.
-struct LocalTerm {
-    coefficient: u64,
+/// The factor `sum_i terms[i] (z^degree X^power)^i`.
+struct LocalFactor {
     degree: usize,
     power: usize,
+    terms: Vec<u64>,
 }
 
 /// Exponents of the open variables, packed in ascending order of variable.
@@ -126,6 +126,8 @@ impl<'a> Elimination<'a> {
     }
 
     /// Returns the Gaussian moments of `X_j` with mean `[2 | j]` and variance `j`.
+    ///
+    /// Entry `i` belongs to the power `i * step(j)`.
     fn moments(&self, j: usize) -> Vec<u64> {
         let field = self.field;
         let variance = field.encode(j as u64);
@@ -138,33 +140,68 @@ impl<'a> Elimination<'a> {
             }
             moments.push(moment);
         }
-        moments
+        moments.into_iter().step_by(step(j)).collect()
     }
 
-    /// Lists the summands of the exponent that involve no variable except `X_j`.
-    fn local_terms(&self, j: usize) -> Vec<LocalTerm> {
+    /// Lists factors whose product contains every summand that involves only `X_j`.
+    fn local_factors(&self, j: usize) -> Vec<LocalFactor> {
         let vertex = self.vertex;
-        let mut terms = Vec::new();
-        let mut push = |weight: i64, r: usize, power: usize| {
-            if weight != 0 && r <= self.max {
-                terms.push(LocalTerm {
-                    coefficient: self.coefficient(weight, r),
+        let mut factors = Vec::new();
+
+        // All loop-free summands are powers of the same monomial.
+        let period = [1, 4, 2, 4][j % 4];
+        let (degree, power) = (j * period / 4, period);
+        let mut exponent = vec![0; self.max / degree + 1];
+        for (weight, r, power) in [
+            (vertex.p1111, j, 4),
+            (vertex.p22, j / 2, 2),
+            (vertex.p4, j / 4, 1),
+        ] {
+            if weight != 0 && power * j == 4 * r && r <= self.max {
+                exponent[r / degree] = self.coefficient(weight, r);
+            }
+        }
+        if exponent.iter().any(|&value| value != 0) {
+            factors.push(LocalFactor {
+                degree,
+                power,
+                terms: self.exponential_series(&exponent),
+            });
+        }
+
+        for (weight, r, power) in [
+            (vertex.p11, j, 2),
+            (vertex.p2, if j % 2 == 0 { j / 2 } else { 0 }, 1),
+            (vertex.unit, j, 0),
+        ] {
+            if weight != 0 && (1..=self.max).contains(&r) {
+                factors.push(LocalFactor {
                     degree: r,
                     power,
+                    terms: self.exponential(self.coefficient(weight, r), self.max / r),
                 });
             }
-        };
-        push(vertex.p1111, j, 4);
-        push(vertex.p11, j, 2);
-        push(vertex.unit, j, 0);
-        if j % 2 == 0 {
-            push(vertex.p22, j / 2, 2);
-            push(vertex.p2, j / 2, 1);
         }
-        if j % 4 == 0 {
-            push(vertex.p4, j / 4, 1);
+        factors
+    }
+
+    /// Returns the exponential of a series without constant term.
+    fn exponential_series(&self, exponent: &[u64]) -> Vec<u64> {
+        let field = self.field;
+        // The logarithmic derivative gives n e_n = sum_k k a_k e_{n-k}.
+        let weighted: Vec<u64> = exponent
+            .iter()
+            .enumerate()
+            .map(|(k, &value)| field.mul(field.encode(k as u64), value))
+            .collect();
+        let mut series = vec![field.one()];
+        for n in 1..exponent.len() {
+            let sum = (1..=n).fold(0, |sum, k| {
+                field.add(sum, field.mul(weighted[k], series[n - k]))
+            });
+            series.push(field.mul(sum, self.inverses[n]));
         }
-        terms
+        series
     }
 
     /// Integrates out one connected set of variables, least index first.
@@ -202,7 +239,7 @@ impl<'a> Elimination<'a> {
         let width = bits(4 * self.max / j);
         let mask = (1 << width) - 1;
         let moments = self.moments(j);
-        let local_terms = self.local_terms(j);
+        let factors = self.local_factors(j);
         let link = |weight: i64, target: Option<u32>| {
             let links = if weight != 0 && target.is_some() {
                 self.max / j
@@ -230,10 +267,10 @@ impl<'a> Elimination<'a> {
         let mut result: HashMap<Key, Vec<u64>> = HashMap::new();
         for (rest, rows) in groups {
             let table = Table::new(self, j, weight(rest, &open[1..], self.max), &rows);
-            let table = table.multiply(&local_terms);
+            let table = table.multiply(&factors);
             let reach = (self.max - table.least) / j;
             let most = if doubles.len() > 1 { 2 * reach } else { reach };
-            for power in 0..=most {
+            for power in (0..=most).step_by(step(j)) {
                 let mut integral = Vec::new();
                 // Take `c` factors X_j^2 X_{2j} and `d` factors X_j X_{3j}.
                 for c in power.saturating_sub(triples.len() - 1).div_ceil(2)
@@ -250,7 +287,8 @@ impl<'a> Elimination<'a> {
                         } else {
                             power
                         };
-                        integral = table.integral(&moments[power..], self.max - j * added);
+                        let moments = &moments[power / step(j)..];
+                        integral = table.integral(moments, self.max - j * added);
                     }
                     let key = (rest << width) + ((c as Key) << double) + ((d as Key) << triple);
                     let factor = self.field.mul(doubles[c], triples[d]);
@@ -290,6 +328,16 @@ fn weight(mut key: Key, variables: &[usize], max: usize) -> usize {
     weight
 }
 
+/// Returns the spacing of the powers of `X_j` that occur.
+///
+/// Changing the sign of every variable of odd index preserves the exponent and
+/// the measure. Odd variables couple only to one another along `r`, `3r`,
+/// `9r` and so on, or with even total degree to an even variable. Integrating
+/// them in ascending order therefore leaves an even polynomial in the next one.
+fn step(j: usize) -> usize {
+    1 + j % 2
+}
+
 /// Coefficients in `z` and the next variable, with all others at fixed exponents.
 struct Table<'a> {
     elimination: &'a Elimination<'a>,
@@ -299,7 +347,7 @@ struct Table<'a> {
     // Least possible degree in `z`.
     least: usize,
     stride: usize,
-    // Row `k - least` lists the powers of the variable at degree `k`.
+    // Row `k - least` lists the powers `0, step, 2 step, ...` at degree `k`.
     entries: Vec<u64>,
 }
 
@@ -311,12 +359,14 @@ impl<'a> Table<'a> {
         rows: &[(usize, Vec<u64>)],
     ) -> Self {
         let max = elimination.max;
+        let step = step(variable);
         let least = rest.div_ceil(4);
-        let stride = (4 * max - rest) / variable + 1;
+        let stride = (4 * max - rest) / (variable * step) + 1;
         let mut entries = vec![0; stride * (max + 1 - least)];
         for (power, row) in rows {
+            assert_eq!(power % step, 0, "odd power of an odd variable");
             for (degree, &value) in row[least..].iter().enumerate() {
-                entries[degree * stride + power] = value;
+                entries[degree * stride + power / step] = value;
             }
         }
         Self {
@@ -331,30 +381,41 @@ impl<'a> Table<'a> {
 
     /// Returns the number of powers that can occur at degree `least + row`.
     fn length(&self, row: usize) -> usize {
-        (4 * (self.least + row) - self.rest) / self.variable + 1
+        (4 * (self.least + row) - self.rest) / (self.variable * step(self.variable)) + 1
     }
 
-    /// Multiplies by the exponential of the sum of the terms.
-    fn multiply(mut self, terms: &[LocalTerm]) -> Self {
-        let last = self.elimination.max - self.least;
-        for term in terms {
-            let exponential = self
-                .elimination
-                .exponential(term.coefficient, last / term.degree);
-            // Descending order leaves every source row unmodified.
-            for row in (term.degree..=last).rev() {
-                let (sources, target) = self.entries.split_at_mut(row * self.stride);
-                for (count, &factor) in exponential.iter().enumerate().skip(1) {
-                    let Some(source) = row.checked_sub(count * term.degree) else {
-                        break;
-                    };
-                    let length = (4 * (self.least + source) - self.rest) / self.variable + 1;
-                    let start = source * self.stride;
-                    self.elimination.field.add_scaled(
-                        &mut target[count * term.power..self.stride],
-                        factor,
-                        &sources[start..start + length],
+    fn multiply(mut self, factors: &[LocalFactor]) -> Self {
+        let rows = self.elimination.max - self.least + 1;
+        let mut line = Vec::new();
+        for factor in factors {
+            let power = factor.power / step(self.variable);
+            let stride = factor.degree * self.stride + power;
+            let reversed: Vec<u64> = factor.terms.iter().rev().copied().collect();
+            // Each line in the direction of the monomial is a separate product
+            // of polynomials. It starts where one step back leaves the table.
+            for row in 0..rows {
+                let length = self.length(row);
+                let (low, high) = match row.checked_sub(factor.degree) {
+                    Some(previous) => (power, self.length(previous) + power),
+                    None => (length, length),
+                };
+                for column in (0..low.min(length)).chain(high..length) {
+                    let start = row * self.stride + column;
+                    line.clear();
+                    line.extend(
+                        (row..rows)
+                            .step_by(factor.degree)
+                            .enumerate()
+                            .map(|(index, _)| self.entries[start + index * stride]),
                     );
+                    if line.iter().all(|&value| value == 0) {
+                        continue;
+                    }
+                    for last in 0..line.len() {
+                        let kernel = &reversed[reversed.len() - 1 - last..];
+                        self.entries[start + last * stride] =
+                            self.elimination.field.dot(&line[..=last], kernel);
+                    }
                 }
             }
         }
