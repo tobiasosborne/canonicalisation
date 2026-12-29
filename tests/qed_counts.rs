@@ -405,6 +405,25 @@ fn dyson_equation() {
     }
 }
 
+/// With weight -1 for every closed fermion loop the numbers of proper diagrams
+/// with one electron line and two photons are `L * binomial(2 * L, L)`, and the
+/// connected ones cancel. Part T of `docs/proofs/qed.md` derives this.
+#[test]
+fn signed_sums_at_high_order() {
+    let max_loops = 100;
+    let table = counts(boundary(1, 2), LoopRule::All, max_loops).unwrap();
+    let mut central = Natural::one();
+    for loops in 1..=max_loops {
+        // binomial(2L, L) = binomial(2L - 2, L - 1) * 2 * (2L - 1) / L.
+        central = divide(&times(&central, 2 * (2 * loops - 1)), loops as u64);
+        let proper = &table.proper()[loops];
+        let difference = proper.even.checked_sub(&proper.odd);
+        assert_eq!(difference, Some(times(&central, loops)), "{loops}");
+        let connected = &table.connected()[loops];
+        assert_eq!(connected.even, connected.odd, "{loops}");
+    }
+}
+
 #[test]
 fn prefixes_and_threads() {
     let three = NonZeroUsize::new(3).unwrap();
