@@ -1,4 +1,5 @@
 import Canon.Quartic.Basis
+import Canon.Quartic.Monomial
 import Canon.Quartic.Reduction
 import Canon.Quartic.Tensor
 
