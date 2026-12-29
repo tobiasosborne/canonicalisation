@@ -4,7 +4,7 @@
 //! components among the changed ones and looks them up in the catalogue. All
 //! other components keep their class and transport.
 
-use std::collections::{BTreeSet, HashMap};
+use std::collections::{BTreeMap, BTreeSet, HashMap};
 use std::sync::Arc;
 
 use super::analysis::Analysis;
@@ -59,10 +59,11 @@ pub(super) struct Group {
 #[derive(Clone, Debug)]
 pub struct Assembly {
     pub(super) boundary: Boundary,
+    /// In order of their names, as in the forms of the catalogue.
     pub(super) kinds: Vec<KindUse>,
     by_name: HashMap<String, u32>,
     pub(super) types: Vec<PortType>,
-    duals: Vec<u32>,
+    pub(super) duals: Vec<u32>,
 
     pub(super) factor_kinds: Vec<u32>,
     /// Number of each factor within its kind.
@@ -432,6 +433,11 @@ impl Assembly {
         index(left.leg_ports.len() + right.leg_ports.len())?;
         index(left.factor_kinds.len() + right.factor_kinds.len())?;
         let mut result = Self::new(Vec::new(), left.boundary)?;
+        let mut declared: Vec<_> = left.kinds.iter().chain(&right.kinds).collect();
+        declared.sort_by_key(|entry| &entry.kind.declaration.name);
+        for entry in declared {
+            result.declare(&entry.kind)?;
+        }
         let sides = [(left, 0), (right, 1)];
         for (assembly, side) in sides {
             let kinds: Vec<_> = assembly
@@ -535,6 +541,28 @@ impl Assembly {
 
     pub(super) fn end_mark(&self, port: u32) -> u64 {
         self.ends.get(port as usize).copied().unwrap_or(0)
+    }
+
+    /// Replaces the names of all legs by their positions in a list of ports.
+    pub(super) fn rename_legs(&mut self, ports: Vec<u32>) {
+        for (leg, &port) in ports.iter().enumerate() {
+            self.links[port as usize] = OPEN | leg as u32;
+            self.touch(port);
+        }
+        self.leg_ports = ports;
+    }
+
+    pub(super) fn set_ends(&mut self, marks: &BTreeMap<usize, u64>) {
+        for (&port, &mark) in marks {
+            self.ends.resize(self.links.len(), 0);
+            self.ends[port] = mark;
+            self.touch(port as u32);
+        }
+    }
+
+    /// The port joined to one without a leg.
+    pub(super) fn link(&self, port: u32) -> u32 {
+        self.links[port as usize]
     }
 
     pub(super) fn leg_at(&self, port: u32) -> Option<usize> {

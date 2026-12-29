@@ -22,6 +22,7 @@ mod count;
 mod kinds;
 mod moves;
 mod refine;
+pub mod replay;
 mod search;
 mod slots;
 

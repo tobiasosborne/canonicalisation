@@ -604,7 +604,8 @@ fn matchings(left: &[PortType], right: &[PortType], size: usize) -> Vec<Vec<(usi
 fn marked_gluings_have_the_marked_group_and_classes() {
     let mut random = Random(0x5eed_0504);
     let mut catalogue = Catalogue::new();
-    let cases: &[(&[&str], usize, &[&str], usize, usize)] = &[
+    type Piece<'a> = &'a [&'a str];
+    let cases: &[(Piece, usize, Piece, usize, usize)] = &[
         (&["vertex"], 0, &["vertex"], 0, 3),
         (&["vertex", "scalar"], 0, &["vertex", "scalar"], 0, 2),
         (&["anti", "anti"], 0, &["anti", "vector"], 0, 3),

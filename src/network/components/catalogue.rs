@@ -220,7 +220,7 @@ impl Class {
     /// Compares canonical forms by their kind names, frames, wires and marks.
     /// The order is meaningful for components of one network.
     pub(super) fn compare(&self, other: &Self) -> std::cmp::Ordering {
-        fn key<'a>(entry: &'a (Arc<Kind>, usize)) -> (&'a str, usize) {
+        fn key(entry: &(Arc<Kind>, usize)) -> (&str, usize) {
             (&entry.0.declaration.name, entry.1)
         }
         let kinds = self.kinds.iter().map(key);
