@@ -16,7 +16,7 @@ use std::fmt;
 use std::sync::Arc;
 
 use super::FusionError;
-use super::ring::{FusionRing, Relabelling, Vertex, same_ring};
+use super::ring::{FusionRing, Move, Relabelling, Vertex, same_ring};
 use super::scalar::{Scalar, ScalarError};
 use super::system::FusionSystem;
 
@@ -149,6 +149,26 @@ impl Monomial {
         }
     }
 
+    /// Constructs a monomial from F-symbol coordinates and exponents.
+    ///
+    /// Repeated coordinates add their exponents.
+    ///
+    /// # Errors
+    ///
+    /// Every coordinate must be admissible.
+    pub fn new(
+        ring: &FusionRing,
+        factors: impl IntoIterator<Item = (Move, i64)>,
+    ) -> Result<Self, FusionError> {
+        let mut monomial = Self::default();
+        for (symbol, exponent) in factors {
+            let index = ring.move_index(symbol).ok_or(FusionError::Inadmissible)?;
+            let inverse = exponent.checked_neg().ok_or(ScalarError::Overflow)?;
+            monomial.divide_power(&Self::symbol(index), inverse)?;
+        }
+        Ok(monomial)
+    }
+
     /// Returns the nonzero exponents. Keys index [`FusionRing::moves`].
     pub fn exponents(&self) -> &BTreeMap<usize, i64> {
         &self.exponents
@@ -234,6 +254,7 @@ pub struct Pivot {
 /// It depends only on the fusion ring and on which F-symbols vanish.
 #[derive(Clone, Debug, Eq, PartialEq)]
 pub struct GaugeLattice {
+    ring: Arc<FusionRing>,
     support: Vec<bool>,
     pivots: Vec<Pivot>,
     invariants: Vec<Monomial>,
@@ -253,6 +274,7 @@ impl GaugeLattice {
     /// generates a torsion factor, or reports integer overflow.
     pub fn new<S: Scalar>(system: &FusionSystem<S>) -> Result<Self, FusionError> {
         let ring = &**system.ring();
+        let overflow = FusionError::Scalar(ScalarError::Overflow);
         let support: Vec<bool> = system.symbols().iter().map(|s| !s.is_zero()).collect();
         let mut order = Vec::with_capacity(support.len());
         for block in ring.blocks() {
@@ -296,8 +318,9 @@ impl GaugeLattice {
                 };
                 let quotients: Vec<(usize, i64)> = nonzero
                     .filter(|&c| c != pivot)
-                    .map(|c| (c, row[c].div_euclid(row[pivot])))
-                    .collect();
+                    .map(|c| Some((c, row[c].checked_div_euclid(row[pivot])?)))
+                    .collect::<Option<_>>()
+                    .ok_or_else(|| overflow.clone())?;
                 if quotients.is_empty() {
                     break pivot;
                 }
@@ -314,11 +337,13 @@ impl GaugeLattice {
             let mut row = rows.remove(position);
             if row.exponents[column] < 0 {
                 let matrix = rows.iter_mut().map(|row| &mut row.exponents);
-                for exponents in matrix.chain(&mut basis) {
-                    exponents[column] = -exponents[column];
+                for exponents in matrix.chain(&mut basis).chain([&mut row.exponents]) {
+                    exponents[column] = exponents[column]
+                        .checked_neg()
+                        .ok_or_else(|| overflow.clone())?;
                 }
-                row.exponents[column] = -row.exponents[column];
             }
+            // Positive, so the divisions below cannot overflow.
             let divisor = row.exponents[column];
             debug_assert_eq!(divisor.unsigned_abs(), degree);
             for other in &mut rows {
@@ -339,11 +364,17 @@ impl GaugeLattice {
             });
         }
         Ok(Self {
+            ring: Arc::clone(system.ring()),
             support,
             pivots,
             invariants: rows.into_iter().map(|row| row.monomial).collect(),
             basis,
         })
+    }
+
+    /// Returns the fusion rules.
+    pub fn ring(&self) -> &Arc<FusionRing> {
+        &self.ring
     }
 
     /// Returns the gauge-fixed coordinates in elimination order.
@@ -379,12 +410,12 @@ impl GaugeLattice {
     ///
     /// Each fixes every F-symbol. Together with the connected stabiliser they
     /// generate all stabilising gauges when every degree is at most two.
-    pub fn sign_stabilisers<S: Scalar>(&self, ring: &Arc<FusionRing>) -> Vec<Gauge<S>> {
+    pub fn sign_stabilisers<S: Scalar>(&self) -> Vec<Gauge<S>> {
         self.pivots
             .iter()
             .filter(|pivot| pivot.degree % 2 == 0)
             .map(|pivot| Gauge {
-                ring: Arc::clone(ring),
+                ring: Arc::clone(&self.ring),
                 factors: self
                     .basis
                     .iter()
@@ -401,11 +432,7 @@ impl GaugeLattice {
     }
 
     /// Converts one scalar for each pivot into vertex factors.
-    fn gauge<S: Scalar>(
-        &self,
-        ring: &Arc<FusionRing>,
-        scalars: &[S],
-    ) -> Result<Gauge<S>, FusionError> {
+    fn gauge<S: Scalar>(&self, scalars: &[S]) -> Result<Gauge<S>, FusionError> {
         let factors = self
             .basis
             .iter()
@@ -420,7 +447,7 @@ impl GaugeLattice {
             })
             .collect::<Result<_, ScalarError>>()?;
         Ok(Gauge {
-            ring: Arc::clone(ring),
+            ring: Arc::clone(&self.ring),
             factors,
         })
     }
@@ -572,7 +599,7 @@ impl<S: Scalar> FusionSystem<S> {
                 })?;
             scalars.push(scalar);
         }
-        let gauge = lattice.gauge(self.ring(), &scalars)?;
+        let gauge = lattice.gauge(&scalars)?;
         let system = self.transform(&gauge)?;
         Ok(Canonical { system, gauge })
     }
@@ -623,7 +650,7 @@ impl<S: Scalar> FusionSystem<S> {
                 }
             }
         }
-        let gauge = lattice.gauge(self.ring(), &scalars)?;
+        let gauge = lattice.gauge(&scalars)?;
         assert!(
             self.transform(&gauge)? == *other,
             "equal invariants must determine the gauge orbit"

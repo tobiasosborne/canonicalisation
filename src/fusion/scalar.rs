@@ -1,4 +1,4 @@
-//! Exact scalars in the rationals and in Q(√2).
+//! Exact scalars in the rationals, in Q(√2) and in their extensions by `i`.
 //!
 //! Numerators and denominators are machine integers. Every operation either
 //! returns the exact reduced result or reports [`ScalarError::Overflow`].
@@ -154,6 +154,9 @@ impl Rational {
 
 /// Euclid's algorithm. The result is zero only when both inputs are zero.
 fn gcd(mut a: u128, mut b: u128) -> u128 {
+    if a == 1 || b == 1 {
+        return 1;
+    }
     while b != 0 {
         (a, b) = (b, a % b);
     }
@@ -176,6 +179,12 @@ impl Scalar for Rational {
     }
 
     fn try_add(&self, rhs: &Self) -> Result<Self, ScalarError> {
+        if self.numerator == 0 {
+            return Ok(*rhs);
+        }
+        if rhs.numerator == 0 {
+            return Ok(*self);
+        }
         // Divide out the common denominator first to keep the terms small.
         let common = gcd(
             self.denominator.unsigned_abs(),
@@ -423,6 +432,132 @@ impl fmt::Display for Surd {
     }
 }
 
+/// The number `re + im * i` over a real field.
+///
+/// The base must be a subfield of the reals, so that minus one has no root in
+/// it. Adjoining `i` enlarges the declared gauge group.
+#[derive(Clone, Copy, Debug, Eq, Hash, PartialEq)]
+pub struct Complex<S> {
+    /// The real part.
+    pub re: S,
+    /// The imaginary part.
+    pub im: S,
+}
+
+impl<S: Scalar> Complex<S> {
+    /// Returns the imaginary unit.
+    pub fn i() -> Self {
+        Self {
+            re: S::zero(),
+            im: S::one(),
+        }
+    }
+
+    /// The squared modulus.
+    fn norm(&self) -> Result<S, ScalarError> {
+        self.re
+            .try_mul(&self.re)?
+            .try_add(&self.im.try_mul(&self.im)?)
+    }
+}
+
+impl<S: Scalar> From<S> for Complex<S> {
+    fn from(re: S) -> Self {
+        Self { re, im: S::zero() }
+    }
+}
+
+impl<S: Scalar> Scalar for Complex<S> {
+    fn zero() -> Self {
+        S::zero().into()
+    }
+
+    fn one() -> Self {
+        S::one().into()
+    }
+
+    fn try_add(&self, rhs: &Self) -> Result<Self, ScalarError> {
+        Ok(Self {
+            re: self.re.try_add(&rhs.re)?,
+            im: self.im.try_add(&rhs.im)?,
+        })
+    }
+
+    fn try_mul(&self, rhs: &Self) -> Result<Self, ScalarError> {
+        let imaginary = self.im.try_mul(&rhs.im)?.negated();
+        Ok(Self {
+            re: self.re.try_mul(&rhs.re)?.try_add(&imaginary)?,
+            im: self
+                .re
+                .try_mul(&rhs.im)?
+                .try_add(&self.im.try_mul(&rhs.re)?)?,
+        })
+    }
+
+    fn negated(&self) -> Self {
+        Self {
+            re: self.re.negated(),
+            im: self.im.negated(),
+        }
+    }
+
+    fn try_inverse(&self) -> Result<Self, ScalarError> {
+        let scale = self.norm()?.try_inverse()?;
+        Ok(Self {
+            re: self.re.try_mul(&scale)?,
+            im: self.im.negated().try_mul(&scale)?,
+        })
+    }
+
+    fn conjugate(&self) -> Self {
+        Self {
+            re: self.re.clone(),
+            im: self.im.negated(),
+        }
+    }
+
+    fn square_root(&self) -> Result<Option<Self>, ScalarError> {
+        if self.is_zero() {
+            return Ok(Some(self.clone()));
+        }
+        // As for surds. If (x + iy)² = u + iv then u² + v² = (x² + y²)² and
+        // x² = (u ± n)/2. A vanishing x leaves y² = -u.
+        let Some(modulus) = self.norm()?.square_root()? else {
+            return Ok(None);
+        };
+        let half = S::one().try_add(&S::one())?.try_inverse()?;
+        for n in [modulus.clone(), modulus.negated()] {
+            let Some(re) = self.re.try_add(&n)?.try_mul(&half)?.square_root()? else {
+                continue;
+            };
+            let im = if re.is_zero() {
+                self.re.negated().square_root()?
+            } else {
+                Some(self.im.try_mul(&half)?.try_div(&re)?)
+            };
+            if let Some(im) = im {
+                let root = Self { re, im };
+                if root.try_mul(&root)? == *self {
+                    return Ok(Some(root));
+                }
+            }
+        }
+        Ok(None)
+    }
+}
+
+impl<S: Scalar> fmt::Display for Complex<S> {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        if self.im.is_zero() {
+            return fmt::Display::fmt(&self.re, f);
+        }
+        if !self.re.is_zero() {
+            write!(f, "{} + ", self.re)?;
+        }
+        write!(f, "({})i", self.im)
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -511,6 +646,29 @@ mod tests {
         }
         assert_eq!(Surd::integer(2).square_root(), Ok(Some(Surd::SQRT_2)));
         assert_eq!(Surd::SQRT_2.square_root(), Ok(None));
+    }
+
+    #[test]
+    fn complex_square_roots_are_sound_and_complete_on_a_box() {
+        let box_of = || (-2..=2).flat_map(|a| (-2..=2).map(move |b| surd(a, b, 1)));
+        for re in box_of() {
+            for im in box_of() {
+                let z = Complex { re, im };
+                let square = z.try_mul(&z).unwrap();
+                let root = square.square_root().unwrap().expect("a square has a root");
+                assert!(root == z || root == z.negated(), "{square} gave {root}");
+                let three = Complex::from(Surd::integer(3));
+                let other = square.try_mul(&three).unwrap().square_root().unwrap();
+                assert_eq!(other.is_some(), z.is_zero());
+                if !z.is_zero() {
+                    assert!(z.try_div(&z).unwrap().is_one());
+                }
+            }
+        }
+        let i = Complex::<Surd>::i();
+        assert_eq!(i.try_mul(&i).unwrap().square_root(), Ok(Some(i)));
+        assert_eq!(i.try_mul(&i.conjugate()), Ok(Complex::one()));
+        assert_eq!(i.to_string(), "(1)i");
     }
 
     #[test]

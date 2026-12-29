@@ -136,6 +136,16 @@ impl<S: Scalar> FusionSystem<S> {
         Ok(changed)
     }
 
+    /// Applies a map to every F-symbol, for example a field embedding.
+    ///
+    /// A ring homomorphism preserves every pentagon.
+    pub fn map_symbols<T: Scalar>(&self, map: impl FnMut(&S) -> T) -> FusionSystem<T> {
+        FusionSystem {
+            ring: Arc::clone(&self.ring),
+            symbols: self.symbols.iter().map(map).collect(),
+        }
+    }
+
     /// Returns the matrix `F^{abc}_d` with rows `e` and columns `f`.
     pub fn matrix(&self, legs: [usize; 4]) -> Option<Vec<Vec<S>>> {
         let block = self.ring.block(legs)?;

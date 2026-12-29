@@ -81,6 +81,8 @@ pub struct FusionRing {
     vertices: Vec<Vertex>,
     vertex_offsets: Vec<usize>,
     blocks: Vec<Block>,
+    // Blocks with legs `[a, b, c, _]` start at entry `(a * rank + b) * rank + c`.
+    block_offsets: Vec<usize>,
     moves: Vec<Move>,
 }
 
@@ -132,6 +134,7 @@ impl FusionRing {
             vertices,
             vertex_offsets,
             blocks: Vec::new(),
+            block_offsets: Vec::with_capacity(rank * rank * rank + 1),
             moves: Vec::new(),
         };
         ring.check_unit()?;
@@ -154,6 +157,7 @@ impl FusionRing {
         for a in 0..rank {
             for b in 0..rank {
                 for c in 0..rank {
+                    self.block_offsets.push(self.blocks.len());
                     for d in 0..rank {
                         let left: Vec<usize> = self
                             .fuse(a, b)
@@ -188,6 +192,7 @@ impl FusionRing {
                 }
             }
         }
+        self.block_offsets.push(self.blocks.len());
         Ok(())
     }
 
@@ -272,11 +277,14 @@ impl FusionRing {
 
     /// Returns the matrix with the given legs, if it is nonempty.
     pub fn block(&self, legs: [usize; 4]) -> Option<&Block> {
-        let position = self
-            .blocks
-            .binary_search_by_key(&legs, |block| block.legs)
-            .ok()?;
-        Some(&self.blocks[position])
+        let [a, b, c, d] = legs;
+        let rank = self.rank();
+        if a >= rank || b >= rank || c >= rank {
+            return None;
+        }
+        let index = (a * rank + b) * rank + c;
+        let range = self.block_offsets[index]..self.block_offsets[index + 1];
+        self.blocks[range].iter().find(|block| block.legs[3] == d)
     }
 
     /// Returns every F-symbol coordinate in lexicographic order.
@@ -286,7 +294,11 @@ impl FusionRing {
 
     /// Returns the position of an F-symbol in [`Self::moves`].
     pub fn move_index(&self, index: Move) -> Option<usize> {
-        self.moves.binary_search(&index).ok()
+        let Move { a, b, c, d, e, f } = index;
+        let block = self.block([a, b, c, d])?;
+        let row = block.left.binary_search(&e).ok()?;
+        let column = block.right.binary_search(&f).ok()?;
+        Some(block.entry(row, column))
     }
 
     /// Validates a Z₂ grading from the parity of each label.
