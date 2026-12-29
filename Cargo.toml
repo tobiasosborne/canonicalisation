@@ -21,3 +21,7 @@ harness = false
 [[bench]]
 name = "coset"
 harness = false
+
+[[bench]]
+name = "answer"
+harness = false
