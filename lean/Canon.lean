@@ -42,6 +42,7 @@ import Canon.FusionSpace
 import Canon.GaugeDescent
 import Canon.Ising
 import Canon.IsingClass
+import Canon.Linear.Generators
 import Canon.Network
 import Canon.OpenBoundary
 import Canon.OpenCheck
