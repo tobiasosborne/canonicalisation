@@ -52,8 +52,8 @@ import Canon.Power
 import Canon.ProduceCoset
 import Canon.Protocol
 import Canon.Quartic
+import Canon.Quartic.CompactSquares
 import Canon.Quartic.Labels
-import Canon.Quartic.OrdinaryCheck
 import Canon.QuarticCheck
 import Canon.QuarticCounts
 import Canon.Schreier
@@ -61,7 +61,7 @@ import Canon.SharedSign
 import Canon.Skeleton
 import Canon.Solve
 import Canon.Successor
-import Canon.TensorLayout
+import Canon.TensorProtocol
 import Canon.ThreeLines
 import Canon.Torus
 import Canon.Turn

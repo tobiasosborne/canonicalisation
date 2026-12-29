@@ -1,6 +1,6 @@
 name = "canonicalisation"
 version = "0.1.0"
-defaultTargets = ["Canon", "canon-check", "canon-reference", "canon-block-reference", "canon-gluing-check", "canon-power-check", "canon-defect-check"]
+defaultTargets = ["Canon", "canon-check", "canon-reference", "canon-block-reference", "canon-gluing-check", "canon-power-check", "canon-defect-check", "canon-tensor-check"]
 
 [leanOptions]
 autoImplicit = false
@@ -52,3 +52,7 @@ root = "QuarticIndex"
 [[lean_exe]]
 name = "quartic-ordinary"
 root = "QuarticOrdinary"
+
+[[lean_exe]]
+name = "canon-tensor-check"
+root = "TensorMain"
