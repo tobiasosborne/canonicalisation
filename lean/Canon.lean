@@ -89,8 +89,10 @@ import Canon.SharedSign
 import Canon.Skeleton
 import Canon.Solve
 import Canon.SparseCFI
+import Canon.SparseIncidence
 import Canon.SparseOrder
 import Canon.SparsePlane
+import Canon.SparseSearch
 import Canon.Successor
 import Canon.TensorIntervals
 import Canon.TensorProtocol

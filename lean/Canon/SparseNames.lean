@@ -79,7 +79,7 @@ private theorem precompose {r : Rule} (step : Dummy d r) (pos : r.negative = fal
   rw [eq]
   simpa only [substitute, List.map_map, Function.comp_def, Factor.rename] using move
 
-private theorem ready (n : Nat) :
+theorem identity_table (n : Nat) :
     table ((List.range n).map fun i => (i,false)) = List.range (2*n) := by
   induction n with
   | zero => rfl
@@ -98,7 +98,7 @@ private theorem base (d : Context) (m : Nat) :
     · simp [lookup, List.getElem?_eq_getElem (by simpa using h : i < (List.range (2*m)).length)]
     · simp [lookup, List.getElem?_eq_none (by simpa using Nat.le_of_not_gt h :
         (List.range (2*m)).length ≤ i)]
-  rw [ready,eq]
+  rw [identity_table,eq]
   have e : substitute id xs = xs := by simp [substitute]
   rw [e]
   exact .sort (.refl _)

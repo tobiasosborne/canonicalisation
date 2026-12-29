@@ -117,7 +117,8 @@ conclusion](signed.md) assumes no two-torsion in the interpretation. QED.
 **Given** the actual caller's `tensor-v1` file and a `sparse-tensor-v1`
 witness. Replay targets commuting even kinds, no names and a common
 symmetric dummy type. Reconstruction is designed for simple graphs and
-adjacent transpositions in generator order. Other presentations may
+adjacent transpositions in generator order or a transposition of the first
+two slots and a left rotation as in `Graph::tensor`. Other presentations may
 be refused. The checker uses the shared syntax and validity test and
 never constructs the compiled action. The existing dense checker retains
 its size guard.
@@ -153,6 +154,12 @@ any prefix and suffix. Induction on rows accumulates the signs. The
 permutation of the target factors is undone by legal interchanges of
 commuting even factors. No generator-presentation assumption enters
 soundness.
+
+For the rotation presentation, keep the current starting position of a
+cyclic list. To exchange positions $i,i+1$, rotate until $i$ is at the
+start, then use generator zero. Fill the row from the right so successive
+exchanges often require just one rotation. Restore the origin at the end.
+All emitted indices still pass through the same declared-pull check.
 
 **⟨1⟩4.** Apply ⟨1⟩3 to the transport and to every stabiliser record.
 Prepend and, for loops, append the normal-order permutations, which are
@@ -200,7 +207,43 @@ bounded list of products directly for distinctness on all vertices
 
 **⟨1⟩5.** The checker prints this computed bound next to the written
 path result. Matching an independent full order supplies evidence that
-no loop generator is missing. In the simple graph setting the connection
-between vertex maps and labelled tensor moves is the lift in ⟨1⟩3 of
-the reduction proof. The Lean lower bound counts generated vertex
-functions. It does not depend on correctness of that reduction. QED.
+no loop generator is missing. QED.
+
+## What those vertex maps act on
+
+**Claim** ([`Incidence.checked_iso` and
+`checked_automorphisms`](../../lean/Canon/SparseIncidence.lean)).
+Read the ordered factors directly. Vertex colour is the factor kind.
+Two rows are adjacent if one contains an end and the other its mate,
+where consecutive even and odd labels form a pair. The displayed
+transport is an isomorphism for this relation, and the certified lower
+bound counts distinct colour-preserving automorphisms of it.
+
+**⟨1⟩1.** The substitution table is a permutation of the entire label
+range. Indeed, ignore the orientation bits first and use the checked
+permutation of two-entry blocks. Restoring each orientation merely
+reverses a block. Lookup, extended by the identity outside the range,
+is injective. Reading a block at indices $2i,2i+1$ proves that lookup
+commutes with taking a mate, including on an absent block.
+
+**⟨1⟩2.** After substitution the term is valid by `rename_written` and
+preservation of validity. Induct on the successful declared pulls for
+one factor. Each pull preserves its kind, validity and multiset of
+labels. Induct on the list of rows. The permutation check and indexed
+read from the shuffled target show that row $p(i)$ therefore has the
+kind of $i$ and exactly the multiset obtained by applying the lookup
+of ⟨1⟩1 to row $i$.
+
+**⟨1⟩3.** A paired incidence in the source maps to a paired incidence
+in the target by ⟨1⟩1–2. Conversely choose preimages in the two rows by
+⟨1⟩2. Their images being mates forces the preimages to be mates by
+injectivity and commutation. Thus `accepts_iso` works in both directions
+without requiring a hypothesis about the proposal mechanism.
+
+**⟨1⟩4.** Apply ⟨1⟩3 to the transport and to every loop. Permutations
+and preservation of kinds and adjacency compose. Apply induction on
+the generator words from the preceding proof. Distinct functions must
+differ at a real row since each fixes all points outside the row range.
+This proves the claim without relying on the Rust graph encoder. For
+multiple edges the relation here records existence only. The full flag
+encoding and uniqueness of unsigned lifts use the paper proof. QED.
