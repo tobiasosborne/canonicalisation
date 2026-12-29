@@ -113,5 +113,6 @@ import Canon.Turn
 import Canon.ValidateChain
 import Canon.VectorProtocol
 import Canon.Wick
+import Canon.Glued
 import Canon.Wiring
 import Canon.WiringOrbit
