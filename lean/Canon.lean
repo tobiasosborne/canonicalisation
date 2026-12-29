@@ -87,7 +87,9 @@ import Canon.Schreier
 import Canon.SharedSign
 import Canon.Skeleton
 import Canon.Solve
+import Canon.SparseCFI
 import Canon.SparseOrder
+import Canon.SparsePlane
 import Canon.Successor
 import Canon.TensorIntervals
 import Canon.TensorProtocol
