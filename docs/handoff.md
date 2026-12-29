@@ -1,14 +1,22 @@
 # Handoff · 29 December 2026
 
-The code checkpoint is `b8bd9de` on `main`. Both final programmes have
-closed. The [original project](../archive/README.md) is unchanged. The
-active build uses Rust 1.85 or later and [Lean 4.37.1](../lean/lean-toolchain).
+**Implementation is paused.** The order of work is agreed. Stabilise
+the Rust library and its Lean checks first. Then pursue a
+[closed-form three-loop generating function for low-energy photon scattering](qed-programme.md).
+The physics programme is planned. No amplitude has been computed here.
 
-## Start the next session with a discussion
+The code checkpoint is `b8bd9de` on `main`, with results reviewed through
+`9c2b7d4`. Both final programmes have closed. The [original project](../archive/README.md)
+is unchanged. The active build uses Rust 1.85 or later and
+[Lean 4.37.1](../lean/lean-toolchain).
 
-**Implementation is paused.** The last reviewed results are at `9c2b7d4`.
-The proposals below are choices for discussion. No new programme, worker
-or interrupted census should start until we agree on the direction.
+## Phase 1. Stabilise the library
+
+**First conversation.** Walk one small example from [Wick assembly](wick.md)
+to a [quartic topology](quartic.md) and its [coefficient equations](coefficients.md).
+Identify what a caller can reuse and what Lean can replay today. Agree
+which guarantees the stable interface should expose before resuming
+implementation. Leave the interrupted census paused.
 
 The central question is what one canonicalisation result should let a
 physicist do. Our proposed contract is
@@ -29,21 +37,37 @@ scalar symmetry factor, an alternating sign or zero, and a curvature
 basis modulo Bianchi. Can a single public result and one replay support
 all three readings while retaining the specialised engines' speed?
 
-Three possible priorities emerged in the review.
+### Proposed evidence of stability
 
-1. **One library.** Agree on that result and how a caller distinguishes
-   a witness, a bound and a proof of completeness.
-2. **The computational frontier.** Close the sparse search coverage gap,
-   compare matched workloads and choose a physical calculation where
-   symmetry reduces the work of evaluating an observable. Diagram counts
-   alone cannot answer that last question.
-3. **Computational symmetry theory.** Extend the common mathematics to
-   representation-valued coefficients, fusion multiplicities, module
-   categories and more general SPT, SET and defect problems.
+1. **One public result.** A caller can distinguish a witness, a lower
+   bound and a complete answer. A resource limit leaves an explicit
+   inconclusive result. In particular, keep the [sparse search](sparse.md)
+   coverage assumptions visible until a checker discharges them.
+2. **One reproducible example.** The glued example agrees with the
+   specialised solvers and a small independent enumeration. Replay
+   accepts the correct result and rejects a corrupted witness. Follow
+   the [Lamport and Lean proof standard](../CONTRIBUTING.md#mathematical-changes).
+3. **One recorded baseline.** Repeat the [verification commands](#verification)
+   on the candidate revision. Compare identical outputs against the
+   specialised paths, including producer time, certificate size, peak
+   memory and checker time. Record unresolved gaps alongside the results.
 
-Decide which scientific result would make the strongest next test,
-which parts can share proofs, and what independent check would convince
-someone outside the project. The unresolved evidence is recorded below.
+The scope of the stable release and acceptable performance changes
+remain open for discussion. The [algorithm roadmap](plan.md) gives the
+design behind the individual engines.
+
+## Phase 2. Compute a physical amplitude
+
+After stabilisation, start the [QED programme](qed-programme.md) by
+recovering both known two-loop light-by-light coefficients. Then
+derive the three-loop all-plus contribution with one closed electron
+loop, test the large-multiplicity prediction through 100 photons and
+seek a formula for arbitrary even multiplicity. Keep that sector
+distinct from the full scattering amplitude.
+
+The broader [symmetry programme](fusion.md) remains in view, including
+representation-valued coefficients, fusion multiplicities, module
+categories, SPT and SET phases and defects.
 
 ## What the library does
 

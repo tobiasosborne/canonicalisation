@@ -11,6 +11,12 @@ symmetries and a census by topology. Use [`qed_counts`](../src/qed_counts.rs)
 for exact series with a nonempty labelled boundary, including orders at
 which the graph stream is too large to visit.
 
+The [planned photon scattering calculation](qed-programme.md) will need
+exactly **one** closed electron loop in its first sector. Here
+`--quenched` keeps **zero**. For small diagram checks, select
+`diagram.cycles.len() == 1` or read the rows with `closed_loops = 1`
+from `qed_counts loops`.
+
 ```sh
 cargo build --locked --release --example qed --example qed_counts
 target/release/examples/qed 1 2 4 --proper --stream

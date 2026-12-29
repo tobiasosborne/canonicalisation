@@ -5,10 +5,14 @@ the symmetries of a problem. The Rust library keeps witnesses and symmetry
 groups for later calculations. Lean checks the results described in the
 [proof index](docs/proofs/README.md).
 
-The [current handoff](docs/handoff.md) summarises the tested scope, including
-the [quartic atlas](docs/quartic-index.md), [curvature derivatives](docs/proofs/covariant.md),
-[QED](docs/qed.md), [primitive diagrams](docs/primitive.md) and
-[non-invertible symmetries](docs/fusion.md).
+**Project direction.** First [stabilise the library](docs/handoff.md).
+Then [seek a closed-form three-loop generating function](docs/qed-programme.md)
+for low-energy photon scattering in massive QED. Today's [QED tools](docs/qed.md)
+generate and check diagrams. Evaluating amplitudes is future work.
+
+The handoff also summarises the [quartic atlas](docs/quartic-index.md),
+[curvature derivatives](docs/proofs/covariant.md), [primitive diagrams](docs/primitive.md)
+and [non-invertible symmetries](docs/fusion.md).
 
 [Run the example](#three-wires-two-answers) · [Rust API](src/lib.rs) ·
 [Networks](docs/networks.md) · [Paired wirings](docs/paired.md) · [Groups](docs/groups.md) ·
