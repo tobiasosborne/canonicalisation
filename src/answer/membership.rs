@@ -9,6 +9,94 @@ use crate::{Generator, PermutationDomain, validate_permutation};
 
 use super::{Canon, OpenCanon, Size, WordCanon};
 
+// Keep every moved point and both sign points. Unlike a canonical search,
+// membership needs no fixed position or label, even a label in the word.
+// The action on words is always evaluated on the *original* domains.
+const OMITTED: usize = usize::MAX;
+
+#[derive(Debug)]
+pub(super) struct PointSupport {
+    rank: Vec<usize>,
+    degree: usize,
+}
+
+impl PointSupport {
+    // All maps have been validated by the caller. A position pullback and
+    // its inverse have exactly the same fixed points.
+    pub(super) fn new(
+        embedding: &Embedding,
+        generators: &[Generator],
+    ) -> Result<Self, AnalysisError> {
+        // The trivial chain stores no transversals, even at a huge degree.
+        // Do not allocate a rank table just to reject an undersized submission.
+        if generators.is_empty() {
+            return Ok(Self {
+                rank: Vec::new(),
+                degree: embedding.degree,
+            });
+        }
+        let mut rank = Vec::new();
+        rank.try_reserve_exact(embedding.degree)?;
+        rank.resize(embedding.degree - 2, OMITTED);
+        for g in generators {
+            let (positions, labels) = rank.split_at_mut(g.positions.len());
+            for (block, map) in [(positions, &g.positions), (labels, &g.labels)] {
+                for (i, &j) in map.iter().enumerate() {
+                    if i != j {
+                        block[i] = 0;
+                    }
+                }
+            }
+        }
+        rank.extend([0, 0]);
+        let mut degree = 0;
+        for r in &mut rank {
+            if *r != OMITTED {
+                *r = degree;
+                degree += 1;
+            }
+        }
+        if degree == embedding.degree {
+            rank = Vec::new();
+        }
+        Ok(Self { rank, degree })
+    }
+
+    /// Reject motion on omitted points *before* projecting. Otherwise an
+    /// outsider moving only a fixed pair could pass as the identity.
+    pub(super) fn project(&self, g: Permutation) -> Result<Option<Permutation>, PermutationError> {
+        if self.rank.is_empty() {
+            return Ok(Some(g));
+        }
+        let mut images = Vec::with_capacity(self.degree);
+        for (i, &j) in g.images().iter().enumerate() {
+            if self.rank[i] == OMITTED {
+                if i != j {
+                    return Ok(None);
+                }
+            } else {
+                images.push(self.rank[j]);
+            }
+        }
+        Permutation::new(images).map(Some)
+    }
+
+    pub(super) fn chain(
+        &self,
+        embedding: &Embedding,
+        generators: &[Generator],
+    ) -> Result<StabilizerChain, AnalysisError> {
+        let mut moves = Vec::with_capacity(generators.len());
+        for g in generators {
+            let p = self
+                .project(embedding.encode(g)?)?
+                .expect("the support includes every point moved by a generator");
+            moves.push(p);
+        }
+        Ok(StabilizerChain::build(self.degree, &moves)?)
+    }
+}
+
 /// A prepared membership test for the displayed coset. A negative answer
 /// excludes *all* transports only for a complete input stabiliser.
 ///
@@ -19,39 +107,39 @@ pub struct Transports<'a, T: ?Sized> {
     witness: &'a T,
     inverse: Permutation,
     chain: Cow<'a, StabilizerChain>,
+    support: Option<PointSupport>,
 }
 
 impl<T: ?Sized> Transports<'_, T> {
     fn contains_encoded(&self, g: &Permutation) -> Result<bool, PermutationError> {
-        Ok(self.chain.contains(&g.then(&self.inverse)?))
+        let residue = g.then(&self.inverse)?;
+        match &self.support {
+            None => Ok(self.chain.contains(&residue)),
+            Some(support) => Ok(support
+                .project(residue)?
+                .is_some_and(|p| self.chain.contains(&p))),
+        }
     }
 }
 
-pub(super) fn word_chain(
-    embedding: &Embedding,
-    generators: &[Generator],
-) -> Result<StabilizerChain, AnalysisError> {
-    let moves = generators
-        .iter()
-        .map(|g| embedding.encode(g))
-        .collect::<Result<Vec<_>, _>>()?;
-    Ok(StabilizerChain::build(embedding.degree, &moves)?)
-}
-
 impl<'a> WordCanon<'a> {
-    /// Prepare a membership test, reusing an existing coset result's lazy
-    /// chain. For other sources this builds a chain on the displayed generators.
+    /// Prepare a membership test on just the moved points and sign. Reuse an
+    /// existing coset result's lazy chain when every point is active.
     pub fn transports(&self) -> Result<Transports<'a, Generator>, AnalysisError> {
         let t = self.transporter;
         let embedding = Embedding::new(t.positions.len(), t.labels.len())?;
+        let support = PointSupport::new(&embedding, self.stabiliser)?;
         let chain = match self.size {
-            Size::Coset(solved) => Cow::Borrowed(solved.stabiliser_chain()),
-            _ => Cow::Owned(word_chain(&embedding, self.stabiliser)?),
+            Size::Coset(solved) if support.rank.is_empty() => {
+                Cow::Borrowed(solved.stabiliser_chain())
+            }
+            _ => Cow::Owned(support.chain(&embedding, self.stabiliser)?),
         };
         Ok(Transports {
             witness: t,
             inverse: embedding.encode(t)?.inverse(),
             chain,
+            support: Some(support),
         })
     }
 }
@@ -82,6 +170,7 @@ impl<'a, R: ?Sized, C> Canon<'a, R, [usize], [Vec<usize>], C> {
             witness: self.transporter,
             inverse: Permutation::new(self.transporter.to_vec())?.inverse(),
             chain: Cow::Owned(StabilizerChain::build(self.transporter.len(), &moves)?),
+            support: None,
         })
     }
 }
