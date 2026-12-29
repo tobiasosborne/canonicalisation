@@ -63,6 +63,7 @@ import Canon.Power
 import Canon.ProduceCoset
 import Canon.Protocol
 import Canon.QEDDiscovery
+import Canon.QEDTargets
 import Canon.Quartic
 import Canon.Quartic.CompactSquares
 import Canon.Quartic.Labels
