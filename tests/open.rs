@@ -6,9 +6,11 @@
 
 use std::collections::{BTreeMap, BTreeSet, HashSet};
 
+use canonicalisation::Sign;
+use canonicalisation::coset;
 use canonicalisation::group::Permutation;
 use canonicalisation::network::boundary::{BoundaryGroup, BoundarySign};
-use canonicalisation::network::glue::{Legs, SignedCount, classify_gluings, glue};
+use canonicalisation::network::glue::{Legs, SignedCount, classify_gluings, compile_gluing, glue};
 use canonicalisation::network::open::{
     Boundary, OpenAnalysis, OpenError, OpenKind, OpenNetwork, Piece, PortType, Side,
 };
@@ -365,6 +367,22 @@ fn the_open_sunset_separates_lines_from_legs() {
     assert_eq!(pinned.canonical().word(), [4, 5, 6, 8, 0, 1, 2, 9]);
 }
 
+#[test]
+fn a_sign_shared_by_both_pieces_is_counted_once() {
+    // Each piece has a slot move that only changes the sign. The pair of both
+    // moves acts trivially on the glued network, so |K_L| |K_R| = 4 counts
+    // every symmetry twice.
+    let zero = kind("zero", &[x()], &[(&[0], true)], EVEN);
+    let network = OpenNetwork::new(vec![zero], &["zero"], 1, &[leg(0, 0, 0)]).unwrap();
+    let analysis = free(&network);
+    assert!(vanishes(analysis.symmetry()));
+    assert_eq!(analysis.symmetry().kernel_order(), count(2));
+    let piece = analysis.piece();
+    let glued = glue(&piece, &piece, &[(0, 0)], BUDGET).unwrap();
+    assert_eq!(glued.piece().symmetry().order(), count(2));
+    assert!(vanishes(glued.piece().symmetry()));
+}
+
 /// Compares an analysis with the full list of group elements.
 #[test]
 fn analyses_match_enumerated_groups() {
@@ -667,6 +685,20 @@ fn gluing_classes_match_enumeration() {
                 assert_eq!(marked.order(), count(fixers));
                 assert_eq!(marked.sign() != BoundarySign::Trivial, odd);
                 assert_eq!(vanishes(marked), odd_inside);
+                // Search again with every hidden point, without lifting.
+                let action = compile_gluing(&piece, &other, class.pairs()).unwrap();
+                let direct = coset::canonicalise(
+                    &action.word,
+                    action.label_count,
+                    &action.generators,
+                    BUDGET,
+                )
+                .unwrap();
+                assert_eq!(
+                    direct.stabiliser_chain().order_decimal(),
+                    marked.order().to_string()
+                );
+                assert_eq!(direct.sign() == Sign::Zero, odd);
                 let glued = class.piece().network();
                 let whole = class.piece().forget_cut(BUDGET).unwrap();
                 for generator in marked.generators() {

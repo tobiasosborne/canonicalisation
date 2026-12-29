@@ -14,7 +14,7 @@ use std::collections::{BTreeMap, BTreeSet};
 use super::boundary::{BoundaryGroup, BoundarySign};
 use super::moves::{Move, Shape, is_identity};
 use super::open::{OpenAnalysis, OpenError, OpenKind, OpenNetwork, Piece, PortType, Side};
-use super::{Port, Wire};
+use super::{CompiledNetwork, Port, Wire};
 use crate::Generator;
 use crate::coset;
 use crate::group::Permutation;
@@ -94,6 +94,54 @@ pub fn glue(
     let word = interface.word(pairs)?;
     let matching = interface.canonicalise(&word, node_budget)?;
     interface.finish(&word, &matching)
+}
+
+/// Returns a word action whose stabiliser is the marked symmetry group.
+///
+/// The word lists the partner of each leg, alternating between the two sides.
+/// Labels are the legs, one label for an open leg, then the occurrences and
+/// ports of the left piece and those of the right piece. The word contains
+/// none of the last four blocks. They keep both kernels in the group, so an
+/// exact solver recovers the group returned by [`MarkedGluing::piece`] without
+/// the lifting used by [`glue`]. Generators of the left piece come first.
+///
+/// # Errors
+/// Returns the errors of [`glue`], apart from a failed search.
+pub fn compile_gluing(
+    left: &Piece,
+    right: &Piece,
+    pairs: &[(usize, usize)],
+) -> Result<CompiledNetwork, OpenError> {
+    let interface = Interface::new(left, right)?;
+    let word = interface.mates(&interface.word(pairs)?);
+    let hidden = [left, right].map(|piece| {
+        let shape = piece.network.shape();
+        shape.occurrences + shape.ports
+    });
+    let label_count = word.len() + 1 + hidden[0] + hidden[1];
+    let mut generators = Vec::new();
+    let mut offset = word.len() + 1;
+    for ((piece, points), size) in [left, right].into_iter().zip(&interface.points).zip(hidden) {
+        for symmetry in piece.symmetry.generators() {
+            let mut generator = leg_generator(&symmetry, points, word.len(), label_count);
+            let occurrences = symmetry.occurrences.images();
+            for (index, &image) in occurrences.iter().enumerate() {
+                generator.labels[offset + index] = offset + image;
+            }
+            let ports = offset + occurrences.len();
+            for (index, &image) in symmetry.ports.images().iter().enumerate() {
+                generator.labels[ports + index] = ports + image;
+            }
+            generator.negative = symmetry.negative;
+            generators.push(generator);
+        }
+        offset += size;
+    }
+    Ok(CompiledNetwork {
+        word,
+        label_count,
+        generators,
+    })
 }
 
 impl OpenAnalysis {
@@ -377,17 +425,7 @@ impl<'a> Interface<'a> {
         let mut generators = Vec::new();
         for (piece, points) in [left, right].into_iter().zip(&points) {
             for lift in piece.symmetry.image_lifts() {
-                let mut positions: Vec<_> = (0..n + m).collect();
-                let mut labels: Vec<_> = (0..=n + m).collect();
-                for (leg, &image) in lift.legs.images().iter().enumerate() {
-                    labels[points[leg]] = points[image];
-                    positions[points[image]] = points[leg];
-                }
-                generators.push(Generator {
-                    negative: false,
-                    positions,
-                    labels,
-                });
+                generators.push(leg_generator(&lift, points, n + m, n + m + 1));
             }
         }
         Ok(Self {
@@ -444,9 +482,8 @@ impl<'a> Interface<'a> {
             .collect()
     }
 
-    /// The signs are left out here. If a kernel contains an odd element, the
-    /// sign is not a function of the action on the legs.
-    fn canonicalise(&self, word: &[usize], node_budget: usize) -> Result<Matching, OpenError> {
+    /// The partner of every leg on both sides. An open leg has the last label.
+    fn mates(&self, word: &[usize]) -> Vec<usize> {
         let [left, right] = &self.points;
         let open = left.len() + right.len();
         let mut mates = vec![open; open];
@@ -454,6 +491,15 @@ impl<'a> Interface<'a> {
             mates[left[a]] = right[b];
             mates[right[b]] = left[a];
         }
+        mates
+    }
+
+    /// The signs are left out here. If a kernel contains an odd element, the
+    /// sign is not a function of the action on the legs.
+    fn canonicalise(&self, word: &[usize], node_budget: usize) -> Result<Matching, OpenError> {
+        let [left, right] = &self.points;
+        let mates = self.mates(word);
+        let open = mates.len();
         let result = coset::canonicalise(&mates, open + 1, &self.generators, node_budget)?;
         let mut leg_at = vec![self.unmatched(); open + 1];
         for points in &self.points {
@@ -617,6 +663,26 @@ impl<'a> Interface<'a> {
         let mut sum = Order::zero();
         add(&self.type_counts(), size, &Order::one(), &mut sum);
         sum
+    }
+}
+
+/// The positive action of a symmetry on the mate word of the legs.
+fn leg_generator(
+    symmetry: &Move,
+    points: &[usize],
+    leg_count: usize,
+    label_count: usize,
+) -> Generator {
+    let mut positions: Vec<_> = (0..leg_count).collect();
+    let mut labels: Vec<_> = (0..label_count).collect();
+    for (leg, &image) in symmetry.legs.images().iter().enumerate() {
+        labels[points[leg]] = points[image];
+        positions[points[image]] = points[leg];
+    }
+    Generator {
+        negative: false,
+        positions,
+        labels,
     }
 }
 
