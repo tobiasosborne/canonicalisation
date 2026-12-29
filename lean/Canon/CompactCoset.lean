@@ -1,3 +1,4 @@
+import Canon.OrbitColors
 import Canon.CosetCheck
 
 /-!
@@ -57,16 +58,16 @@ private structure Cursor (n m : Nat) where
 private def child (t r : SignedPerm n m) : SignedPerm n m :=
   materialize ((group n m).mul t ((group n m).inv r))
 
-private def prune (x : Words n m) (ds : Levels n m) (i : Nat) (t : SignedPerm n m) :
+private def prune (cache : OrbitColors.Cache n m) (x : Words n m) (ds : Levels n m) (i : Nat) (t : SignedPerm n m) :
     Row n m :=
   let y := (validWordAction n m).act x t
-  let bound := CosetBound.compute (Coset.reps ds) y
+  let bound := OrbitColors.minimum cache (Coset.reps ds) y
   ⟨i, t, .prune bound⟩
 
 /-- An orbit edge with fixer k suggests the sibling q reached from p by
 t⁻¹ k t. The row verifier checks s⁻¹ k u in the residual group with
 s = t rₚ⁻¹ and u = t r_q⁻¹, including every earlier base point. -/
-private def siblings (x : Words n m) (fixers : List (SignedPerm n m))
+private def siblings (cache : OrbitColors.Cache n m) (x : Words n m) (fixers : List (SignedPerm n m))
     (L : Chain.Level (SignedPerm n m) (Point n m)) (ds : Levels n m)
     (i : Nat) (t : SignedPerm n m) (starts : List Nat) (edges : List (Nat × Nat))
     (rows : Array (Row n m)) : Option (Array (Row n m)) := do
@@ -88,20 +89,20 @@ private def siblings (x : Words n m) (fixers : List (SignedPerm n m))
     reached := reached.push q
   for (r, j) in L.reps.zipIdx do
     if !reached.contains j then
-      out := out.push (prune x ds i (child t r))
+      out := out.push (prune cache x ds i (child t r))
   return out
 
 /-- Read one subtree, recursing only on strictly shorter chain suffixes.
 A reuse index may point only to a previously encountered node at this depth.
 Such a subtree is necessarily complete in preorder. -/
-private def consume (x : Words n m) (fixers : List (SignedPerm n m)) :
+private def consume (cache : OrbitColors.Cache n m) (x : Words n m) (fixers : List (SignedPerm n m)) :
     Levels n m → Nat → SignedPerm n m → Cursor n m → Option (Cursor n m)
   | ds, i, t, st => do
     let node :: nodes := st.nodes | none
     let next := {st with nodes, keys := st.keys.push (i,t)}
     match node with
     | .leaf => return {next with rows := st.rows.push ⟨i, t, .collapse⟩}
-    | .prune => return {next with rows := st.rows.push (prune x ds i t)}
+    | .prune => return {next with rows := st.rows.push (prune cache x ds i t)}
     | .reuse index =>
       let (depth, s) ← st.keys[index]?
       guard (depth == i)
@@ -111,12 +112,12 @@ private def consume (x : Words n m) (fixers : List (SignedPerm n m)) :
       guard (decide starts.Nodup)
       let after ← starts.foldlM (fun acc j => do
         let r ← L.reps[j]?
-        consume x fixers rest (i+1) (child t r) acc) next
-      let out ← siblings x fixers L rest (i+1) t starts edges after.rows
+        consume cache x fixers rest (i+1) (child t r) acc) next
+      let out ← siblings cache x fixers L rest (i+1) t starts edges after.rows
       return {after with rows := out.push ⟨i, t, .split⟩}
 
-def expand (x : Words n m) (ls : Levels n m) (q : Proof n m) : Option (Rows n m) := do
-  let st ← consume x q.claim.fixers ls 0 (group n m).one {nodes := q.search}
+def expand (cache : OrbitColors.Cache n m) (x : Words n m) (ls : Levels n m) (q : Proof n m) : Option (Rows n m) := do
+  let st ← consume cache x q.claim.fixers ls 0 (group n m).one {nodes := q.search}
   guard st.nodes.isEmpty
   return st.rows.toList
 
@@ -126,8 +127,9 @@ def check (p : Problem) (q : Proof p.n p.m) : Option Counts :=
     let B := pointAction p.n p.m
     (ChainProof.certify B materialize (encodeAll hp.2) q.groupChain).bind fun ls =>
     (ChainProof.certify B materialize q.claim.fixers q.fixerChain).bind fun fs =>
-    (expand (input hp) ls q).bind fun rows =>
-      finish hp q.claim ls fs rows
+    let cache := OrbitColors.build ls
+    (expand cache (input hp) ls q).bind fun rows =>
+      finish hp (OrbitColors.verify cache) q.claim ls fs rows
   else none
 
 /-- No hypothesis about the chain, bound, fixer list or search remains. -/
@@ -141,7 +143,7 @@ theorem check_verified {p : Problem} {q : Proof p.n p.m} {a : Counts}
     obtain ⟨rows, _, result⟩ := Option.bind_eq_some_iff.mp next
     exact finish_verified (validInput_iff.mp h)
       (ChainProof.certify_valid materialize_eq groupOK)
-      (ChainProof.certify_valid materialize_eq stabOK) result
+      (ChainProof.certify_valid materialize_eq stabOK) OrbitColors.bound_valid result
   · contradiction
 
 end Canon.CompactCoset

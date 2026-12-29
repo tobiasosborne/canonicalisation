@@ -176,10 +176,12 @@ theorem canonical (hp : p.Valid)
     rw [step, Prod.mk.injEq, ← Subtype.ext_iff]
     rfl
 
-def finish (hp : p.Valid) (c : Claim p.n p.m) (ls fs : Levels p.n p.m)
+abbrev Bound (n m : Nat) := List (SignedPerm n m) → Words n m → Words n m → Bool
+
+def finish (hp : p.Valid) (bound : Bound p.n p.m) (c : Claim p.n p.m) (ls fs : Levels p.n p.m)
     (rows : Rows p.n p.m) : Option Counts :=
   if decide (c.sign = Coset.resultSign SignedPerm.negative c.transporter c.fixers) &&
-    confirm (pointAction p.n p.m) (validWordAction p.n p.m) ls fs CosetBound.check
+    confirm (pointAction p.n p.m) (validWordAction p.n p.m) ls fs bound
       (input hp) c.image c.transporter c.fixers rows
   then some ⟨order ls, order fs⟩
   else none
@@ -187,7 +189,9 @@ def finish (hp : p.Valid) (c : Claim p.n p.m) (ls fs : Levels p.n p.m)
 theorem finish_verified (hp : p.Valid) {ls fs : Levels p.n p.m} {rows : Rows p.n p.m}
     (groupValid : Valid (pointAction p.n p.m) (allowed hp) ls)
     (fixValid : Valid (pointAction p.n p.m) (Generated (group p.n p.m) c.fixers) fs)
-    (ok : finish hp c ls fs rows = some a) : Verified p c a := by
+    {bound : Bound p.n p.m}
+    (bounds : Coset.BoundValid (validWordAction p.n p.m) (allowed hp) ls (input hp) bound)
+    (ok : finish hp bound c ls fs rows = some a) : Verified p c a := by
   unfold finish at ok
   split at ok
   · rename_i pass
@@ -195,7 +199,7 @@ theorem finish_verified (hp : p.Valid) {ls fs : Levels p.n p.m} {rows : Rows p.n
     obtain ⟨bit, confirmPass⟩ := Bool.and_eq_true_iff.mp pass
     have sign := of_decide_eq_true bit
     have sub := Coset.generated_subgroup (group p.n p.m) (encodeAll hp.2)
-    have ex := confirm_exact sub groupValid fixValid CosetBound.bound_valid confirmPass
+    have ex := confirm_exact sub groupValid fixValid bounds confirmPass
     have total := groupValid.order_exact sub
     have size := fixValid.order_exact (Coset.generated_subgroup _ _)
     rw [ex.stabiliser] at size
@@ -222,7 +226,7 @@ def checkExplicit (p : Problem) (q : Explicit p.n p.m) : Option Counts :=
     let budget := (points p.n p.m).length
     if ValidateChain.validate B budget (encodeAll hp.2) q.groupChain &&
       ValidateChain.validate B budget q.claim.fixers q.fixerChain then
-      finish hp q.claim q.groupChain q.fixerChain q.rows
+      finish hp CosetBound.check q.claim q.groupChain q.fixerChain q.rows
     else none
   else none
 
@@ -236,7 +240,8 @@ theorem explicit_verified {q : Explicit p.n p.m} (ok : checkExplicit p q = some 
     · rename_i chains
       obtain ⟨left, right⟩ := Bool.and_eq_true_iff.mp chains
       exact finish_verified (validInput_iff.mp h)
-        (ValidateChain.validate_sound left) (ValidateChain.validate_sound right) ok
+        (ValidateChain.validate_sound left) (ValidateChain.validate_sound right)
+        CosetBound.bound_valid ok
     · contradiction
   · contradiction
 

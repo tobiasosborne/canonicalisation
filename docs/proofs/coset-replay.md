@@ -278,3 +278,55 @@ require pruning a tied bound, which fails.
 ```sh
 lean/.lake/build/bin/canon-check examples/negative.action examples/negative.coset
 ```
+
+## Sharing the orbit calculation across prunes
+
+**Given** the same hypotheses as for concrete pruning.
+**Claim.** [`OrbitColors.bound_valid`](../../lean/Canon/OrbitColors.lean)
+discharges the pruning premise with one table per chain suffix. Each
+calculated bound passes the independent orbit predicate of ⟨1⟩2 in
+the first proof (`bound_checked`).
+
+**⟨1⟩1. Compute the least point of each orbit.** Start each point in
+its own colour. Process edges $i→i^g$ for each generator $g$. Join
+different endpoint colours by repainting **all** entries of either
+colour with their minimum.
+
+> **⟨2⟩1.** Each entry is at most its index and belongs to that
+> index's orbit. Initially use identity. A join decreases both colours
+> weakly, and the old colours are joined by reversing the first
+> endpoint's path, crossing the edge and following the second path.
+> Use inverses and composition to preserve reachability (`Good.extend`).
+>
+> **⟨2⟩2.** Processed edges have equal endpoint colours. The next
+> repaint is a function of old colour alone and equates the new
+> endpoints, so equality persists (`join_at`, `colors_good`).
+>
+> **⟨2⟩3.** Equality therefore holds along every generated move by
+> induction over identity, generators, multiplication and inverse.
+> Conversely equal colours give a common reachable point by ⟨2⟩1.
+> Thus colour equality is orbit equivalence. The common colour is
+> reachable and no larger than any member (`color_iff`, `least`). QED.
+
+**⟨1⟩2.** Write $P,Q$ for the position and label colour vectors.
+Initialise bin $i$ with $Q(x_i)$, then lower bin $P(j)$ by $Q(x_j)$
+for every $j$. Induction on the fold shows each bin still comes
+from its own initial entry or a position mapping to that bin. Every
+processed position bounds its bin from above (`bins_spec`).
+For output $i$ read bin $P(i)$. Its initial position $P(i)$ lies in
+$i$'s orbit, as do all other contributors by ⟨1⟩1. Each contributes
+its least reachable label. The result belongs to the candidate set and
+is no greater than any member, proving `bound_checked`.
+
+**⟨1⟩3.** Build from the deepest suffix. The edges for the next
+representative list precede those for the tail, so right folding
+extends the existing vectors exactly (`extend_table`). Store the two
+vectors under the remaining representative count. A suffix has the
+same count as an earlier suffix only if the removed prefix contributed
+zero representatives. Their concatenated representative lists are
+then identical (`lookup_build`). Lookup is used only on chain suffixes.
+
+**⟨1⟩4.** By ⟨1⟩3 the chosen table is correct. By ⟨1⟩2 its result
+passes the independent check, hence `CosetBound.lower` proves validity.
+Each edge list and each position list is finite. Cache construction
+shortens the chain. QED.
