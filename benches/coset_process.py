@@ -29,15 +29,16 @@ def main() -> None:
     parser.add_argument("--samples", type=int, default=5)
     parser.add_argument("--nodes", type=int, default=1_000_000)
     args = parser.parse_args()
+    producer, checker = args.producer.resolve(), args.checker.resolve()
     writer = csv.writer(sys.stdout, lineterminator="\n")
     writer.writerow(["case", "proof_bytes", "nodes", "sample", "stage", "wall_us", "max_rss_kib"])
     with tempfile.TemporaryDirectory(prefix="canon-coset-") as work:
         path = Path(work) / "proof.coset"
         for action in args.actions:
             for sample in range(1, args.samples + 1):
-                proof, *produced = run([args.producer, action, str(args.nodes)])
+                proof, *produced = run([producer, action, str(args.nodes)])
                 path.write_bytes(proof)
-                verdict, *checked = run([args.checker, action, path])
+                verdict, *checked = run([checker, action, path])
                 if not verdict.startswith(b"verified "):
                     raise RuntimeError(f"{action}: {verdict!r}")
                 nodes = int(proof.split(b"\nsearch ")[1].split()[0])
