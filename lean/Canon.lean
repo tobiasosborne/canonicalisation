@@ -5,6 +5,7 @@ import Canon.Composition
 import Canon.Coset
 import Canon.CycleSymmetry
 import Canon.Cyclic
+import Canon.Elimination
 import Canon.Embedding
 import Canon.Existence
 import Canon.Fixed
