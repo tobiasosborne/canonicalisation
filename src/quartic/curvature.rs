@@ -212,20 +212,45 @@ pub struct CurvatureBasis {
 }
 
 impl Topology {
-    /// Solve the quotient by all local Bianchi and flag relations over Q.
-    /// The reduction table has at most `2^n` entries.
-    pub fn curvature_basis(&self) -> CurvatureBasis {
+    fn curvature_transitions(&self) -> Vec<Transition> {
         let mut actions = self
             .flag_generators()
             .iter()
             .map(|p| Action::new(p))
             .collect::<Vec<_>>();
         actions.dedup();
-        let transitions = actions
+        actions
             .iter()
             .map(|g| Transition::new(g, self.degree()))
-            .collect::<Vec<_>>();
-        CurvatureBasis::new(self.degree(), &transitions)
+            .collect()
+    }
+
+    /// Solve the quotient by all local Bianchi and flag relations over Q.
+    /// The reduction table has at most `2^n` entries.
+    pub fn curvature_basis(&self) -> CurvatureBasis {
+        CurvatureBasis::new(self.degree(), &self.curvature_transitions())
+    }
+
+    /// The complete equations on the nonconstant Fourier modes, before
+    /// grouping complex conjugates. The number of surviving coordinates
+    /// equals the dimension of the rational basis. This materialises every
+    /// generator edge for independent replay. Use [`Self::curvature_basis`]
+    /// for the compact rational elements and faster reduction.
+    pub fn curvature_system(&self) -> crate::lines::System {
+        use crate::lines::{Phase as Turn, Relation, System};
+        let size = 1 << self.degree();
+        let mut edges = Vec::new();
+        for g in self.curvature_transitions() {
+            for x in 0..size {
+                let (y, step) = g.apply(x);
+                // The coefficient of the destination divides by the
+                // multiplier of the character in the pullback.
+                let sixths = (6 + 3 * u64::from(step.negative) - 2 * u64::from(step.power)) % 6;
+                let weight = Turn::new(sixths, 6).expect("sixth root of unity");
+                edges.push(Relation::new(x, y, weight));
+            }
+        }
+        System::new(size, edges).expect("Fourier masks stay in their degree")
     }
 }
 

@@ -13,6 +13,7 @@ pub mod defect;
 pub mod fibonacci;
 pub mod fusion;
 pub mod group;
+pub mod lines;
 pub mod network;
 pub mod order;
 pub mod paired;
