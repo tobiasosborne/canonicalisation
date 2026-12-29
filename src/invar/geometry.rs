@@ -16,7 +16,7 @@ use super::contraction::{Connected, Contraction, Monomial};
 use super::modular::{PRIME, Residues, add, inverse, mul, neg};
 
 /// Limit on the number of components of one tensor.
-pub const MAX_COMPONENTS: usize = 1 << 24;
+pub const MAX_COMPONENTS: usize = 1 << 20;
 
 /// The curvature and its covariant derivatives at one point of a metric.
 ///
@@ -309,7 +309,8 @@ impl Geometry {
 
     /// The value of a product as a residue modulo `2^61 - 1`.
     ///
-    /// Returns `None` if some factor has more derivatives than available.
+    /// Returns `None` if some factor has more derivatives than available, or
+    /// some intermediate tensor more than [`MAX_COMPONENTS`] components.
     pub fn evaluate(&self, contraction: &Contraction) -> Option<u64> {
         let mut tensors = Vec::new();
         for factor in contraction.factors() {
@@ -335,14 +336,14 @@ impl Geometry {
             let next = (0..tensors.len())
                 .min_by_key(|&i| new(&tensors[i]))
                 .expect("nonempty");
-            product = self.contract(&product, &tensors.swap_remove(next));
+            product = self.contract(&product, &tensors.swap_remove(next))?;
         }
         Some(product.values[0])
     }
 
     /// The value of a product of connected scalars.
     ///
-    /// Returns `None` if some factor has more derivatives than available.
+    /// Returns `None` under the conditions of [`Self::evaluate`].
     pub fn evaluate_monomial(&self, monomial: &Monomial) -> Option<u64> {
         monomial
             .parts()
@@ -374,11 +375,12 @@ impl Geometry {
         Partial { names, values }
     }
 
-    fn contract(&self, a: &Partial, b: &Partial) -> Partial {
+    fn contract(&self, a: &Partial, b: &Partial) -> Option<Partial> {
         let (shared, mut names): (Vec<u8>, Vec<u8>) =
             a.names.iter().partition(|n| b.names.contains(n));
         let first = names.len();
         names.extend(b.names.iter().filter(|n| !a.names.contains(n)));
+        (self.dimension.checked_pow(names.len() as u32)).filter(|&size| size <= MAX_COMPONENTS)?;
         let left = self.offsets(&self.strides(&names[..first], &a.names));
         let right = self.offsets(&self.strides(&names[first..], &b.names));
         let inner: Vec<(usize, usize)> =
@@ -393,7 +395,7 @@ impl Geometry {
                 }));
             }
         }
-        Partial { names, values }
+        Some(Partial { names, values })
     }
 
     /// The step in memory for each name, summed over its occurrences.
