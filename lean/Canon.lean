@@ -21,6 +21,7 @@ import Canon.CosetStates
 import Canon.Crossed
 import Canon.CrossedGauge
 import Canon.CrossedGauging
+import Canon.CurvatureCoefficients
 import Canon.CycleSymmetry
 import Canon.Cyclic
 import Canon.DefectBorn
