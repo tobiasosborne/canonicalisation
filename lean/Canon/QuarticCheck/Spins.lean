@@ -54,7 +54,7 @@ def build (g : Move n) : (m : Nat) → m ≤ n →
     let v := g.inv.on ⟨m, h⟩
     let t := g.turn v 0
     let k := 2 ^ v.val
-    ((q.1 ++ q.1.map fun e => Fin.ofNat _ (e.val ^^^ k)).cast (by omega),
+    ((q.1 ++ q.1.map fun e : Fin (2 ^ n) => Fin.ofNat (2 ^ n) (e.val ^^^ k)).cast (by omega),
       (q.2 ++ q.2.map fun a => a + t).cast (by omega))
 
 def table (g : Move n) : Action (2 ^ n) :=
@@ -94,21 +94,21 @@ theorem oddBits_lt (g : Move n) : oddBits g < 2 ^ n := by
 private theorem testBit_high {m e : Nat} (he : e < 2 ^ m) (j : Nat) :
     (2 ^ m + e).testBit j = (e.testBit j ^^ decide (j = m)) := by
   rcases Nat.lt_trichotomy j m with h | h | h
-  · rw [Nat.testBit_two_pow_add_gt h, decide_eq_false (by omega), Bool.xor_false]
+  · rw [Nat.testBit_two_pow_add_gt h, _root_.decide_eq_false (by omega), Bool.xor_false]
   · subst h
-    rw [Nat.testBit_two_pow_add_eq, decide_eq_true rfl, Bool.xor_true]
+    rw [Nat.testBit_two_pow_add_eq, _root_.decide_eq_true rfl, Bool.xor_true]
   · have : 2 ^ m + e < 2 ^ j := by
       have := Nat.pow_le_pow_right (n := 2) (by decide) h
       rw [Nat.pow_succ] at this
       omega
     rw [Nat.testBit_lt_two_pow this, Nat.testBit_lt_two_pow (by omega),
-      decide_eq_false (by omega), Bool.xor_false]
+      _root_.decide_eq_false (by omega), Bool.xor_false]
 
 theorem build_spec (g : Move n) (m : Nat) (hm : m ≤ n) (e : Fin (2 ^ m)) :
     g.Pulls e.val ((build g m hm).1 e).val ∧ (build g m hm).2 e = g.shift e.val := by
   induction m with
   | zero =>
-    have e0 : e.val = 0 := by have := e.isLt; simpa using this
+    have e0 : e.val = 0 := by simp
     rw [e0]
     constructor
     · intro v
@@ -127,7 +127,10 @@ theorem build_spec (g : Move n) (m : Nat) (hm : m ≤ n) (e : Fin (2 ^ m)) :
         exact Vector.getElem_append_left low
       rw [e1, e2]
       exact ⟨h1, h2⟩
-    · have lt : e.val - 2 ^ m < 2 ^ m := by have := e.isLt; rw [Nat.pow_succ] at this; omega
+    · have lt : e.val - 2 ^ m < 2 ^ m := by
+        have := e.isLt
+        have := Nat.pow_succ (n := 2) (m := m)
+        omega
       let e0 : Fin (2 ^ m) := ⟨e.val - 2 ^ m, lt⟩
       obtain ⟨h1, h2⟩ := ih (Nat.le_of_succ_le hm) e0
       let u := g.inv.on ⟨m, hm⟩
@@ -142,11 +145,11 @@ theorem build_spec (g : Move n) (m : Nat) (hm : m ≤ n) (e : Fin (2 ^ m)) :
       have e1 : (build g (m + 1) hm).1 e =
           Fin.ofNat _ (((build g m (Nat.le_of_succ_le hm)).1 e0).val ^^^ 2 ^ u.val) := by
         simp only [build, Table.get, Vector.getElem_cast]
-        rw [Vector.getElem_append_right (by omega), Vector.getElem_map]
+        rw [Vector.getElem_append_right _ (Nat.le_of_not_lt low), Vector.getElem_map]
       have e2 : (build g (m + 1) hm).2 e =
           (build g m (Nat.le_of_succ_le hm)).2 e0 + g.turn u 0 := by
         simp only [build, Table.get, Vector.getElem_cast]
-        rw [Vector.getElem_append_right (by omega), Vector.getElem_map]
+        rw [Vector.getElem_append_right _ (Nat.le_of_not_lt low), Vector.getElem_map]
       constructor
       · intro v
         have bound := Nat.xor_lt_two_pow ((build g m (Nat.le_of_succ_le hm)).1 e0).isLt
@@ -154,11 +157,12 @@ theorem build_spec (g : Move n) (m : Nat) (hm : m ≤ n) (e : Fin (2 ^ m)) :
         rw [e1, Fin.val_ofNat, Nat.mod_eq_of_lt bound, Nat.testBit_xor, h1 v, split,
           testBit_high lt]
         by_cases h : v = u
-        · rw [decide_eq_true ((hu v).mpr h), h, Nat.testBit_two_pow_self]
+        · rw [_root_.decide_eq_true ((hu v).mpr h), h, Nat.testBit_two_pow_self]
           cases e0.val.testBit (g.on u) <;> cases g.odd u <;> rfl
         · have : u.val ≠ v.val := fun e => h (Fin.ext e.symm)
-          rw [decide_eq_false (fun e => h ((hu v).mp e)), Nat.testBit_two_pow_of_ne this]
-          simp
+          rw [_root_.decide_eq_false (fun e => h ((hu v).mp e)), Nat.testBit_two_pow_of_ne this]
+          simp only [Bool.xor_false]
+          rfl
       · rw [e2, h2, split, Move.shift, Move.shift]
         have : (lsum (List.finRange n) fun v =>
             signed ((2 ^ m + e0.val).testBit (g.on v)) (g.turn v 0)) =
@@ -169,12 +173,12 @@ theorem build_spec (g : Move n) (m : Nat) (hm : m ≤ n) (e : Fin (2 ^ m)) :
           rw [testBit_high lt]
           by_cases h : v = u
           · have hv : (g.on v).val = m := (hu v).mpr h
-            rw [decide_eq_true hv, hv, Nat.testBit_lt_two_pow lt, ite_eq_left h, h]
+            rw [_root_.decide_eq_true hv, hv, Nat.testBit_lt_two_pow lt, ite_eq_left h, h]
             simp only [Bool.false_xor, signed, ite_true, Bool.false_eq_true, ite_false]
             generalize g.turn u 0 = a
             revert a
             decide
-          · rw [decide_eq_false (fun e => h ((hu v).mp e)), ite_eq_right h, Bool.xor_false]
+          · rw [_root_.decide_eq_false (fun e => h ((hu v).mp e)), ite_eq_right h, Bool.xor_false]
             grind
         rw [this, lsum_single (List.nodup_finRange n) (List.mem_finRange u)
           fun v _ h => ite_eq_right h, ite_eq_left rfl]
@@ -374,9 +378,10 @@ theorem dimension_eis {F : Type} [Field F] {w : F} (hw : Root w) {M : Matching n
   let Ts := S.map fun g => table g.val
   let L := label Ts
   obtain ⟨ok, rfl⟩ : consistent Ts L = true ∧ countFin (2 ^ n) (alive L) = d := by
-    simp only [dimension] at h
+    rw [dimension] at h
+    dsimp only at h
     split at h
-    · rename_i ok; exact ⟨ok, by simpa using h⟩
+    · rename_i ok; exact ⟨ok, Option.some.inj h⟩
     · cases h
   rw [consistent, Bool.and_eq_true, allFin_iff, List.all_eq_true] at ok
   have base (e : Fin (2 ^ n)) : (L.seen e = true ∧ L.root (L.root e) = L.root e) ∧
@@ -463,6 +468,7 @@ theorem dimension_eis {F : Type} [Field F] {w : F} (hw : Root w) {M : Matching n
       grind
     · have mem : L.root e' ∈ (List.finRange (2 ^ n)).filter (alive L) :=
         (live _).mpr ⟨(base e').1.2, by simpa using hd⟩
+      change c e = lsum ((List.finRange (2 ^ n)).filter (alive L)) fun r => c r.val * coeff r e
       rw [lsum_single nd mem fun r _ hr => by
         rw [show coeff r e = coeff r e'.val from rfl, coeff_val, ite_eq_right (Ne.symm hr)]
         grind]
