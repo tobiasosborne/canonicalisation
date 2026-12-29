@@ -36,3 +36,7 @@ root = "GluingMain"
 [[lean_exe]]
 name = "canon-power-check"
 root = "PowerMain"
+
+[[lean_exe]]
+name = "quartic-compact"
+root = "QuarticCompact"

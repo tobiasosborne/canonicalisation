@@ -4,6 +4,8 @@ import Canon.Quartic.Character
 import Canon.Quartic.Index
 import Canon.Quartic.Monomial
 import Canon.Quartic.Reduction
+import Canon.Quartic.Replay
+import Canon.Quartic.Complete
 import Canon.Quartic.Sparse
 import Canon.Quartic.Tensor
 

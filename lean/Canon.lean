@@ -52,6 +52,7 @@ import Canon.ProduceCoset
 import Canon.Protocol
 import Canon.Quartic
 import Canon.Quartic.Labels
+import Canon.Quartic.OrdinaryCheck
 import Canon.QuarticCheck
 import Canon.QuarticCounts
 import Canon.Schreier
