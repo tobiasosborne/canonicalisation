@@ -1,2 +1,2 @@
 import Canon.FlagIncidence.Generators
-import Canon.FlagIncidence.Quartic
+import Canon.FlagIncidence.Words
