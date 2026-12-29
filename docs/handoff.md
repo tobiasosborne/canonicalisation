@@ -4,6 +4,47 @@ The code checkpoint is `b8bd9de` on `main`. Both final programmes have
 closed. The [original project](../archive/README.md) is unchanged. The
 active build uses Rust 1.85 or later and [Lean 4.37.1](../lean/lean-toolchain).
 
+## Start the next session with a discussion
+
+**Implementation is paused.** The last reviewed results are at `9c2b7d4`.
+The proposals below are choices for discussion. No new programme, worker
+or interrupted census should start until we agree on the direction.
+
+The central question is what one canonicalisation result should let a
+physicist do. Our proposed contract is
+
+$$
+\operatorname{Canon}(X)=
+(\widehat X,\operatorname{Trans}(X,\widehat X),\operatorname{Aut}(X),\chi,\mathcal P).
+$$
+
+Keep the representative, a compact description of **all** transports,
+the stabiliser, its action on coefficients and the evidence for each
+claim. Only invertible changes of presentation define equivalence.
+Physical fusion can branch into several channels.
+
+**Suggested first demonstration.** Build a quartic graph by gluing open
+pieces. Canonicalise it once. From that same stabiliser recover the
+scalar symmetry factor, an alternating sign or zero, and a curvature
+basis modulo Bianchi. Can a single public result and one replay support
+all three readings while retaining the specialised engines' speed?
+
+Three possible priorities emerged in the review.
+
+1. **One library.** Agree on that result and how a caller distinguishes
+   a witness, a bound and a proof of completeness.
+2. **The computational frontier.** Close the sparse search coverage gap,
+   compare matched workloads and choose a physical calculation where
+   symmetry reduces the work of evaluating an observable. Diagram counts
+   alone cannot answer that last question.
+3. **Computational symmetry theory.** Extend the common mathematics to
+   representation-valued coefficients, fusion multiplicities, module
+   categories and more general SPT, SET and defect problems.
+
+Decide which scientific result would make the strongest next test,
+which parts can share proofs, and what independent check would convince
+someone outside the project. The unresolved evidence is recorded below.
+
 ## What the library does
 
 A canonical representative answers one question about a tensor or graph.
