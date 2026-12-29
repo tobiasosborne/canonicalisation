@@ -40,7 +40,9 @@ def main() -> None:
         verify("".join(changed), False)
     verify("".join(rows[:-1]), False)
     verify(data + "trailing\n", False)
-    verify(data.replace("sign ", "sign 0/0 ", 1), False)
+    # Keep the gauge length and its nonzero value. This must be rejected
+    # even if a field implementation happens to define 0 / 0 as zero.
+    verify(data.replace("sign 0/1 ", "sign 0/0 ", 1), False)
     print("Pointed replay accepted the Rust witnesses and rejected seven mutations.")
 
 
