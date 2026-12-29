@@ -1,5 +1,5 @@
 import Canon.CosetProtocol
-import Canon.TensorCheck
+import Canon.TensorSemantics
 
 /-! Parser for the caller's tensor-v1 input. No frame or generators are read from a certificate. -/
 namespace Canon.Tensor
