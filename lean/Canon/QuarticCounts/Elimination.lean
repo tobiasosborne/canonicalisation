@@ -428,21 +428,196 @@ theorem value_integrate {F : List Nat → Rat} (hF : Symmetric F) (hM : Factors 
 
 /-! ## The algorithm -/
 
-/-- The least cycle length of a term, or zero if it has no cycles. -/
-def least (c : List Nat) : Nat := c.min?.getD 0
+/-- Whether a term has cycles and all of them are longer than `j`. -/
+def Term.waits (t : Term) (j : Nat) : Bool := !t.cycles.isEmpty && t.cycles.all (j < ·)
 
-/-- The exponents of the cycle lengths from `j` on. -/
-def exponents (j top : Nat) (c : List Nat) : List Nat :=
-  (List.range (top + 1 - j)).map fun i => c.count (j + i)
+theorem Term.waits_iff {t : Term} {j : Nat} :
+    t.waits j = true ↔ t.cycles ≠ [] ∧ ∀ i ∈ t.cycles, j < i := by
+  simp [Term.waits]
 
-/-- Include the terms whose least length is `j`, then integrate `j`. Repeat for
-the given number of lengths. -/
-def eliminate (top : Nat) : Nat → Nat → List Term → Poly → Poly
-  | 0, _, _, S => S
+/-- The exponents of the lengths from `j` to the greatest length listed. -/
+def exponents (j : Nat) (c : List Nat) : List Nat :=
+  (List.range (c.foldr max 0 + 1 - j)).map fun i => c.count (j + i)
+
+private theorem count_spell (i : Nat) : ∀ (n j : Nat) (f : Nat → Nat),
+    (spell j ((List.range n).map f)).count i = if j ≤ i ∧ i < j + n then f (i - j) else 0
+  | 0, j, f => by
+    rw [ite_eq_right (by omega)]
+    rfl
+  | n + 1, j, f => by
+    rw [List.range_succ_eq_map, List.map_cons, spell, List.count_append, List.map_map,
+      count_spell i n (j + 1), List.count_replicate]
+    simp only [beq_iff_eq, Function.comp]
+    by_cases h : j = i
+    · subst h
+      rw [ite_eq_left (c := j = j) rfl, ite_eq_right (c := j + 1 ≤ j ∧ _) (by omega),
+        ite_eq_left (c := j ≤ j ∧ _) (by omega), Nat.sub_self]
+      rfl
+    · rw [ite_eq_right (c := j = i) h, Nat.zero_add]
+      by_cases k : j + 1 ≤ i ∧ i < j + 1 + n
+      · rw [ite_eq_left k, ite_eq_left (by omega)]
+        congr 1
+        omega
+      · rw [ite_eq_right k, ite_eq_right (by omega)]
+
+private theorem le_max {c : List Nat} : ∀ i ∈ c, i ≤ c.foldr max 0 := by
+  induction c with
+  | nil => exact nofun
+  | cons a c ih =>
+    intro i hi
+    rw [List.foldr_cons]
+    rcases List.mem_cons.mp hi with rfl | h
+    · exact Nat.le_max_left ..
+    · exact Nat.le_trans (ih i h) (Nat.le_max_right ..)
+
+theorem spell_exponents {j : Nat} {c : List Nat} (h : ∀ i ∈ c, j ≤ i) :
+    (spell j (exponents j c)).Perm c := by
+  rw [List.perm_iff_count]
+  intro i
+  rw [exponents, count_spell]
+  split
+  · congr 1
+    omega
+  · next k =>
+    refine (List.count_eq_zero.mpr fun hi => k ⟨h i hi, ?_⟩).symm
+    have := le_max i hi
+    have := h i hi
+    omega
+
+/-- Include each term that does not wait for a longer length, then integrate
+the current length. Repeat for the given number of lengths. Return the terms
+never included together with the polynomial. -/
+def eliminate (top : Nat) : Nat → Nat → List Term → Poly → List Term × Poly
+  | 0, _, ts, S => (ts, S)
   | k + 1, j, ts, S =>
-    let now := ts.filter fun t => least t.cycles ≤ j
-    let later := ts.filter fun t => ¬ least t.cycles ≤ j
-    eliminate top k (j + 1) later
-      (integrate j (now.foldr (fun t S => raise top t (exponents j (t.cycles.max?.getD 0) t.cycles) top 0 S) S))
+    eliminate top k (j + 1) (ts.filter (·.waits j)) (integrate j
+      ((ts.filter (!·.waits j)).foldr (fun t S => raise top t (exponents j t.cycles) top 0 S) S))
+
+section Eliminate
+
+variable {F : List Nat → Rat}
+
+private theorem value_perm (hF : Symmetric F) {ts us : List Term} (p : ts.Perm us)
+    (pos : ∀ t ∈ us, 0 < t.degree) (j n : Nat) (S : Poly) : value F j ts n S = value F j us n S :=
+  sum_congr fun x _ => by rw [expand_terms_perm hF p pos]
+
+private theorem value_include (hF : Symmetric F) {j n top : Nat} (le : n ≤ top) (now : List Term) :
+    ∀ (later : List Term), (∀ t ∈ now ++ later, 0 < t.degree) →
+    (∀ t ∈ now, ∀ i ∈ t.cycles, j ≤ i) → ∀ S : Poly,
+    value F j later n (now.foldr (fun t S => raise top t (exponents j t.cycles) top 0 S) S) =
+      value F j (now ++ later) n S := by
+  induction now with
+  | nil => exact fun _ _ _ _ => rfl
+  | cons t now ih =>
+    intro later pos low S
+    have move : (now ++ t :: later).Perm (t :: now ++ later) := List.perm_middle
+    rw [List.foldr_cons, value_raise hF (spell_exponents (low t (List.mem_cons_self ..)))
+      (pos t (List.mem_cons_self ..)) le, ih _ (fun s hs => pos s (move.mem_iff.mp hs))
+      fun s hs => low s (List.mem_cons_of_mem _ hs)]
+    exact value_perm hF move pos j n S
+
+/-- Elimination preserves the paired coefficients. -/
+theorem value_eliminate (hF : Symmetric F) (hM : Factors F) {n top : Nat} (le : n ≤ top)
+    (k : Nat) : ∀ (j : Nat) (ts : List Term) (S : Poly), 0 < j → (∀ t ∈ ts, 0 < t.degree) →
+    (∀ t ∈ ts, ∀ i ∈ t.cycles, j ≤ i) →
+    value F (j + k) (eliminate top k j ts S).1 n (eliminate top k j ts S).2 = value F j ts n S := by
+  induction k with
+  | zero => exact fun _ _ _ _ _ _ => rfl
+  | succ k ih =>
+    intro j ts S hj pos low
+    have later {t : Term} (ht : t ∈ ts.filter (·.waits j)) := List.mem_filter.mp ht
+    have perm : (ts.filter (!·.waits j) ++ ts.filter (·.waits j)).Perm ts :=
+      List.perm_append_comm.trans (List.filter_append_perm ..)
+    rw [eliminate, show j + (k + 1) = j + 1 + k by omega, ih _ _ _ (Nat.succ_pos j)
+      (fun t ht => pos t (later ht).1) fun t ht => (Term.waits_iff.mp (later ht).2).2,
+      value_integrate hF hM hj fun t ht hi =>
+        Nat.lt_irrefl j ((Term.waits_iff.mp (later ht).2).2 j hi),
+      value_include hF le _ _ (fun t ht => pos t (perm.mem_iff.mp ht))
+        fun t ht => low t (List.mem_filter.mp ht).1]
+    exact value_perm hF perm pos j n S
+
+/-- After `k` lengths every term left over has longer cycles. -/
+private theorem eliminate_left (top k : Nat) : ∀ (j : Nat) (ts : List Term) (S : Poly),
+    ∀ t ∈ (eliminate top (k + 1) j ts S).1,
+      t ∈ ts ∧ t.cycles ≠ [] ∧ ∀ i ∈ t.cycles, j + k < i := by
+  induction k with
+  | zero =>
+    intro j ts S t ht
+    have := List.mem_filter.mp ht
+    exact ⟨this.1, Term.waits_iff.mp this.2⟩
+  | succ k ih =>
+    intro j ts S t ht
+    rw [eliminate] at ht
+    obtain ⟨h, ne, all⟩ := ih _ _ _ t ht
+    exact ⟨(List.mem_filter.mp h).1, ne, fun i hi => by have := all i hi; omega⟩
+
+end Eliminate
+
+/-! ## The result -/
+
+/-- The moments for exponents of the lengths from `j` on. -/
+def moments (j : Nat) : List Nat → Nat
+  | [] => 1
+  | a :: e => moment j a * moments (j + 1) e
+
+private theorem matched_spell (e : List Nat) : ∀ {j : Nat}, 0 < j →
+    matched (spell j e) = (moments j e : Nat) := by
+  induction e with
+  | nil => intro j _; rw [spell, matched, count_nil]; rfl
+  | cons a e ih =>
+    intro j hj
+    rw [spell, matched_factors hj (fun h => absurd (spell_ge (j + 1) e j h) (by omega)),
+      ih (Nat.succ_pos j), moments, Rat.natCast_mul]
+
+/-- The averages with zero through `top` vertices, by elimination. -/
+def Kind.series (K : Kind) (top : Nat) : List Rat :=
+  let result := (eliminate top (4 * top) 1 (K.terms top) [⟨[], 0, 1⟩]).2
+  (List.range (top + 1)).map fun n =>
+    (result.map fun x => if x.degree = n then
+      x.coefficient * ((moments (4 * top + 1) x.exponents : Nat) : Rat) else (0 : Rat)).sum
+
+/-- **Correctness of the elimination.** It computes the average over all
+permutations of the vertices and their slots, for every number of vertices up
+to `top` and every slot representation whose character is recorded by `K`. -/
+theorem series_exact {D : Type} [Listed D] {K : Kind} {R : Representation D} (h : Records K R)
+    (slots : ∀ t ∈ K, t.2 ≠ [] ∧ ∀ i ∈ t.2, 0 < i ∧ i ≤ 4) {top n : Nat} (le : n ≤ top) :
+    (K.series top)[n]? = some (average R n []) := by
+  have term {t : Term} (ht : t ∈ K.terms top) : t.cycles ≠ [] ∧
+      ∀ i ∈ t.cycles, 1 ≤ i ∧ i ≤ 4 * top := by
+    obtain ⟨k, hk, ht⟩ := List.mem_flatMap.mp ht
+    obtain ⟨s, hs, rfl⟩ := List.mem_map.mp ht
+    have hk := List.mem_range.mp hk
+    refine ⟨by simpa using (slots s hs).1, fun i hi => ?_⟩
+    obtain ⟨a, ha, rfl⟩ := List.mem_map.mp hi
+    have := (slots s hs).2 a ha
+    refine ⟨Nat.mul_pos (Nat.succ_pos k) this.1, ?_⟩
+    rw [Nat.mul_comm 4]
+    exact Nat.mul_le_mul hk this.2
+  have none_left : (eliminate top (4 * top) 1 (K.terms top) [⟨[], 0, 1⟩]).1 = [] := by
+    match top with
+    | 0 => rfl
+    | top + 1 =>
+      refine List.eq_nil_iff_forall_not_mem.mpr fun t ht => ?_
+      obtain ⟨mem, ne, all⟩ := eliminate_left (top + 1) (4 * top + 3) 1 _ _ t ht
+      obtain ⟨i, hi⟩ := List.exists_mem_of_ne_nil _ ne
+      have := all i hi
+      have := ((term mem).2 i hi).2
+      omega
+  have eq := value_eliminate matched_symmetric matched_factors le (4 * top) 1 (K.terms top)
+    [⟨[], 0, 1⟩] Nat.one_pos Kind.terms_pos fun t ht i hi => ((term ht).2 i hi).1
+  have start : value matched 1 (K.terms top) n [⟨[], 0, 1⟩] = average R n [] := by
+    rw [average_expand h le (.refl _)]
+    simp [value, spell, Rat.add_zero, Rat.one_mul]
+  rw [Kind.series, List.getElem?_map, List.getElem?_range (by omega), Option.map_some, ← start,
+    ← eq, none_left, value]
+  refine congrArg some (sum_congr fun x _ => ?_)
+  rw [Nat.add_comm (4 * top) 1]
+  by_cases k : x.degree = n
+  · rw [ite_eq_left k, ite_eq_left (by omega), expand, ite_eq_left (by omega),
+      matched_spell _ (by omega)]
+  · rw [ite_eq_right k]
+    split
+    · rw [expand, ite_eq_right (by omega), Rat.mul_zero]
+    · rfl
 
 end Canon.QuarticCounts
