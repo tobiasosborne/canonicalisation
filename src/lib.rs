@@ -20,6 +20,7 @@ pub mod order;
 pub mod paired;
 pub mod pointed;
 pub mod power;
+pub mod primitive;
 pub mod protocol;
 pub mod qed;
 pub mod qed_counts;
