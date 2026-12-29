@@ -16,3 +16,7 @@ root = "Main"
 [[lean_exe]]
 name = "canon-reference"
 root = "Reference"
+
+[[lean_exe]]
+name = "quartic-basis"
+root = "QuarticBasis"

@@ -14,6 +14,7 @@ import Canon.PairCheck
 import Canon.Paired
 import Canon.Partitions
 import Canon.Protocol
+import Canon.Quartic
 import Canon.Schreier
 import Canon.Solve
 import Canon.Successor
