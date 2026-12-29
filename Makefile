@@ -15,7 +15,7 @@ VECTOR_CHECKER := lean/.lake/build/bin/canon-vector-check
 TENSOR_PRODUCER := $(CARGO_TARGET_DIR)/debug/canon-tensor
 VECTOR_PRODUCER := $(CARGO_TARGET_DIR)/debug/canon-vector
 
-.PHONY: check build rust lean rust-test audit replay roundtrip coset-check block-check paired-check power-check tensor-check vector-check components-check open-check network-check fusion-check pointed-check defect-check quartic-check atlas-check tables-check deep-check demo book
+.PHONY: check build rust lean rust-test audit replay roundtrip coset-check block-check paired-check power-check tensor-check vector-check components-check open-check network-check fusion-check pointed-check defect-check quartic-check atlas-check tables-check frontier-check deep-check demo book
 
 check: rust-test audit roundtrip coset-check block-check paired-check power-check tensor-check vector-check components-check open-check network-check fusion-check pointed-check defect-check quartic-check
 
@@ -84,10 +84,15 @@ tables-check:
 
 # Optional larger independent checks. The residue oracle uses NumPy.
 deep-check: MILLION = 1
-deep-check: check atlas-check tables-check
+deep-check: check atlas-check tables-check frontier-check
 	python3 tests/quartic_check.py lean/.lake/build/bin/quartic-check \
 		"$(CARGO_TARGET_DIR)/release/examples/quartic" --degree "$(ATLAS_DEGREE)"
 	python3 tests/quartic_residues.py "$(CARGO_TARGET_DIR)/release/examples/quartic_counts" --degree 100
+
+# No network access or external graph program is required for these cases.
+frontier-check:
+	cargo build --locked --release --bin canon-tensor
+	python3 tests/frontier_replay.py "$(CARGO_TARGET_DIR)/release/canon-tensor"
 
 # Compare the two bases with independent coverage and mass checks on the same rows.
 ATLAS_DEGREE ?= 7
