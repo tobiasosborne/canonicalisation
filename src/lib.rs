@@ -10,6 +10,7 @@ pub mod group;
 pub mod network;
 pub mod order;
 pub mod paired;
+pub mod pointed;
 pub mod protocol;
 
 use std::cmp::Ordering;
