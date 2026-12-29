@@ -5,8 +5,10 @@
 //! the input. A successful result includes discovery edges that replay the orbit.
 
 pub mod analysis;
+pub mod category;
 pub mod coset;
 pub mod crossed;
+pub mod fusion;
 pub mod group;
 pub mod network;
 pub mod order;

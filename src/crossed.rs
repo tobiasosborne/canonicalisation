@@ -18,15 +18,19 @@
 
 mod data;
 mod fusion;
+mod gauging;
 mod laws;
 pub mod models;
+mod modular;
 mod number;
 
 use std::fmt;
 
 pub use data::CrossedData;
 pub use fusion::{CrossedFusion, Group};
+pub use gauging::{GaugedCharge, ModularData, gauge};
 pub use laws::{Failure, Law, Report, Tally};
+pub use modular::CrossedModular;
 pub use number::{Number, Phase};
 
 /// A structural rule for the group, grading, action or fusion table.
@@ -77,6 +81,17 @@ pub enum CrossedError {
     Relabelling,
     /// A layer lacks exactly one charge per element of the same group.
     Layer,
+    /// The torus sectors of a nonabelian group are not implemented.
+    NonabelianGroup,
+    /// A quantum dimension is missing, too large or inconsistent with F.
+    Dimension { charge: Option<usize> },
+    /// The squared total dimension of grade zero is not a power of two.
+    TotalDimension,
+    /// Gauging requires a group of order two and characters with values among
+    /// the sixteenth roots of unity.
+    GaugingUnsupported,
+    /// An averaged trace is not a nonnegative integer.
+    GaugingTrace,
 }
 
 impl CrossedError {
@@ -107,6 +122,20 @@ impl fmt::Display for CrossedError {
             }
             Self::Relabelling => f.write_str("charge names must be a permutation fixing 0"),
             Self::Layer => f.write_str("the layer needs one charge per element of the same group"),
+            Self::NonabelianGroup => f.write_str("torus sectors require an abelian group"),
+            Self::Dimension { charge: None } => f.write_str("expected one dimension per charge"),
+            Self::Dimension { charge: Some(a) } => {
+                write!(f, "the dimension of charge {a} is inconsistent with F")
+            }
+            Self::TotalDimension => {
+                f.write_str("the squared total dimension of grade zero must be a power of two")
+            }
+            Self::GaugingUnsupported => {
+                f.write_str("gauging requires a group of order two with sixteenth root characters")
+            }
+            Self::GaugingTrace => {
+                f.write_str("a vertex space has no integral dimension of invariants")
+            }
         }
     }
 }

@@ -1,4 +1,5 @@
 import Canon.Alternating
+import Canon.Bar
 import Canon.BuildChain
 import Canon.Chain
 import Canon.ChainProof
@@ -9,6 +10,7 @@ import Canon.CosetProtocol
 import Canon.CosetStates
 import Canon.CycleSymmetry
 import Canon.Cyclic
+import Canon.Elimination
 import Canon.Embedding
 import Canon.Existence
 import Canon.Fixed
@@ -23,6 +25,7 @@ import Canon.Order
 import Canon.PairCheck
 import Canon.Paired
 import Canon.Partitions
+import Canon.Pointed
 import Canon.ProduceCoset
 import Canon.Protocol
 import Canon.Quartic.Forest
@@ -33,6 +36,7 @@ import Canon.Solve
 import Canon.Successor
 import Canon.ThreeLines
 import Canon.Torus
+import Canon.Turn
 import Canon.ValidateChain
 import Canon.Wiring
 import Canon.WiringOrbit

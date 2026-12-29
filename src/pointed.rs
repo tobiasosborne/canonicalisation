@@ -287,7 +287,7 @@ impl Action {
     }
 }
 
-/// A homogeneous vector in [source, source·degree].
+/// A homogeneous vector in `[source, source·degree]`.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct Basis {
     pub source: usize,
