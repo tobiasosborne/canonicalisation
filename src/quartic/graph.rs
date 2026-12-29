@@ -49,6 +49,49 @@ impl Topology {
         }
     }
 
+    /// Reopen an exported topology without enumerating the atlas. This
+    /// preserves the flag order on which its basis masks are defined.
+    ///
+    /// # Errors
+    /// Rejects oversized degrees, malformed upper triangles and triangles
+    /// that would have to be relabelled to match this atlas.
+    pub fn from_triangle(n: usize, triangle: &[u8]) -> Result<Self, Error> {
+        if n > N {
+            return Err(Error::Degree(n));
+        }
+        let expected = n * (n + 1) / 2;
+        if triangle.len() != expected {
+            return Err(Error::TriangleLength {
+                expected,
+                actual: triangle.len(),
+            });
+        }
+        let mut degree = [0usize; N];
+        let mut raw = Self::empty();
+        raw.n = n;
+        let positions = (0..n).flat_map(|i| (i..n).map(move |j| (i, j)));
+        for ((i, j), &m) in positions.zip(triangle) {
+            degree[i] += usize::from(m);
+            degree[j] += usize::from(m);
+            // Oversized entries will fail the degree check. Never let
+            // them spill into neighbouring packed fields.
+            if m <= 4 {
+                raw.rows[i] |= u64::from(m) << shift(j);
+                raw.rows[j] |= u64::from(m) << shift(i);
+            }
+        }
+        for (vertex, &actual) in degree[..n].iter().enumerate() {
+            if actual != 4 {
+                return Err(Error::Valence { vertex, actual });
+            }
+        }
+        let (graph, _) = canonicalise(&raw.mates())?;
+        if graph.rows != raw.rows {
+            return Err(Error::NoncanonicalTriangle);
+        }
+        Ok(graph)
+    }
+
     /// Number of quartic vertices.
     pub fn degree(&self) -> usize {
         self.n

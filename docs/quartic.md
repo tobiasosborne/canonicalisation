@@ -73,6 +73,12 @@ exports use decimal integers separated by spaces, one topology per line.
 * `monomials` appends $d$ binary masks. Each selected word represents
   one ordinary contraction with coefficient one.
 
+To reopen an individual exported graph, pass its degree and upper
+triangle to `Topology::from_triangle`. It validates every valence and
+requires the atlas order so a change of labelling cannot silently
+reinterpret basis masks. The resulting `Topology` can regenerate its
+basis or turn ordinary masks into explicit mate words without a scan.
+
 Use the producer's exit status. A failed export can leave a partial file.
 The Rust entry points reject invalid mates, incomplete quartets and
 unsupported degrees. The dense ordinary conversion also reports a rank
@@ -145,6 +151,8 @@ labelled count divided by $24^n n!$.
   with the Wick and conjugacy-class sums. The release suite checks
   generator edges and expansion at every topology through degree 7,
   ordinary reconstruction through degree 8 and total counts through 9.
+  The opt-in `ordinary_degree_nine` test also reconstructed all 6,444,544
+  binary inputs from the selected degree-9 monomials.
 * The large table records computed values. A successful compiled checker
   run is evidence for its input. Neither the Rust implementation nor
   native evaluation, file I/O or parsing is proved equivalent to a kernel

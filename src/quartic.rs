@@ -45,6 +45,12 @@ pub enum Error {
     Length(usize),
     /// This flag has an out-of-range, self or nonreciprocal mate.
     Mate(usize),
+    /// The upper triangle (including its diagonal) has the wrong length.
+    TriangleLength { expected: usize, actual: usize },
+    /// Incident edge count plus a second contribution for loops is not four.
+    Valence { vertex: usize, actual: usize },
+    /// The triangle is valid but its labelling differs from the atlas.
+    NoncanonicalTriangle,
 }
 
 impl fmt::Display for Error {
@@ -53,6 +59,15 @@ impl fmt::Display for Error {
             Self::Degree(n) => write!(f, "explicit degree {n} exceeds {MAX_DEGREE}"),
             Self::Length(n) => write!(f, "{n} flags do not form quartets"),
             Self::Mate(i) => write!(f, "invalid mate at flag {i}"),
+            Self::TriangleLength { expected, actual } => {
+                write!(f, "expected {expected} triangle entries, got {actual}")
+            }
+            Self::Valence { vertex, actual } => {
+                write!(f, "vertex {vertex} has valence {actual}, expected four")
+            }
+            Self::NoncanonicalTriangle => {
+                write!(f, "triangle is outside the canonical atlas order")
+            }
         }
     }
 }

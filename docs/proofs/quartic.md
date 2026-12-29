@@ -142,7 +142,12 @@ come first, so stream it directly. The empty multiset gives one empty
 matching. Each copy of a repeated component contributes its internal
 group and a factor equal to its new multiplicity. Adjacent identical
 block swaps generate every exchange by ⟨1⟩1. This proves G, including
-the order and all exchanges.
+the order and all exchanges. To reopen an atlas triangle, check all
+valences by ⟨1⟩1 and form its sorted matching. Canonicalise that
+matching by ⟨1⟩2 and the component rule here. Equality of the resulting
+matrix and the input is necessary and sufficient for this to be the
+atlas order, by uniqueness in ⟨1⟩2. The sorted flag word then agrees
+as well. No basis mask needs transport.
 
 **⟨1⟩5. Independently reconstruct the moves.**
 The Lean basis checker appends each unused vertex image agreeing on

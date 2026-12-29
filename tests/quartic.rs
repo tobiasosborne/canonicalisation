@@ -26,12 +26,44 @@ fn rejects_bad_inputs() {
 }
 
 #[test]
+fn rejects_malformed_and_relabelled_atlas_rows() {
+    assert_eq!(
+        Topology::from_triangle(13, &[]).unwrap_err(),
+        Error::Degree(13)
+    );
+    assert_eq!(
+        Topology::from_triangle(2, &[1, 2]).unwrap_err(),
+        Error::TriangleLength {
+            expected: 3,
+            actual: 2
+        }
+    );
+    assert_eq!(
+        Topology::from_triangle(1, &[255]).unwrap_err(),
+        Error::Valence {
+            vertex: 0,
+            actual: 510
+        }
+    );
+    // Isolated double loop followed by a quadruple edge. Components must
+    // be in decreasing size order in a basis file.
+    assert_eq!(
+        Topology::from_triangle(3, &[2, 0, 0, 0, 4, 0]).unwrap_err(),
+        Error::NoncanonicalTriangle
+    );
+}
+
+#[test]
 fn atlas_labelled_and_transport() {
     for (n, expected) in [1, 1, 3, 7, 20, 56, 187, 654, 2705].into_iter().enumerate() {
         let mut keys = HashSet::new();
         let mut labelled = 0;
         visit(n, |g| {
-            assert!(keys.insert(triangle(g)));
+            let entries = triangle(g);
+            let restored = Topology::from_triangle(n, &entries).unwrap();
+            assert_eq!(restored.mates(), g.mates());
+            assert_eq!(restored.flag_order(), g.flag_order());
+            assert!(keys.insert(entries));
             labelled += g.orbit_size();
             let mates = g.mates();
             for p in g.flag_generators() {
