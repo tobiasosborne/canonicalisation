@@ -116,6 +116,7 @@ struct Search<'a> {
     moved_by: Vec<Vec<u32>>,
     /// Number of ports on the current path that each symmetry moves.
     moves_path: Vec<u32>,
+    on_path: Vec<bool>,
     // Scratch space for candidate symmetries.
     images: Vec<u32>,
     sources: Vec<u32>,
@@ -139,6 +140,7 @@ impl<'a> Search<'a> {
             symmetries: Vec::new(),
             moved_by: vec![Vec::new(); ports],
             moves_path: Vec::new(),
+            on_path: vec![false; ports],
             images: vec![NONE; ports],
             sources: vec![NONE; ports],
             seen: vec![0; ports],
@@ -163,12 +165,22 @@ impl<'a> Search<'a> {
             self.level = level;
             self.ascend(level);
             let (cell, port) = (first.cells[level], first.ports[level]);
-            let candidates = self.partition.members(cell).to_vec();
+            let candidates = self.partition.members(cell);
+            let size = candidates.len() as u32;
+            let other = candidates.iter().copied().find(|&other| other != port);
             self.orbits.start_level();
             self.orbits.visit(port);
-            for candidate in candidates {
-                if self.orbits.visit(candidate) {
-                    self.explore(level, candidate, &first, &mut best)?;
+            // One image often completes the orbit. Copy a large cell only if
+            // there is more to do.
+            if let Some(candidate) = other.filter(|&other| self.orbits.visit(other)) {
+                self.explore(level, candidate, &first, &mut best)?;
+            }
+            if self.orbits.size(port) < size {
+                self.ascend(level);
+                for candidate in self.partition.members(cell).to_vec() {
+                    if self.orbits.visit(candidate) {
+                        self.explore(level, candidate, &first, &mut best)?;
+                    }
                 }
             }
             let mate = self.partition.graph.mates[port as usize] as usize;
@@ -219,6 +231,7 @@ impl<'a> Search<'a> {
         }
         self.marks.push(mark);
         self.path.ports.push(port);
+        self.on_path[port as usize] = true;
         self.path.cells.push(cell);
         self.path.traces.push(watch.trace);
         self.path.changes.push(self.partition.changed_since(mark));
@@ -236,6 +249,7 @@ impl<'a> Search<'a> {
                 .ports
                 .pop()
                 .expect("the path is longer than the level");
+            self.on_path[port as usize] = false;
             self.path.cells.pop();
             self.path.traces.pop();
             self.path.changes.pop();
@@ -287,10 +301,17 @@ impl<'a> Search<'a> {
             };
             let cell = frame.cell;
             let reference = Rc::clone(best);
+            // Paths are ordered by their traces, and a path that ends comes
+            // before one that continues. This makes the order on leaves total,
+            // even if traces of different shapes agree by a coincidence.
+            let (trace, order) = match reference.traces.get(depth) {
+                Some(trace) => (&trace[..], frame.order),
+                None => (&[][..], frame.order.then(Ordering::Greater)),
+            };
             let watch = Watch::new(
                 (frame.first && depth < first.ports.len()).then(|| &first.traces[depth][..]),
-                reference.traces.get(depth).map_or(&[], |trace| &trace[..]),
-                frame.order,
+                trace,
+                order,
             );
             let Some((on_first, order)) = self.descend(port, cell, watch)? else {
                 continue;
@@ -311,6 +332,7 @@ impl<'a> Search<'a> {
                 let better = match order {
                     Ordering::Less => true,
                     Ordering::Greater => false,
+                    Ordering::Equal if self.path.ports.len() < best.ports.len() => true,
                     Ordering::Equal => self.word(&self.partition.elements.clone())? < best.word,
                 };
                 if better {
@@ -426,9 +448,8 @@ impl<'a> Search<'a> {
                 self.orbits.join(port, image);
                 self.moved_by[port as usize].push(name);
             }
-            let moves = |port: &&u32| self.images[**port as usize] != NONE;
-            self.moves_path
-                .push(self.path.ports.iter().filter(moves).count() as u32);
+            let chosen = support.iter().filter(|&&port| self.on_path[port as usize]);
+            self.moves_path.push(chosen.count() as u32);
             self.symmetries.push(Found {
                 level: self.level as u32,
                 ports,
