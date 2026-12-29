@@ -1,6 +1,6 @@
 name = "canonicalisation"
 version = "0.1.0"
-defaultTargets = ["Canon", "canon-check", "canon-reference", "canon-block-reference"]
+defaultTargets = ["Canon", "canon-check", "canon-reference", "canon-block-reference", "canon-gluing-check"]
 
 [leanOptions]
 autoImplicit = false
@@ -20,3 +20,7 @@ root = "Reference"
 [[lean_exe]]
 name = "canon-block-reference"
 root = "BlockMain"
+
+[[lean_exe]]
+name = "canon-gluing-check"
+root = "GluingMain"
