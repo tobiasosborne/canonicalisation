@@ -324,13 +324,19 @@ sizes, which the checker compares with $(4n-1)!!$.
 | 9 | 12587 | 221643095476699771875 | 150728 | 2.20 | 6.31 |
 | 10 | 67902 | 319830986772877770815625 | 1677445 | 28.51 | 83.14 |
 | 11 | 417065 | 563862029680583509947946875 | 21538402 | 294.29 | 755.20 |
+| 12 | 2897432 | 1192568192774434123539907640625 | 309771466 | 2961.11 | 8223.01 |
 
 Degrees 0 to 6 were accepted as well, with 1, 1, 3, 7, 20, 56 and 187
 diagrams and dimensions 1, 1, 3, 8, 26, 90 and 409.
 
 These are single runs at revision `bf95d7f` with `LEAN_NUM_THREADS=3`, Lean
 4.37.1 and a release build, on an Intel Core i7-1365U with 12 hardware
-threads and 30 GiB of memory. Other jobs kept the load average between 14
+threads and 30 GiB of memory. Other jobs kept the load average between 8
 and 20, so the times are upper estimates and not benchmarks. Peak memory was
-at most 64 MiB. Later revisions only add theorems and leave the executable
-definitions unchanged.
+280 MiB at degree 12 and at most 64 MiB before. Later revisions only add
+theorems and leave the executable definitions unchanged. The degree 12 export
+has 480643618 bytes and the SHA-256 digest
+`06828bcba94b261b53a4af737cabf6a07c3822fd3338b881ee664e63b97d4a69`.
+
+The character computation in the test, called as `predicted(12)`, gives the
+same total dimension at every degree from 0 to 12.
