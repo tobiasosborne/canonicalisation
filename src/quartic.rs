@@ -21,6 +21,7 @@
 //! # Ok::<(), Box<dyn std::error::Error>>(())
 //! ```
 
+mod character;
 mod curvature;
 mod graph;
 mod monomial;

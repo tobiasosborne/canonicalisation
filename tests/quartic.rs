@@ -248,6 +248,12 @@ fn explicit_atlas_agrees_with_wick_and_class_sum() {
         let mut connected = [0u128; 3];
         visit(n, |g| {
             let dimension = g.curvature_basis().dimension() as u128;
+            assert_eq!(
+                g.curvature_dimension() as u128,
+                dimension,
+                "{:?}",
+                triangle(g)
+            );
             let traced = g.mates().iter().enumerate().any(|(i, &j)| i / 4 == j / 4);
             let row = [1, dimension, if traced { 0 } else { dimension }];
             for (i, x) in row.into_iter().enumerate() {

@@ -35,7 +35,7 @@ pub struct Topology {
     rows: Rows,
     vertex_order: u128,
     // All nonidentity ties per connected block, plus adjacent equal-block swaps.
-    symmetries: Vec<Perm>,
+    pub(super) symmetries: Vec<Perm>,
 }
 
 impl Topology {

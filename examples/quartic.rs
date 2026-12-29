@@ -5,7 +5,7 @@ use std::io::{BufWriter, Write, stdout};
 fn main() -> Result<(), Box<dyn std::error::Error>> {
     let mut args = std::env::args().skip(1);
     let command = args.next().ok_or(
-        "expected atlas N, export N, basis N, monomials N, ordinary FLAGS... or reduce FLAGS...",
+        "expected atlas N, character N, export N, basis N, monomials N, ordinary FLAGS... or reduce FLAGS...",
     )?;
     if command == "reduce" || command == "ordinary" {
         let input = args.map(|arg| arg.parse()).collect::<Result<Vec<_>, _>>()?;
@@ -48,11 +48,11 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
     if args.next().is_some()
         || !matches!(
             command.as_str(),
-            "atlas" | "export" | "basis" | "scalar" | "monomials"
+            "atlas" | "export" | "basis" | "scalar" | "monomials" | "character"
         )
     {
         return Err(
-            "expected atlas N, export N, basis N, monomials N, scalar N, ordinary FLAGS... or reduce FLAGS..."
+            "expected atlas N, character N, export N, basis N, monomials N, scalar N, ordinary FLAGS... or reduce FLAGS..."
                 .into(),
         );
     }
@@ -76,10 +76,14 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
         if command == "scalar" {
             return;
         }
-        let basis = g.curvature_basis();
-        dimension += basis.dimension();
+        let basis = matches!(command.as_str(), "atlas" | "basis" | "monomials")
+            .then(|| g.curvature_basis());
+        let d = basis
+            .as_ref()
+            .map_or_else(|| g.curvature_dimension(), |b| b.dimension());
+        dimension += d;
         if g.components() == 1 {
-            connected_dimension += basis.dimension();
+            connected_dimension += d;
         }
         if matches!(command.as_str(), "export" | "basis" | "monomials") {
             result = (|| -> std::io::Result<()> {
@@ -87,14 +91,18 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
                 for m in g.triangle() {
                     write!(output, " {m}")?;
                 }
-                write!(output, " {} {}", g.flag_order(), basis.dimension())?;
+                write!(output, " {} {d}", g.flag_order())?;
                 if command == "basis" {
-                    for element in basis.elements() {
+                    for element in basis.as_ref().expect("explicit mode").elements() {
                         let (x, a, b, half) = element.descriptor();
                         write!(output, " {x} {a} {b} {}", u8::from(half))?;
                     }
                 } else if command == "monomials" {
-                    let ordinary = basis.monomial_basis().map_err(std::io::Error::other)?;
+                    let ordinary = basis
+                        .as_ref()
+                        .expect("explicit mode")
+                        .monomial_basis()
+                        .map_err(std::io::Error::other)?;
                     for mask in ordinary.masks() {
                         write!(output, " {mask}")?;
                     }
@@ -105,12 +113,12 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
     })?;
     result?;
     assert_eq!(labelled, (1..4 * n as u128).step_by(2).product());
-    if command == "scalar" || command == "atlas" {
+    if matches!(command.as_str(), "scalar" | "character" | "atlas") {
         writeln!(
             output,
             "degree {n}  scalar {count}  connected {connected}  labelled {labelled}"
         )?;
-        if command == "atlas" {
+        if command != "scalar" {
             writeln!(
                 output,
                 "curvature {dimension}  connected {connected_dimension}"
