@@ -175,7 +175,7 @@ struct Block {
 /// table. A contradictory phase around a cycle kills its entire orbit.
 #[derive(Clone, Debug)]
 pub struct CurvatureBasis {
-    n: usize,
+    pub(super) n: usize,
     elements: Vec<BasisElement>,
     blocks: Vec<Block>,
     // Each block stores one orbit. For a conjugate pair the other
@@ -345,6 +345,26 @@ pub struct Reduction {
     pub transport: Vec<usize>,
     pub basis: CurvatureBasis,
     pub coordinates: Vec<i32>,
+    orientation: (usize, usize, bool),
+}
+
+impl Reduction {
+    /// Select ordinary monomial representatives and return the input's
+    /// signed rational coordinates on them.
+    ///
+    /// # Errors
+    /// Propagates [`CurvatureBasis::monomial_basis`] failures.
+    pub fn monomials(
+        &self,
+    ) -> Result<(super::MonomialBasis, Vec<super::Fraction>), super::MonomialError> {
+        let basis = self.basis.monomial_basis()?;
+        let (ones, twos, negative) = self.orientation;
+        if (ones | twos) >> self.basis.n != 0 {
+            return Err(super::MonomialError::Rank);
+        }
+        let coords = basis.project(ones, twos, negative);
+        Ok((basis, coords))
+    }
 }
 
 /// Interpret each input quartet as `R_abcd`. Reduce modulo dummy renaming,
@@ -362,5 +382,6 @@ pub fn reduce(input: &[usize]) -> Result<Reduction, Error> {
         transport,
         basis,
         coordinates,
+        orientation: (local.ones, local.twos, local.flip.count_ones() % 2 == 1),
     })
 }
