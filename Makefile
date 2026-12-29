@@ -15,9 +15,9 @@ VECTOR_CHECKER := lean/.lake/build/bin/canon-vector-check
 TENSOR_PRODUCER := $(CARGO_TARGET_DIR)/debug/canon-tensor
 VECTOR_PRODUCER := $(CARGO_TARGET_DIR)/debug/canon-vector
 
-.PHONY: check build rust lean rust-test audit replay roundtrip coset-check block-check paired-check power-check tensor-check vector-check components-check sparse-check linear-check lines-check open-check network-check fusion-check pointed-check defect-check qed-check quartic-check atlas-check tables-check frontier-check qed-full-check deep-check demo book
+.PHONY: check build rust lean rust-test audit replay roundtrip coset-check block-check paired-check power-check tensor-check vector-check components-check sparse-check linear-check invar-check lines-check open-check network-check fusion-check pointed-check defect-check qed-check quartic-check atlas-check tables-check frontier-check qed-full-check invar-full-check deep-check demo book
 
-check: rust-test audit roundtrip coset-check block-check paired-check power-check tensor-check vector-check components-check sparse-check linear-check lines-check open-check network-check fusion-check pointed-check defect-check qed-check quartic-check
+check: rust-test audit roundtrip coset-check block-check paired-check power-check tensor-check vector-check components-check sparse-check linear-check invar-check lines-check open-check network-check fusion-check pointed-check defect-check qed-check quartic-check
 
 build: rust lean
 
@@ -77,6 +77,15 @@ sparse-check: build
 
 linear-check: build
 	python3 tests/linear_replay.py "$(CARGO_TARGET_DIR)/debug/canon-linear" lean/.lake/build/bin/canon-linear-check
+	python3 tests/linear_oracle.py "$(CARGO_TARGET_DIR)/debug/canon-linear"
+
+invar-check: build
+	cargo build --locked --example invar_replay
+	python3 tests/invar_replay.py "$(CARGO_TARGET_DIR)/debug/examples/invar_replay" lean/.lake/build/bin/canon-invar-check
+
+invar-full-check: lean
+	cargo build --release --locked --example invar_replay --bin canon-linear
+	python3 tests/invar_replay.py "$(CARGO_TARGET_DIR)/release/examples/invar_replay" lean/.lake/build/bin/canon-invar-check --full
 
 lines-check: build
 	cargo build --locked --example coefficients
@@ -106,7 +115,7 @@ tables-check:
 
 # Optional larger independent checks. The residue oracle uses NumPy.
 deep-check: MILLION = 1
-deep-check: check atlas-check tables-check frontier-check qed-full-check
+deep-check: check atlas-check tables-check frontier-check qed-full-check invar-full-check
 	python3 tests/quartic_check.py lean/.lake/build/bin/quartic-check \
 		"$(CARGO_TARGET_DIR)/release/examples/quartic" --degree "$(ATLAS_DEGREE)"
 	python3 tests/quartic_residues.py "$(CARGO_TARGET_DIR)/release/examples/quartic_counts" --degree 100
