@@ -66,7 +66,7 @@ $a$. All sums run over admissible channels.
   F^{abc}_g[f,h]\,F^{ahd}_t[g,k]\,F^{bcd}_k[h,l]$
 - **Counterclockwise heptagon** $\;R^{ac}_yF^{ac\bar b}_d[y,g]R^{bc}_g=
   \sum_fF^{c\bar a\bar b}_d[y,\bar f]\,U_k(a,b;f)\,R^{fc}_d\,F^{abc}_d[f,g]$
-- **Clockwise heptagon** $\;(R^{ca}_y)^{-1}F^{ac'b}_d[y,g](R^{c'b}_g)^{-1}=
+- **Clockwise heptagon** $\;(R^{ca}_y)^{-1}F^{ac'b}_d[y,g]\,(R^{c'b}_g)^{-1}=
   \sum_fF^{cab}_d[y,f]\,\eta_c(g_a,g_b)\,(R^{cf}_d)^{-1}F^{abc''}_d[f,g]$,
   where $c'$ is $c$ after passing $a$ and $c''$ is $c'$ after passing $b$
 - **Action** $\;\eta_a\eta_bU_l(\bar a,\bar b;\bar c)U_k(a,b;c)=U_{kl}(a,b;c)\eta_c$
