@@ -108,7 +108,8 @@ cargo test --locked --test open
 cargo build --locked --bins --example gluing
 (cd lean && lake build)
 python3 tests/open_replay.py target/debug/examples/gluing \
-    target/debug/canon-coset lean/.lake/build/bin/canon-check
+    target/debug/canon-coset lean/.lake/build/bin/canon-check \
+    lean/.lake/build/bin/canon-gluing-check
 ```
 
 ## Limits
@@ -123,3 +124,62 @@ python3 tests/open_replay.py target/debug/examples/gluing \
   classes. The budget applies to each canonical search, not to the number of
   classes.
 - `signed_sum` treats closed graphs with unit weights.
+
+## Replay an entire class list
+
+```sh
+make open-check
+mkdir -p target/gluing
+target/debug/examples/gluing target/gluing
+lean/.lake/build/bin/canon-gluing-check target/gluing/mixed.glue target/gluing/mixed.classes
+```
+
+The mixed example has two upper legs and one lower leg on the first piece,
+with opposite variances on the second. Join two pairs. The six labelled
+matchings fall into classes of sizes two and four. The checker reports
+`verified 2 classes covering 6 typed gluings`. Omitting either class
+fails. For the scalar example, replacing one class of size six with
+another copy of the other class of size six fails even though the total
+still equals 36.
+
+Rust [`network::glue::replay`](../src/network/glue/replay.rs) provides
+`write_interface` for the caller's problem, and `certify` followed by
+`Certificate::write` for the proposed classes. To verify a result, keep
+the problem under the caller's control. The checker proves coverage
+relative to these two boundary groups, including their specified hidden
+actions. Establishing that they are the intended symmetries of the
+original pieces is a separate task.
+
+The two files use whitespace-separated tokens and zero-based indices.
+Square brackets indicate repetition. First supply the interface.
+
+```text
+gluing-v1 l r h d k
+colours [l left colours] [r dualised right colours]
+numbering [l+r images]
+first u [u signed moves of dimensions l h]
+second v [v signed moves of dimensions r d]
+```
+
+The boundaries have $l,r$ legs and $h,d$ hidden points. Join exactly $k$
+pairs. Matching colours must agree. Numbering maps the concatenated
+legs (first side, then second) to positions in a mate word. In each
+signed move give the sign, the pullback of the legs and the pushforward
+of the hidden points. Rust lists occurrences followed by ports.
+
+The second file starts with `classes-v1 c` and contains $c$ records.
+
+```text
+matching [l right partners] [r left partners]
+coset-v1 [contents of one compact coset certificate]
+```
+
+An unmatched leg has right partner $r$ or left partner $l$, respectively.
+Both tables must agree. The checker constructs each mate word and
+generator list from this matching and the same interface. The
+[acceptance theorem](proofs/open.md#checking-a-whole-list) proves that
+the accepted representatives are inequivalent and exhaustive. It
+also gives the signed coset results for each. The independent count
+can take exponential time. An empty list passes precisely when the
+types and requested size permit no matches, provided both groups
+preserve the declared colours.

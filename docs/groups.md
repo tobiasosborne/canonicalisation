@@ -90,19 +90,36 @@ represents $tH$. The search splits that set using inverse transversals.
 It can skip a branch if its lower bound is strictly greater than the
 best word seen so far. An equal word can still reveal a sign change.
 
-The fourth argument counts visited nodes, including the root and branches
-pruned or reused. Building the chain and computing the bounds cost extra.
-The result includes a concrete signed permutation as transporter, the
-input stabiliser and search statistics. The [handoff](handoff.md) describes
-the current gap between this Rust path and the Lean certificate rules.
+The fourth argument bounds visited search nodes, including the root.
+Building the chain and computing bounds cost extra. The result includes a
+signed transporter, the input stabiliser and search statistics. Use
+`group_order()`, `stabiliser_order()` and `orbit_size()` for the orders.
+Requesting the complete point-ordered chains builds them lazily.
 
-## What is checked today
+## Independent replay
 
-The `orbit-v1` checker verifies the canonical word, its signs, paths and
-signed orbit size. It does not read the extra Rust group data. Lean
-proves the group-theoretic algorithms under their stated hypotheses,
-including an [executable chain construction](proofs/build-chain.md).
-The Rust chain builder is tested against small enumerated groups. Its
-explicit inverse transversals can require cubic space in the degree.
-The orbit budget bounds the number of signed states, independently of
-the cost of group analysis.
+```sh
+make build
+target/debug/canon-coset examples/negative.action 100 > target/negative.coset
+lean/.lake/build/bin/canon-check examples/negative.action target/negative.coset
+```
+
+[Coset replay](proofs/coset-replay.md) verifies the two chains, coverage
+of the search, exact minimum, signed transporter, both attainable sign
+bits, full stabiliser generators and orders against the original word
+problem. Lean computes the bounds. Rust can suggest a symmetry to reuse
+an earlier branch. The checker verifies membership in the required
+residual group before relying on it. Identity on the word alone does
+not establish that membership.
+
+The `orbit-v1` checker counts signed states. The `coset-v1` output
+counts unsigned states. The former count is twice the latter exactly
+when the result sign is zero. The [paired replay samples](measurements/coset-replay.md)
+compare two checker versions on identical bytes.
+
+For full exchanges of consecutive blocks, a separate
+[reference algorithm](proofs/block-reference.md) computes the minimum,
+both signs and fibre sizes by structural recursion. For
+[open networks](open-networks.md) preserve the actions of hidden
+occurrences and distinguish a marked class from the graph obtained
+after forgetting the cut.
