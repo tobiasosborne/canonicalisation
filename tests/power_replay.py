@@ -10,17 +10,20 @@ from coset_replay import closure, image
 from roundtrip import Action, Generator, ROOT, action_text, read_example, rejected, require, run
 
 
-def enumerate_power(action: Action, n: int, negative: bool) -> tuple[str, str, str]:
+def enumerate_power(action: Action, n: int, negative: bool) -> tuple[str, str, str, str, str]:
     local = closure(action, action.generators)
     words = {g: image(g, action.word) for g in local}
     original = (action.word,) * n
     total, stabiliser = 0, 0
     best, signs = original, set()
+    shared = {}
     for sigma in permutations(range(n)):
         odd = negative and sum(y < x for i, x in enumerate(sigma) for y in sigma[i+1:]) % 2
         for moves in product(local, repeat=n):
             word = tuple(words[moves[i]] for i in sigma)
             bit = bool(odd ^ (sum(g.negative for g in moves) % 2))
+            view = (sigma, tuple((g.positions, g.labels) for g in moves), bit)
+            shared[view] = word
             total += 1
             stabiliser += word == original
             if word < best:
@@ -32,7 +35,15 @@ def enumerate_power(action: Action, n: int, negative: bool) -> tuple[str, str, s
     require(stabiliser == mass**n * factorial(n), "wrong input stabiliser")
     require(best == (min(words.values()),) * n, "representative is not least")
     sign = "0" if len(signs) == 2 else "-" if True in signs else "+"
-    return sign, f"{len(local)}^{n} * {n}!", f"{mass}^{n} * {n}!"
+    bare = Generator(True, tuple(range(len(action.word))), tuple(range(action.alphabet)))
+    divisor = 2 if bare in local else 1
+    extra = divisor if n else 1
+    visible, fixing = len(local) // divisor, mass // divisor
+    require(len(shared) == visible**n * factorial(n) * extra, "wrong projected group")
+    require(sum(w == original for w in shared.values()) == fixing**n * factorial(n) * extra,
+            "wrong projected stabiliser")
+    return (sign, f"{len(local)}^{n} * {n}!", f"{mass}^{n} * {n}!",
+            f"{visible}^{n} * {n}! * {extra}", f"{fixing}^{n} * {n}! * {extra}")
 
 
 def main() -> None:
@@ -55,7 +66,7 @@ def main() -> None:
             canonical = list(min(image(g, action.word) for g in closure(action, action.generators)))
             reusable = None
             for n, sign in product(range(4), "+-"):
-                bit, size, fix = enumerate_power(action, n, sign == "-")
+                bit, size, fix, projected, fixing = enumerate_power(action, n, sign == "-")
                 suffix = f" {n} copies of {canonical} (group {size}, stabiliser {fix})\n"
                 produced = run("produce", args.producer, src, str(n), sign)
                 expected = (names[bit] + suffix).encode()
@@ -67,6 +78,11 @@ def main() -> None:
                 require(produced.stdout == reusable, "the base proof should be reusable")
                 checked = run("replay", args.checker, src, out, str(n), sign)
                 expected = ("verified " + bit + suffix).encode()
+                require(checked.returncode == 0 and checked.stdout == expected and not checked.stderr,
+                        f"expected {expected!r}, got {checked!r}")
+                checked = run("shared", args.checker, "--shared", src, out, str(n), sign)
+                expected = (f"verified {bit} {n} copies of {canonical} "
+                            f"(group {projected}, stabiliser {fixing})\n").encode()
                 require(checked.returncode == 0 and checked.stdout == expected and not checked.stderr,
                         f"expected {expected!r}, got {checked!r}")
                 cases += 1
@@ -87,7 +103,7 @@ def main() -> None:
         for n in ("0", "250000"):
             rejected("wrong base sign", run("power", args.checker, src, out, n, "+"),
                      b"canon-power-check: ")
-    print(f"Checked {cases} enumerated wreath products, a million repeated slots "
+    print(f"Checked {cases} enumerated wreath products and their sign projections, a million repeated slots "
           f"({len(proof)} proof bytes) and five rejections.")
 
 
