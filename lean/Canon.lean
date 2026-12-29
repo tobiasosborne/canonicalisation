@@ -40,6 +40,7 @@ import Canon.FusionBudget
 import Canon.FusionGauge
 import Canon.FusionSpace
 import Canon.GaugeDescent
+import Canon.InvariantMass
 import Canon.Ising
 import Canon.IsingClass
 import Canon.Network

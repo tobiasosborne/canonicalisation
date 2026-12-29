@@ -1,4 +1,4 @@
-import Canon.QuarticCheck.Count
+import Canon.PairCount
 
 /-!
 # Slot matchings under block permutations
@@ -11,7 +11,7 @@ diagram exactly when a move carries one to the other.
 
 namespace Canon.QuarticCheck
 
-open CycleSymmetry (Bij Size Port left)
+open CycleSymmetry (Bij Size)
 
 /-! ## Tables as functions -/
 
@@ -263,82 +263,17 @@ abbrev Aut (M : Matching n) := { g : Move n // Maps g M M }
 
 /-! ## The number of matchings -/
 
-/-- The product of the first `k` odd numbers. -/
-def oddProduct : Nat → Nat
-  | 0 => 1
-  | k + 1 => (2 * k + 1) * oddProduct k
-
-private theorem factorial_eq (m : Nat) : Partitions.factorial m = CycleSymmetry.factorial m := by
-  induction m with
-  | zero => rfl
-  | succ m ih => rw [Partitions.factorial, CycleSymmetry.factorial, ih]
-
-theorem oddProduct_spec (m : Nat) :
-    oddProduct m * Partitions.boundaryOrder m = Partitions.factorial (2 * m) := by
-  induction m with
-  | zero => rfl
-  | succ m ih =>
-    rw [show 2 * (m + 1) = 2 * m + 1 + 1 by omega, Partitions.factorial, Partitions.factorial, ← ih,
-      oddProduct, Partitions.boundaryOrder, Partitions.boundaryOrder, Partitions.factorial,
-      Nat.pow_succ]
-    grind
-
-private theorem slotPort (n : Nat) : Nonempty (Bij (Slot n) (Port (2 * n))) := by
-  obtain ⟨e⟩ := CycleSymmetry.Size.prod (CycleSymmetry.Size.fin (2 * n)) CycleSymmetry.Size.bool
-  rw [show 2 * n * 2 = 4 * n by omega] at e
-  exact ⟨e.symm⟩
-
-private def pullback (e : Bij (Slot n) (Port (2 * n))) : Matching n where
-  mate := tab fun s => e.inv (left (e s))
-  invol s := by
-    simp only [tab_apply, e.right]
-    rw [(show left (left (e s)) = e s by simp [left]), e.left]
-  ne s h := by
-    rw [tab_apply] at h
-    have := congrArg e.toFun h
-    rw [e.right] at this
-    simp [left, Prod.ext_iff] at this
-
 /-- There are `(4 * n - 1)!!` labelled diagrams with `n` vertices. -/
 theorem matching_size (n : Nat) : Size (Matching n) (oddProduct (2 * n)) := by
-  obtain ⟨e0⟩ := slotPort n
-  have source : Size (Bij (Slot n) (Port (2 * n))) (Partitions.factorial (2 * (2 * n))) :=
-    CycleSymmetry.Size.via
-      ⟨fun e => e0.symm.trans e, fun w => e0.trans w,
-        fun e => Bij.ext fun s => congrArg e.toFun (e0.left s),
-        fun w => Bij.ext fun s => congrArg w.toFun (e0.right s)⟩ (Wiring.raw_order (2 * n))
-  have fibre (e : Bij (Slot n) (Port (2 * n))) :
-      Size { f // pullback f = pullback e } (Partitions.boundaryOrder (2 * n)) := by
-    refine CycleSymmetry.Size.via ?_ (Wiring.boundary_order (2 * n))
-    refine
-      { toFun f :=
-          let a := e.symm.trans f.val
-          have h (x : Port (2 * n)) : f.val (e.inv (left x)) = left (f.val (e.inv x)) := by
-            have := congrArg (fun M : Matching n => M (e.inv x)) f.property
-            change (tab _) _ = (tab _) _ at this
-            rw [tab_apply, tab_apply, e.right] at this
-            rw [← this, f.val.right]
-          ⟨a, h, h⟩
-        inv a := ⟨e.trans a.toBij, Matching.ext fun s => by
-          change (tab _) _ = (tab _) _
-          rw [tab_apply, tab_apply]
-          change e.inv (a.inv (left (a (e s)))) = _
-          rw [← a.mapL, a.left]⟩
-        left f := Subtype.ext (Bij.ext fun s => congrArg f.val.toFun (e.left s))
-        right a := CycleSymmetry.Auto.ext fun x => congrArg a.toFun (e.right x) }
-  obtain ⟨r, hr, count⟩ := Size.image pullback source fibre
-  have pos : 0 < Partitions.boundaryOrder (2 * n) := by
-    obtain ⟨e⟩ := Wiring.boundary_order (2 * n)
-    exact (e (.one _ _)).pos
-  have : r = oddProduct (2 * n) := Nat.eq_of_mul_eq_mul_right pos (count.trans (oddProduct_spec _).symm)
-  subst this
-  have onto (M : Matching n) : ∃ e, pullback e = M := by
-    obtain ⟨a, ha⟩ := Wiring.label_pairs (n := 2 * n) (fun s => M s) M.invol M.ne
-      (List.nodup_finRange (4 * n)) List.mem_finRange (by simp; omega)
-    exact ⟨a, Matching.ext fun s => by
-      change (tab _) _ = _
-      rw [tab_apply, ← ha, a.left]⟩
-  exact CycleSymmetry.Size.via ⟨fun M => ⟨M, onto M⟩, Subtype.val, fun _ => rfl, fun _ => rfl⟩ hr
+  have slots : Size (Slot n) (2 * (2 * n)) := by
+    rw [show 2 * (2 * n) = 4 * n by omega]
+    exact CycleSymmetry.Size.fin _
+  refine CycleSymmetry.Size.via ?_ (mate_size slots)
+  exact
+    { toFun M := ⟨fun s => M s, M.invol, M.ne⟩
+      inv p := ⟨tab p.mate, by simp [p.invol], by simp [p.free]⟩
+      left M := Matching.ext fun s => tab_apply _ _
+      right p := QuarticCounts.Matching.ext fun s => tab_apply _ _ }
 
 /-! ## Orbits and stabilisers -/
 
