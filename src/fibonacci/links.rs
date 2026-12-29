@@ -36,13 +36,14 @@ impl BraidWord {
     ///
     /// # Errors
     ///
-    /// Every crossing must be nonzero with absolute value below `strands`.
+    /// Every crossing must be nonzero with absolute value below `strands`,
+    /// and its inverse must also fit in `i32`.
     pub fn new(
         strands: usize,
         crossings: impl IntoIterator<Item = i32>,
     ) -> Result<Self, FibonacciError> {
         let crossings: Vec<i32> = crossings.into_iter().collect();
-        let valid = |&c: &i32| c != 0 && (c.unsigned_abs() as usize) < strands;
+        let valid = |&c: &i32| c != 0 && c != i32::MIN && (c.unsigned_abs() as usize) < strands;
         match crossings.iter().position(|c| !valid(c)) {
             Some(position) => Err(FibonacciError::InvalidCrossing {
                 position,
@@ -135,27 +136,50 @@ impl<S: Scalar> BraidedSystem<S> {
                 return Err(FusionError::LabelOutOfBounds { label, rank }.into());
             }
         }
-        // Count backwards first. A path is extended only if it can still finish.
-        let mut remaining = vec![vec![0_usize; ring.rank()]; strands + 1];
-        remaining[strands][total] = 1;
-        for step in (0..strands).rev() {
-            for x in 0..ring.rank() {
-                let next = ring.fuse(x, label).iter().map(|&y| remaining[step + 1][y]);
-                remaining[step][x] = next.fold(0, usize::saturating_add);
-            }
+        // Count paths back from the target. Only the support of past rows
+        // is needed for enumeration. Even usize::MAX is below our sentinel.
+        let cap = budget as u128 + 1;
+        let mut counts = vec![0_u128; ring.rank()];
+        counts[total] = 1;
+        let mut possible = Vec::new();
+        if strands > isize::MAX as usize / size_of::<Vec<bool>>() {
+            return Err(FibonacciError::CapacityExceeded);
         }
-        if remaining[0][0] > budget {
+        for _ in 0..strands {
+            // Each product is nonempty, so every later minimum is at
+            // least this large. Avoid allocating the full suffix table.
+            if counts.iter().all(|&x| x == cap) {
+                return Err(FibonacciError::PathBudgetExceeded { budget });
+            }
+            possible.push(counts.iter().map(|&x| x != 0).collect::<Vec<_>>());
+            counts = (0..ring.rank())
+                .map(|x| {
+                    ring.fuse(x, label)
+                        .iter()
+                        .fold(0, |sum, &y| (sum + counts[y]).min(cap))
+                })
+                .collect();
+        }
+        if counts[0] == cap {
             return Err(FibonacciError::PathBudgetExceeded { budget });
         }
-        let mut paths = vec![vec![0]];
-        if remaining[0][0] == 0 {
-            paths.clear();
+        if counts[0] == 0 {
+            return Ok(Paths(Vec::new()));
         }
-        for step in 1..=strands {
+        let size = counts[0] as usize;
+        if size
+            .checked_mul(size)
+            .and_then(|cells| cells.checked_mul(size_of::<S>().max(1)))
+            .is_none_or(|bytes| bytes > isize::MAX as usize)
+        {
+            return Err(FibonacciError::CapacityExceeded);
+        }
+        let mut paths = vec![vec![0]];
+        for (step, support) in possible.iter().rev().enumerate() {
             let mut longer = Vec::new();
             for path in &paths {
-                for &y in ring.fuse(path[step - 1], label) {
-                    if remaining[step][y] != 0 {
+                for &y in ring.fuse(path[step], label) {
+                    if support[y] {
                         longer.push([&path[..], &[y]].concat());
                     }
                 }
@@ -252,7 +276,7 @@ impl<S: Scalar> BraidedSystem<S> {
     /// # Errors
     ///
     /// As for [`Self::braid_matrix`]. The budget applies to each total. The
-    /// modular data must have one entry for each label.
+    /// modular data must agree with the fusion rules and braiding.
     pub fn closure(
         &self,
         data: &ModularData<S>,
@@ -260,10 +284,7 @@ impl<S: Scalar> BraidedSystem<S> {
         word: &BraidWord,
         budget: usize,
     ) -> Result<S, FibonacciError> {
-        let rank = self.fusion().ring().rank();
-        if data.dimensions().len() != rank {
-            return Err(FusionError::RingMismatch.into());
-        }
+        data.check_source(self)?;
         let mut trace = S::zero();
         for (total, dimension) in data.dimensions().iter().enumerate() {
             let matrix = self.braid_matrix(label, total, word, budget)?;

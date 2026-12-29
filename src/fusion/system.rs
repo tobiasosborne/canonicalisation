@@ -220,12 +220,11 @@ impl<S: Scalar> FusionSystem<S> {
             let matrix = self.matrix(block.legs).unwrap_or_default();
             match invert(matrix.clone())? {
                 Some(inverse) => {
-                    unitary &= matrix.iter().enumerate().all(|(row, entries)| {
-                        entries
-                            .iter()
-                            .enumerate()
-                            .all(|(column, value)| value.conjugate() == inverse[column][row])
-                    });
+                    for (row, entries) in matrix.iter().enumerate() {
+                        for (column, value) in entries.iter().enumerate() {
+                            unitary &= value.try_conjugate()? == inverse[column][row];
+                        }
+                    }
                 }
                 None => {
                     singular.push(block.legs);

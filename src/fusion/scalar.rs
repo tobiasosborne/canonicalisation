@@ -44,8 +44,15 @@ pub trait Scalar: Clone + fmt::Debug + fmt::Display + Eq {
     fn negated(&self) -> Self;
     /// The multiplicative inverse, or an error at zero.
     fn try_inverse(&self) -> Result<Self, ScalarError>;
-    /// Complex conjugation in the fixed embedding.
+    /// Complex conjugation in the fixed embedding. This low-level convenience
+    /// method may panic in extensions whose coordinates can grow on conjugation.
+    /// Use [`Self::try_conjugate`] in checked calculations.
     fn conjugate(&self) -> Self;
+    /// Checked complex conjugation. Override for extensions where coordinates
+    /// may grow, including a non-real root with a nonzero trace.
+    fn try_conjugate(&self) -> Result<Self, ScalarError> {
+        Ok(self.conjugate())
+    }
     /// A square root in this field, or `None` when the field contains none.
     ///
     /// The choice between the two roots must be deterministic.

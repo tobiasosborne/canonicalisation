@@ -101,6 +101,9 @@ impl<S: Scalar> ModularData<S> {
     ///
     /// As for [`Self::new`]. The invariant `a` must be a root of `a² + a = 1`.
     pub fn fibonacci(system: &BraidedSystem<S>) -> Result<Self, FibonacciError> {
+        if !crate::fusion::ring::same_ring(system.fusion().ring(), &super::ring()) {
+            return Err(FusionError::RingMismatch.into());
+        }
         let entry = system.fusion().indicator_scalar(TAU)?;
         let entry = entry.ok_or(FusionError::NoDual { label: TAU })?;
         Self::new(system, vec![S::one(), entry.try_inverse()?])
@@ -177,6 +180,19 @@ impl<S: Scalar> ModularData<S> {
         Ok(sum)
     }
 
+    /// Check the quantities used for framing and closure, including all links.
+    /// Comparing derived data allows changes of vertex basis.
+    pub(super) fn check_source(&self, system: &BraidedSystem<S>) -> Result<(), FibonacciError> {
+        if !crate::fusion::ring::same_ring(system.fusion().ring(), &self.ring) {
+            return Err(FusionError::RingMismatch.into());
+        }
+        let derived = Self::new(system, self.dimensions.clone())?;
+        if self.twists != derived.twists || self.links != derived.links {
+            return Err(FibonacciError::ModularMismatch);
+        }
+        Ok(())
+    }
+
     /// Evaluates every relation in the module header.
     ///
     /// # Errors
@@ -185,9 +201,7 @@ impl<S: Scalar> ModularData<S> {
     /// always the case for the argument of [`Self::new`]. Reports overflow.
     pub fn verify(&self, system: &BraidedSystem<S>) -> Result<ModularReport, FibonacciError> {
         let rank = self.ring.rank();
-        if system.fusion().ring() != &self.ring {
-            return Err(FusionError::RingMismatch.into());
-        }
+        self.check_source(system)?;
         let mut balanced = true;
         for &[a, b, c] in self.ring.vertices() {
             let r_symbol = |v| system.symbol(v).ok_or(FusionError::Inadmissible);

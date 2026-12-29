@@ -211,7 +211,7 @@ impl<S: Scalar> BraidedSystem<S> {
             .collect();
         let mut unitary = true;
         for value in &self.symbols {
-            unitary &= value.try_mul(&value.conjugate())?.is_one();
+            unitary &= value.try_mul(&value.try_conjugate()?)?.is_one();
         }
         // R^{ab}_c for the first family and 1 / R^{ba}_c for the second.
         let mut crossings = vec![(false, self.clone())];

@@ -74,8 +74,10 @@ impl<S: Scalar> Metric<S> {
         if !same_ring(&self.ring, system.ring()) {
             return Err(FusionError::RingMismatch.into());
         }
-        if self.lengths.iter().any(|x| x.conjugate() != *x) {
-            return Ok(false);
+        for x in &self.lengths {
+            if x.try_conjugate()? != *x {
+                return Ok(false);
+            }
         }
         for block in self.ring.blocks() {
             let [a, b, c, d] = block.legs;
@@ -84,7 +86,7 @@ impl<S: Scalar> Metric<S> {
                 for (other, &z) in matrix.iter().zip(&block.left) {
                     let mut product = S::zero();
                     for ((x, y), &f) in row.iter().zip(other).zip(&block.right) {
-                        let term = x.try_mul(&y.conjugate())?;
+                        let term = x.try_mul(&y.try_conjugate()?)?;
                         let length = self.tree([b, c, f], [a, f, d])?;
                         product = product.try_add(&term.try_mul(&length)?)?;
                     }

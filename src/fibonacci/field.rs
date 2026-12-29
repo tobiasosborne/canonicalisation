@@ -9,8 +9,9 @@
 //! | [`Pentagonal`] | `ζ = exp(2πi/5)` | [`Golden`] | all four braidings |
 //! | [`Radical`] | `√(1/φ)` | [`Golden`] | the unitary F-table |
 //!
-//! Coordinates are 128-bit rationals. An operation returns the exact value or
-//! [`ScalarError::Overflow`].
+//! Coordinates are 128-bit rationals. Checked operations return the exact
+//! value or an error. For a nonreal extension use [`Scalar::try_conjugate`]
+//! when the conjugate might exceed 128-bit coordinates.
 
 use std::fmt;
 use std::hash::Hash;
@@ -147,11 +148,12 @@ impl<M: Quadratic> Scalar for Extension<M> {
     ///
     /// Panics if the conjugate of a nonreal number exceeds 128-bit coordinates.
     fn conjugate(&self) -> Self {
-        if M::REAL {
-            *self
-        } else {
-            self.exchange().expect("the conjugate is representable")
-        }
+        self.try_conjugate()
+            .expect("the conjugate is representable")
+    }
+
+    fn try_conjugate(&self) -> Result<Self, ScalarError> {
+        if M::REAL { Ok(*self) } else { self.exchange() }
     }
 
     /// Finds a root exactly when one exists in this field.

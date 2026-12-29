@@ -84,6 +84,8 @@ pub enum FibonacciError {
     InconsistentFusion,
     /// The R-symbols violate a hexagon or vanish.
     InconsistentBraiding,
+    /// Twists or links are incompatible with the supplied braiding.
+    ModularMismatch,
     /// A braiding needs `a b` and `b a` to have the same channels.
     Noncommutative {
         /// The factors.
@@ -111,6 +113,8 @@ pub enum FibonacciError {
         /// The permitted number of paths.
         budget: usize,
     },
+    /// The path table or dense matrix cannot be indexed on this machine.
+    CapacityExceeded,
 }
 
 impl fmt::Display for FibonacciError {
@@ -119,6 +123,7 @@ impl fmt::Display for FibonacciError {
             Self::Fusion(error) => error.fmt(f),
             Self::InconsistentFusion => f.write_str("F-symbols are not a fusion category"),
             Self::InconsistentBraiding => f.write_str("R-symbols are not a braiding"),
+            Self::ModularMismatch => f.write_str("modular data do not match the braiding"),
             Self::Noncommutative { factors: [a, b] } => {
                 write!(f, "labels {a} and {b} do not commute under fusion")
             }
@@ -136,6 +141,9 @@ impl fmt::Display for FibonacciError {
             }
             Self::PathBudgetExceeded { budget } => {
                 write!(f, "fusion paths exceed the budget of {budget}")
+            }
+            Self::CapacityExceeded => {
+                f.write_str("path or matrix storage exceeds machine capacity")
             }
         }
     }
@@ -253,9 +261,8 @@ fn table<S: Scalar>(a: &S) -> FusionSystem<S> {
 /// with entries in Q(√5) in this class is unitary.
 pub fn unitary() -> FusionSystem<Radical> {
     let root = Radical::new(Golden::zero(), Golden::one());
-    let [table, embedded] =
-        [(); 2].map(|()| system(Species::Fibonacci).map_symbols(|&value| Radical::embed(value)));
-    FusionSystem::new(Arc::clone(table.ring()), |m| {
+    let embedded = system(Species::Fibonacci).map_symbols(|&value| Radical::embed(value));
+    FusionSystem::new(Arc::clone(embedded.ring()), |m| {
         if m.a & m.b & m.c & m.d == TAU && m.e != m.f {
             root
         } else {
