@@ -1,4 +1,5 @@
 import Canon.Quartic.Basis
+import Canon.Quartic.Tensor
 
 namespace Canon.Quartic
 

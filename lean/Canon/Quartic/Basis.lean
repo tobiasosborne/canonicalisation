@@ -103,6 +103,28 @@ def step (data : LocalData) : Move :=
       phase := compose phase localPhase
     return (y, phase)
 
+-- Check parent edges, closure and phase consistency with the same
+-- precomputed transitions. Retain the original move outside the table.
+private def cacheEntry (n : Nat) (g : Move) : Move × Array (Nat × Phase) :=
+  (g, Array.ofFn fun i : Fin n => g i.val)
+
+private def cached (pair : Move × Array (Nat × Phase)) : Move := fun x =>
+  match pair.2[x]? with
+  | some value => value
+  | none => pair.1 x
+
+def transitions (n : Nat) (gs : List Move) : List Move :=
+  (gs.map (cacheEntry n)).map cached
+
+theorem transitions_eq (n : Nat) (gs : List Move) : transitions n gs = gs := by
+  rw [transitions, List.map_map]
+  apply Eq.trans _ (List.map_id gs)
+  apply List.map_congr_left
+  intro g _
+  funext x
+  simp [cached, cacheEntry, Array.getElem?_ofFn]
+  by_cases h : x < n <;> simp [h]
+
 /-- Traversal is merely a producer. Its output must pass `check`. -/
 def discover (gs : List Move) (size : Nat) : Array Node := Id.run do
   let mut tags := Array.replicate size (Node.mk size (false,0) 0 0)
@@ -151,8 +173,8 @@ def verifyBasis (n : Nat) (m : Matrix) (order : Nat) (claim : List Descriptor) :
   let ps := extensions n m n
   let mates := representative n m
   let flags := kernel mates ++ (representatives ps).map (fun p => lift mates p.toArray)
-  let gs := (flags.map compile).map step
   let size := 2^n
+  let gs := transitions size ((flags.map compile).map step)
   let tags := discover gs size
   let t := fun i => tags[i]?.getD default
   order == ps.length * kernelOrder n m && flags.all (fixes mates) &&
@@ -170,7 +192,7 @@ theorem verifyBasis_iff {n order : Nat} {m : Matrix} {claim : List Descriptor} :
       (∀ p ∈ action n m, fixes (representative n m) p) ∧
       Valid gs (2^n) t ∧ claim = descriptors gs (2^n) t := by
   by_cases h : fourRegular n m
-  · simp only [verifyBasis, action, h, Bool.not_true, Bool.false_eq_true, ↓reduceIte,
+  · simp only [verifyBasis, action, transitions_eq, h, Bool.not_true, Bool.false_eq_true, ↓reduceIte,
       Bool.and_eq_true, beq_iff_eq, List.all_eq_true, check_iff, and_assoc, true_and]
   · simp [verifyBasis, h]
 
