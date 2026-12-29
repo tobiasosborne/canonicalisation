@@ -52,6 +52,8 @@ proofs were unfinished at the checkpoint.
 | Quartic graphs, rational curvature bases and ordinary reductions | [Quartic atlas](quartic.md) | [Quartic](../../lean/Canon/Quartic.lean) · `Quartic.extensions_exact`, `Quartic.Tensor.tensor_inverse`, `Quartic.normal_form`, `Quartic.reduction_exact`, `Quartic.verifyBasis_iff`, `Quartic.Ordinary.verify_exact`, `Quartic.Certificate.accepted` |
 | Exact counts, intermediate bounds and checked conversion | [Digit arithmetic](order.md) | [Order](../../lean/Canon/Order.lean) · `add_spec`, `product_spec`, `div_fits` · [OrderOps](../../lean/Canon/OrderOps.lean) · `fused_loop_spec`, `divRem_spec`, `multiply_spec`, `less_iff`, `checkedSub_spec`, `narrow_spec` |
 | Character after imposing loop and parallel-edge symmetries | [Edge symmetries](quartic-character.md) | [Character](../../lean/Canon/Quartic/Character.lean) · `Character.transport`, `diagonal_invariants`, `cycle_trace` |
+| Complete quartic atlas, graph symmetry and global dimension | [Atlas checker](quartic-check.md) | [QuarticCheck](../../lean/Canon/QuarticCheck.lean) · `QuarticCheck.check_sound`, `QuarticCheck.Atlas.dimension`, `QuarticCheck.complete_sound` |
+| Quartic character averages, elimination and exact counts | [Quartic counts](quartic-counts.md) | [QuarticCounts](../../lean/Canon/QuarticCounts.lean) · `QuarticCounts.diagram_count`, `curvature_count`, `contraction_dimension` |
 
 See the [handoff](../handoff.md) for the limits of these results.
 

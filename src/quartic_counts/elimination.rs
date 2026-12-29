@@ -444,3 +444,32 @@ impl<'a> Table<'a> {
             .collect()
     }
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::quartic_counts::MAX_DEGREE;
+
+    #[test]
+    fn open_exponents_fit_a_key() {
+        // The width for a fixed variable does not decrease with the degree.
+        let limit = 4 * MAX_DEGREE;
+        let powers = |base: usize| {
+            std::iter::successors(Some(1), move |&power| Some(power * base))
+                .take_while(move |&power| power <= limit)
+        };
+        let mut widest = 0;
+        for start in (1..=limit).filter(|start| start % 2 != 0 && start % 3 != 0) {
+            let coupled: Vec<usize> = powers(2)
+                .flat_map(|two| powers(3).map(move |three| start * two * three))
+                .filter(|&j| j <= limit)
+                .collect();
+            for &j in &coupled {
+                let open = coupled.iter().filter(|&&i| (j..=3 * j).contains(&i));
+                widest = widest.max(open.map(|&i| bits(limit / i)).sum());
+            }
+        }
+        assert_eq!(widest, 85);
+        assert!(widest <= Key::BITS);
+    }
+}
