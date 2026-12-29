@@ -111,8 +111,7 @@ def translation_order(n, generators):
     return 2 ** len(pivots)
 
 
-def evaluate(g, text):
-    from sympy.combinatorics import Permutation, PermutationGroup
+def traces_generators(g, text):
     pattern = r"grpsize=([.e+\d]+); (\d+) gens?;"
     match = re.search(pattern, text)
     if not match:
@@ -121,6 +120,12 @@ def evaluate(g, text):
                   re.findall(r"^Gen(?:\([A-Z]\))? #\d+: (.*)$", text, re.M)]
     if len(generators) != int(match[2]):
         raise ValueError(f"generator count mismatch in {g.name}")
+    return generators, Decimal(match[1])
+
+
+def evaluate(g, text):
+    from sympy.combinatorics import Permutation, PermutationGroup
+    generators, printed = traces_generators(g, text)
     adj = g.adjacency()
     odd = [alternating(g, adj, p) for p in generators]
     if g.name.startswith("cfi-"):
@@ -128,7 +133,6 @@ def evaluate(g, text):
     else:
         group = PermutationGroup([Permutation(p) for p in generators])
         order = int(group.order())
-    printed = Decimal(match[1])
     if Decimal(order).quantize(printed) != printed:
         raise ValueError(f"reported order {printed} inconsistent with {order}")
     return len(g.colours), len(adj[0]), len(g.edges), order, int(any(odd))

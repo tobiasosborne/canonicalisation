@@ -81,7 +81,7 @@ qed-check: lean
 qed-full-check:
 	cargo build --locked --release --example qed
 	cd lean && lake build canon-qed-check
-	python3 tests/qed_replay.py "$(CARGO_TARGET_DIR)/release/examples/qed" lean/.lake/build/bin/canon-qed-check --full
+	python3 tests/qed_replay.py "$(CARGO_TARGET_DIR)/release/examples/qed" lean/.lake/build/bin/canon-qed-check --coverage
 
 quartic-check:
 	cargo build --locked --example quartic_counts
@@ -102,8 +102,9 @@ deep-check: check atlas-check tables-check frontier-check qed-full-check
 
 # No network access or external graph program is required for these cases.
 frontier-check:
-	cargo build --locked --release --bin canon-tensor
+	cargo build --locked --release --bin canon-tensor --bin canon-sparse
 	python3 tests/frontier_replay.py "$(CARGO_TARGET_DIR)/release/canon-tensor"
+	python3 tests/sparse_reference.py "$(CARGO_TARGET_DIR)/release/canon-sparse"
 
 # Compare the two bases with independent coverage and mass checks on the same rows.
 ATLAS_DEGREE ?= 7
