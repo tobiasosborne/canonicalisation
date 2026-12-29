@@ -67,25 +67,7 @@ pub(super) fn label(
     patterns: &mut Patterns,
     budget: usize,
 ) -> Result<Labelling, CosetError> {
-    let ports = graph.ports();
-    let search = Search {
-        partition: Partition::new(graph, kinds, patterns, budget),
-        budget,
-        nodes: 0,
-        level: 0,
-        path: Path::default(),
-        marks: Vec::new(),
-        orbits: Orbits::new(ports),
-        symmetries: Vec::new(),
-        moved_by: vec![Vec::new(); ports],
-        moves_path: Vec::new(),
-        images: vec![NONE; ports],
-        sources: vec![NONE; ports],
-        seen: vec![0; ports],
-        targets: vec![(0, 0); graph.kinds.len()],
-        clock: 0,
-    };
-    search.run()
+    Search::new(Partition::new(graph, kinds, patterns, budget), budget).run()
 }
 
 /// A path to a leaf, together with what is needed to recognise its images.
@@ -142,7 +124,29 @@ struct Search<'a> {
     clock: u32,
 }
 
-impl Search<'_> {
+impl<'a> Search<'a> {
+    fn new(partition: Partition<'a>, budget: usize) -> Self {
+        let ports = partition.graph.ports();
+        let occurrences = partition.graph.kinds.len();
+        Self {
+            partition,
+            budget,
+            nodes: 0,
+            level: 0,
+            path: Path::default(),
+            marks: Vec::new(),
+            orbits: Orbits::new(ports),
+            symmetries: Vec::new(),
+            moved_by: vec![Vec::new(); ports],
+            moves_path: Vec::new(),
+            images: vec![NONE; ports],
+            sources: vec![NONE; ports],
+            seen: vec![0; ports],
+            targets: vec![(0, 0); occurrences],
+            clock: 0,
+        }
+    }
+
     fn run(mut self) -> Result<Labelling, CosetError> {
         self.count_node()?;
         self.partition.refine(&mut Watch::open())?;
@@ -652,5 +656,130 @@ impl Orbits {
         self.parents[small] = large as u32;
         self.sizes[large] += self.sizes[small];
         self.visited[large] = self.visited[large].max(self.visited[small]);
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::network::open::{OpenKind, PortType};
+    use crate::network::{Exchange, SlotGenerator};
+
+    /// Numbers the vertices and slots of a graph at random.
+    fn scrambled(vertices: usize, edges: &[(usize, usize)], seed: &mut u64) -> Graph {
+        let mut below = |bound: usize| {
+            *seed = seed.wrapping_mul(6_364_136_223_846_793_005).wrapping_add(1);
+            ((*seed >> 33) % bound as u64) as usize
+        };
+        let degree = 2 * edges.len() / vertices;
+        let mut slots: Vec<Vec<u32>> = vec![(0..degree as u32).collect(); vertices];
+        let mut names: Vec<_> = (0..vertices).collect();
+        for last in (1..vertices).rev() {
+            names.swap(last, below(last + 1));
+        }
+        let mut mates = vec![0; 2 * edges.len()];
+        let mut port = |vertex: usize| {
+            let free = &mut slots[names[vertex]];
+            let slot = free.swap_remove(below(free.len()));
+            (names[vertex] * degree) as u32 + slot
+        };
+        for &(a, b) in edges {
+            let (a, b) = (port(a), port(b));
+            mates[a as usize] = b;
+            mates[b as usize] = a;
+        }
+        Graph {
+            kinds: vec![0; vertices],
+            frames: vec![0; vertices],
+            starts: (0..=vertices).map(|v| (v * degree) as u32).collect(),
+            owners: (0..mates.len())
+                .map(|port| (port / degree) as u32)
+                .collect(),
+            mates,
+            ends: Vec::new(),
+        }
+    }
+
+    /// Without hashes many different leaves have equal traces. Their words then
+    /// decide, and the result still must not depend on the numbering.
+    #[test]
+    fn exactness_does_not_rest_on_hashes() {
+        let mut seed = 0x5eed_0508;
+        let swaps = vec![vec![1, 0, 2, 3], vec![0, 2, 1, 3], vec![0, 1, 3, 2]];
+        // The second kind allows only rotations of its slots.
+        for generators in [swaps, vec![vec![1, 2, 3, 0]]] {
+            let kind = Kind::new(&OpenKind {
+                name: "v".into(),
+                slots: vec![PortType::self_dual("x"); 4],
+                slot_generators: generators
+                    .into_iter()
+                    .map(|pushforward| SlotGenerator {
+                        pushforward,
+                        negative: false,
+                    })
+                    .collect(),
+                exchange: Exchange::Exchangeable { negative: false },
+            });
+            let kinds = [Arc::new(kind)];
+            for vertices in 5..=9 {
+                let ring = (0..vertices).map(|v| (v, (v + 1) % vertices));
+                let chords = (0..vertices).map(|v| (v, (v * v + 2) % vertices));
+                let mut degrees = vec![2; vertices];
+                let mut edges: Vec<_> = ring.collect();
+                // Pair the vertices that still need lines.
+                for (a, b) in chords.chain((0..vertices).flat_map(|a| (0..a).map(move |b| (a, b))))
+                {
+                    if a != b && degrees[a] < 4 && degrees[b] < 4 {
+                        edges.push((a, b));
+                        degrees[a] += 1;
+                        degrees[b] += 1;
+                    }
+                }
+                if edges.len() != 2 * vertices {
+                    continue;
+                }
+                for hashes in [true, false] {
+                    let mut known: Option<(Vec<u32>, u64)> = None;
+                    for _ in 0..12 {
+                        let mut graph = scrambled(vertices, &edges, &mut seed);
+                        if kinds[0].slots.order_factors() == [4] {
+                            // Slot order matters here, so keep it.
+                            graph = rotated(&edges, vertices, &mut seed);
+                        }
+                        let mut patterns = Patterns::new();
+                        let mut partition = Partition::new(&graph, &kinds, &mut patterns, 1_000);
+                        partition.hashes = hashes;
+                        let found = Search::new(partition, 1_000_000).run().unwrap();
+                        let order = found.levels.iter().map(|l| u64::from(l.orbit)).product();
+                        let result = (found.word, order);
+                        assert!(known.as_ref().is_none_or(|known| *known == result));
+                        known = Some(result);
+                    }
+                }
+            }
+        }
+    }
+
+    /// Numbers the vertices at random and rotates their slots.
+    fn rotated(edges: &[(usize, usize)], vertices: usize, seed: &mut u64) -> Graph {
+        let mut graph = scrambled(vertices, edges, &mut 1);
+        let mut below = |bound: usize| {
+            *seed = seed.wrapping_mul(6_364_136_223_846_793_005).wrapping_add(1);
+            ((*seed >> 33) % bound as u64) as usize
+        };
+        let mut names: Vec<_> = (0..vertices).collect();
+        for last in (1..vertices).rev() {
+            names.swap(last, below(last + 1));
+        }
+        let turns: Vec<_> = (0..vertices).map(|_| below(4)).collect();
+        let image = |port: u32| {
+            let (vertex, slot) = (port as usize / 4, port as usize % 4);
+            (4 * names[vertex] + (slot + turns[vertex]) % 4) as u32
+        };
+        let old = graph.mates.clone();
+        for (port, &mate) in old.iter().enumerate() {
+            graph.mates[image(port as u32) as usize] = image(mate);
+        }
+        graph
     }
 }

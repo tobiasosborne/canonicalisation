@@ -872,3 +872,47 @@ fn an_exhausted_budget_can_be_raised() {
     let order = assembly.analyse(&mut catalogue, BUDGET).unwrap().order();
     assert_eq!(order, number(1152));
 }
+
+/// Regular graphs with few symmetries reach many leaves that refinement does
+/// not tell apart. The least one must not depend on the numbering.
+#[test]
+fn numbering_never_changes_the_form_of_a_regular_graph() {
+    let mut random = Random(0x5eed_0507);
+    let mut catalogue = Catalogue::with_limit(0);
+    let mut forms: Vec<(CanonicalForm, OpenNetwork)> = Vec::new();
+    for round in 0..60 {
+        let vertices = 6 + 2 * (round % 6);
+        let mut order: Vec<_> = (0..vertices).collect();
+        let mut edges: Vec<_> = (0..vertices).map(|i| (i, (i + 1) % vertices)).collect();
+        for _ in 0..1 + round % 3 {
+            random.shuffle(&mut order);
+            edges.extend(order.chunks_exact(2).map(|pair| (pair[0], pair[1])));
+        }
+        let network = graph(vertices, &edges, &mut random);
+        let known = form(&network, Boundary::Free, &mut catalogue);
+        for _ in 0..8 {
+            let other = graph(vertices, &edges, &mut random);
+            assert_eq!(form(&other, Boundary::Free, &mut catalogue), known);
+        }
+        forms.push((known, network));
+    }
+    // Different forms mean different graphs, by the dense search.
+    let mut equal = 0;
+    for (index, (a, left)) in forms.iter().enumerate() {
+        for (b, right) in &forms[..index] {
+            let small = left.shape().ports <= 24 && left.shape() == right.shape();
+            if small && left.shape().occurrences == 6 {
+                let word = |n: &OpenNetwork| {
+                    n.analyse(Boundary::Free, BUDGET)
+                        .unwrap()
+                        .canonical()
+                        .word()
+                        .to_vec()
+                };
+                assert_eq!(a == b, word(left) == word(right));
+            }
+            equal += usize::from(a == b);
+        }
+    }
+    assert!(equal > 0);
+}
