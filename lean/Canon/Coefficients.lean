@@ -260,9 +260,11 @@ theorem bijective (S : IsSubgroup K H) :
   · exact fun b => ⟨_, restrict_include E T S b⟩
 
 /-- Local coefficients modulo just the stabiliser and local equations. -/
-def block (c : Site T) : Presentation (F.fibre c.val) where
-  rule a b := (E.atObj c.val).rule a b ∨
-    ∃ u v, a = [u] ∧ b = [v] ∧ Related F ⟨c.val, u⟩ ⟨c.val, v⟩
+def atObject (x : X) : Presentation (F.fibre x) where
+  rule a b := (E.atObj x).rule a b ∨
+    ∃ u v, a = [u] ∧ b = [v] ∧ Related F ⟨x, u⟩ ⟨x, v⟩
+
+abbrev block (c : Site T) := atObject E c.val
 
 def tag (c : Site T) (v : F.fibre c.val) : AtSite F T := ⟨c, v⟩
 

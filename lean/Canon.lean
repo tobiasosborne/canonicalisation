@@ -75,6 +75,7 @@ import Canon.Quartic.CompactSquares
 import Canon.Quartic.Labels
 import Canon.QuarticCheck
 import Canon.QuarticCounts
+import Canon.ScalarLine
 import Canon.Schreier
 import Canon.SharedSign
 import Canon.Skeleton
