@@ -7,6 +7,7 @@ import Canon.BuildChain
 import Canon.Category
 import Canon.Chain
 import Canon.ChainProof
+import Canon.ComponentReplay
 import Canon.Composition
 import Canon.Connected
 import Canon.Coset

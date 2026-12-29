@@ -5,7 +5,8 @@
 use canonicalisation::coset::write_certificate;
 use canonicalisation::protocol::write_action;
 use canonicalisation::tensor::{
-    Document, Space, TensorError, parse_document, write_answer, write_document,
+    Algebra, Canonical, Document, Monomial, Space, TensorError, parse_document, write_answer,
+    write_document,
 };
 use std::ffi::OsString;
 use std::io::{self, Write};
@@ -79,10 +80,47 @@ fn run() -> Result<Vec<u8>, String> {
             };
             write_document(&mut output, &document)
         }
+        "--show" => {
+            let result = space.canonicalise(&monomial, budget).map_err(failed)?;
+            let algebra = Algebra::numbered(space.declarations().clone()).map_err(failed)?;
+            show(&mut output, &algebra, &monomial, &result)
+        }
         _ => return Err(USAGE.into()),
     }
     .map_err(|error| format!("cannot write result: {error}"))?;
     Ok(output)
+}
+
+/// Describes a result for a person.
+fn show(
+    output: &mut impl Write,
+    algebra: &Algebra,
+    monomial: &Monomial,
+    result: &Canonical,
+) -> io::Result<()> {
+    writeln!(output, "input       {}", algebra.write(monomial))?;
+    let text = algebra.write_signed(result.sign(), result.monomial());
+    writeln!(output, "canonical   {text}")?;
+    writeln!(output, "moves       {}", result.group_order())?;
+    writeln!(output, "symmetries  {}", result.stabiliser_order())?;
+    writeln!(output, "method      {:?}", result.method())?;
+    writeln!(
+        output,
+        "slots of the normal order that each generator moves"
+    )?;
+    for symmetry in result.symmetries() {
+        write!(output, "  {}", if symmetry.negative { '-' } else { '+' })?;
+        for (from, to) in &symmetry.slots {
+            write!(output, " {from}>{to}")?;
+        }
+        if symmetry.slots.is_empty() {
+            for (from, to) in &symmetry.factors {
+                write!(output, " factor {from}>{to}")?;
+            }
+        }
+        writeln!(output)?;
+    }
+    Ok(())
 }
 
 fn main() -> ExitCode {
