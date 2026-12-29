@@ -1,4 +1,4 @@
-import Canon.Covariant.Coordinates
+import Canon.Covariant.Geometry
 
 /-! Marked-source input for nondual contractions with full commutators. -/
 namespace Canon.Covariant
@@ -125,5 +125,28 @@ theorem answers {p : Problem} {sys : Linear.System}
       | different u =>
         obtain ⟨f,h,e⟩ := different (u := u) ok hr zero accepted.1
         exact .different ⟨f,h,by rw [show value f [] = 0 from rfl] at e; grind⟩ tail
+
+/-- Values of the actual free columns in ascending order. The matrix
+specifies the rows whose rank will be checked. The evaluator's seeds
+identify the metrics to which the semantic hypothesis refers. -/
+def parseSamples (ids : List Nat) (text : String) :
+    Except String (Int × List Linear.Residues.Vec) :=
+  parseAll (do
+    expect "evaluations-v1"
+    let m ← natural "modulus"
+    let d ← natural "sample count"
+    unless d == ids.length do throw "sample count differs from dimension"
+    expect "columns"
+    for i in ids do
+      unless (← natural "column") == i do throw "sample columns differ from basis"
+    let rows ← (List.range d).mapM fun j => do
+      expect "sample"
+      unless (← natural "seed") == 100 + j do throw "unexpected sample seed"
+      let xs ← (List.range d).mapM fun i => do
+        let a ← natural "residue"
+        unless a < m do throw "residue out of range"
+        return (i,(a : Int))
+      return xs.filter (fun t => t.2 != 0)
+    return ((m : Int),rows)) text
 
 end Canon.Covariant

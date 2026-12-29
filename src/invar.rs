@@ -76,6 +76,9 @@ pub use reduction::{Evidence, Reduction};
 pub use relation::{Identity, Relation, Source};
 pub use system::{Hierarchy, Options, Row, Stage};
 
+/// Modulus of the component and scalar values returned by [`Geometry`].
+pub const METRIC_MODULUS: u64 = modular::PRIME;
+
 /// Invalid input or a calculation beyond a fixed limit.
 #[derive(Clone, Debug, Eq, PartialEq)]
 pub enum Error {

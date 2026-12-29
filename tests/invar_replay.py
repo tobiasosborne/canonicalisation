@@ -55,19 +55,41 @@ def classify(column):
     return ",".join(map(str, sorted(orders))), len(parts) == 1
 
 
+def check_matrix(path, d):
+    """Independent dense column elimination on the samples, with row swaps."""
+    header, _, *rows = path.read_text().splitlines()
+    m = int(header.split()[1])
+    matrix = [list(map(int, row.split()[2:])) for row in rows]
+    require(len(matrix) == d and all(len(row) == d for row in matrix), "not a square matrix")
+    for j in range(d):
+        i = next((k for k in range(j, d) if matrix[k][j]), None)
+        require(i is not None, f"dependent free column {j}")
+        matrix[j], matrix[i] = matrix[i], matrix[j]
+        inverse = pow(matrix[j][j], -1, m)
+        pivot = [(x*inverse) % m for x in matrix[j]]
+        for k in range(j+1, d):
+            factor = matrix[k][j]
+            matrix[k] = [(x-factor*y) % m for x, y in zip(matrix[k], pivot)]
+
+
 def replay(example, checker, root, case, closure, flag="--four"):
     files = [root / name for name in ("sources", "equations", "proof")]
-    for command in ([example, case, root, *([flag] if flag else [])], [checker, *files]):
+    samples = [root / "samples"] if flag == "--metrics" else []
+    for command in ([example, case, root, *([flag] if flag else [])], [checker, *files, *samples]):
         p = run(command, capture_output=True, text=True, timeout=600)
         require(p.returncode == 0 and not p.stderr, f"replay {case} {p.stderr!r}")
     rows = files[0].read_text().splitlines()
     _, n, k = rows[0].split()
     n, k = int(n), int(k)
-    require(k == (4 if flag == "--four" else 3), "wrong number of stages")
+    require(k == (4 if flag in ("--four", "--metrics") else 3), "wrong number of stages")
     labels = [classify(row) for row in rows[1:n+1]]
     require({c for c, _ in labels} == set(closure), "unexpected commutator closure")
     totals = [Counter() for _ in range(k+1)]
     report = p.stdout.splitlines()
+    if samples:
+        d = sum(CONNECTED[c][-1] + PRODUCTS[c][-1] for c in closure)
+        require(report.pop() == f"sample rank {d} modulus {2**61-1}", "wrong evaluation rank")
+        check_matrix(samples[0], d)
     count = sum(int(s.split()[1]) for s in rows if s.startswith("stage "))
     require(report[0] == f"verified {n} columns {count} rows" and len(report) == 2*k+3,
             f"invalid replay report {report[0]}")
@@ -214,7 +236,20 @@ def mutations(checker, files):
         files[i].write_text(changed)
         invalid(checker, *files)
         files[i].write_text(text)
-    return len(edits)
+    samples = files[0].parent / "samples"
+    original = samples.read_text()
+    header, ids, first_row, second_row, *_ = original.splitlines()
+    reordered = ids.split()
+    reordered[1], reordered[2] = reordered[2], reordered[1]
+    singular = " ".join(second_row.split()[:2] + first_row.split()[2:])
+    for old, new in [(ids, " ".join(reordered)), (header, header + " extra"),
+                     (second_row, singular), (first_row, first_row.replace("100 ", "110 ", 1))]:
+        changed = original.replace(old, new, 1)
+        require(changed != original, "ineffective sample mutation")
+        samples.write_text(changed)
+        invalid(checker, *files, samples)
+    samples.write_text(original)
+    return len(edits) + 4
 
 
 def main():
@@ -228,13 +263,13 @@ def main():
         replay(*tools, "2", ["2", "0,0"])
         replay(*tools, "1,1", ["1,1"])
         replay(*tools, "0,1,1", ["0,1,1"])
-        for flag in ("", "--products", "--four"):
+        for flag in ("", "--products", "--metrics"):
             files, labels = replay(*tools, "0,2", ["0,2", "0,0,0"], flag)
         queries((args.example.parent.parent / "canon-linear",
                  args.checker.with_name("canon-linear-check")), args.checker, files, labels)
         count = mutations(args.checker, files)
         if args.full:
-            replay(*tools, "0,1,3", ["0,1,3", "0,0,1,1"])
+            replay(*tools, "0,1,3", ["0,1,3", "0,0,1,1"], "--metrics")
     print(f"covariant replay passed {7 if args.full else 6} hierarchies, "
           f"6 commutator queries, {count} rejected mutations")
 

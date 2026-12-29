@@ -2,7 +2,7 @@ import Canon.Covariant.Protocol
 
 open Canon.Covariant Canon.Linear
 
-private def usage := "usage: canon-invar-check SOURCES EQUATIONS PROOF | project SOURCES QUERIES | reduce SOURCES EQUATIONS PROOF QUERIES | check-answer SOURCES EQUATIONS QUERIES ANSWERS"
+private def usage := "usage: canon-invar-check SOURCES EQUATIONS PROOF [SAMPLES] | project SOURCES QUERIES | reduce SOURCES EQUATIONS PROOF QUERIES | check-answer SOURCES EQUATIONS QUERIES ANSWERS"
 
 private def problem (sources : String) : IO Problem := do
   IO.ofExcept (parse (← IO.FS.readFile sources))
@@ -49,14 +49,24 @@ def main (args : List String) : IO UInt32 := do
         | .equal _ => true
         | .different _ => false
       IO.println s!"verified {e} equal {as.length - e} different"
-    | [sources, rows, proof] =>
+    | sources :: rows :: proof :: tail =>
       let x ← equations (← problem sources) rows
       let ts ← verify x proof
+      let sampleReport ← match tail with
+        | [] => pure none
+        | [path] => do
+          let some t := ts.getLast? | throw (IO.userError "missing final table")
+          let ids := free x.columns t
+          let (m,vs) ← IO.ofExcept (parseSamples ids (← IO.FS.readFile path))
+          unless Samples.test m ids.length vs do throw (IO.userError "sample rank check failed")
+          pure (some s!"sample rank {ids.length} modulus {m}")
+        | _ => throw (IO.userError usage)
       IO.println s!"verified {x.columns} columns {(x.stages.map List.length).sum} rows"
       for t in ts do
         IO.println s!"rank {t.size} dimension {x.columns - t.size}"
         let pivots := t.keys.mergeSort (· ≤ ·)
         IO.println (String.intercalate " " ("pivots" :: pivots.map toString))
+      if let some report := sampleReport then IO.println report
     | _ => throw (IO.userError usage)
     return 0
   catch error =>
