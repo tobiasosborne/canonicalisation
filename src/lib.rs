@@ -12,6 +12,7 @@ pub mod crossed;
 pub mod defect;
 pub mod fibonacci;
 pub mod fusion;
+pub mod glued;
 pub mod group;
 pub mod invar;
 pub mod linear;

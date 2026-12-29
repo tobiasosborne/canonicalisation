@@ -212,9 +212,8 @@ pub struct CurvatureBasis {
 }
 
 impl Topology {
-    fn curvature_transitions(&self) -> Vec<Transition> {
-        let mut actions = self
-            .flag_generators()
+    fn curvature_transitions(&self, generators: &[Vec<usize>]) -> Vec<Transition> {
+        let mut actions = generators
             .iter()
             .map(|p| Action::new(p))
             .collect::<Vec<_>>();
@@ -228,7 +227,13 @@ impl Topology {
     /// Solve the quotient by all local Bianchi and flag relations over Q.
     /// The reduction table has at most `2^n` entries.
     pub fn curvature_basis(&self) -> CurvatureBasis {
-        CurvatureBasis::new(self.degree(), &self.curvature_transitions())
+        self.basis_from_generators(&self.flag_generators())
+    }
+
+    // The glued calculation also needs these generators for its cut and signs.
+    // Keep the unchecked route private to the crate.
+    pub(crate) fn basis_from_generators(&self, generators: &[Vec<usize>]) -> CurvatureBasis {
+        CurvatureBasis::new(self.degree(), &self.curvature_transitions(generators))
     }
 
     /// The complete equations on the nonconstant Fourier modes, before
@@ -240,7 +245,7 @@ impl Topology {
         use crate::lines::{Phase as Turn, Relation, System};
         let size = 1 << self.degree();
         let mut edges = Vec::new();
-        for g in self.curvature_transitions() {
+        for g in self.curvature_transitions(&self.flag_generators()) {
             for x in 0..size {
                 let (y, step) = g.apply(x);
                 // The coefficient of the destination divides by the
@@ -255,6 +260,13 @@ impl Topology {
 }
 
 impl CurvatureBasis {
+    /// Transport an ordered quartet at each input vertex along a flag
+    /// pushforward already checked against this topology.
+    pub(crate) fn transported(&self, transport: &[usize]) -> Vec<i32> {
+        let local = Action::new(transport);
+        self.project(local.ones, local.twos, local.negative())
+    }
+
     fn new(n: usize, actions: &[Transition]) -> Self {
         let size = 1 << n;
         let mut basis = Self {
