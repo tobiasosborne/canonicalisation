@@ -107,10 +107,11 @@ impl Bar<'_> {
     }
 
     pub fn normal_form(&self, input: &[Phase]) -> Result<NormalForm> {
-        let target = input.iter().map(|p| p.inverse()).collect();
-        let Certificate::Gauge(gauge) = self.solve(target, true)? else {
+        let target = input.to_vec();
+        let Certificate::Gauge(projected) = self.solve(target, true)? else {
             unreachable!("projection ignores zero rows")
         };
+        let gauge: Vec<_> = projected.into_iter().map(Phase::inverse).collect();
         Ok(NormalForm {
             phases: self.regauge(input, &gauge)?,
             gauge,
