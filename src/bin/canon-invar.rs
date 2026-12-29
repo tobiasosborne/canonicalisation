@@ -3,7 +3,8 @@
 #![forbid(unsafe_code)]
 
 use canonicalisation::invar::{
-    Case, Evidence, Expression, Monomial, Options, Reduction, Stage, connected_scalars, scalars,
+    Case, Evidence, Expression, Hierarchy, Monomial, Options, Reduction, Stage, connected_scalars,
+    scalars,
 };
 use canonicalisation::linear::{write_certificate, write_system};
 use std::env;
@@ -20,6 +21,7 @@ const USAGE: &str = "usage: canon-invar table <order>
        canon-invar reduce <expression>
        canon-invar compare <expression> <expression>
        canon-invar export <case> <directory>
+       canon-invar marked <case>
 options: --dimension <d>  impose the identities of dimension d
          --exhaustive     and try every one of them
          --stage <stage>  slots, cyclic, bianchi, commute or dimension
@@ -248,6 +250,12 @@ fn run() -> Result<String, String> {
             let reduction = request.reduction(&[&left, &right])?;
             let evidence = reduction.compare(&left, &right, request.stage());
             Ok(compare(&evidence.map_err(text)?))
+        }
+        ["marked", case] => {
+            let hierarchy = Hierarchy::new(&[parse(case)?], request.options).map_err(text)?;
+            let mut out = Vec::new();
+            hierarchy.write_marked(&mut out).map_err(text)?;
+            String::from_utf8(out).map_err(text)
         }
         ["export", case, directory] => {
             let reduction = solved(case)?;

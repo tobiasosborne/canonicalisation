@@ -85,4 +85,45 @@ theorem project_many {p : Problem} {xs : List Expression} {rs : List Linear.Row}
   rw [eq]
   exact h
 
+/-- Exact meanings of a batch, in order, at the raw-word level. -/
+inductive Answers (p : Problem) : List Expression → List Linear.Answer → Prop
+  | nil : Answers p [] []
+  | equal {x xs u as} (yes : ∀ f, Formal p f → value f x = 0)
+      (rest : Answers p xs as) : Answers p (x :: xs) (.equal u :: as)
+  | different {x xs u as} (no : ∃ f, Formal p f ∧ value f x = 1)
+      (rest : Answers p xs as) : Answers p (x :: xs) (.different u :: as)
+
+theorem answers {p : Problem} {sys : Linear.System}
+    {xs : List Expression} {rs : List Linear.Row} {as : List Linear.Answer}
+    (ok : reconstruct p = some sys) (qs : projectMany p xs = some rs)
+    (accepted : Linear.Answer.batch sys.stages.flatten rs as) :
+    Answers p xs as := by
+  have zero : project p [] = some [] := by
+    obtain ⟨d,hd,_⟩ := Option.bind_eq_some_iff.mp ok
+    rw [project,hd]; rfl
+  have proj := project_many qs
+  clear qs
+  induction xs generalizing rs as with
+  | nil =>
+    rw [List.mapM_nil] at proj
+    obtain rfl := Option.some.inj proj
+    cases as with
+    | nil => exact .nil
+    | cons => contradiction
+  | cons x xs ih =>
+    rw [List.mapM_cons] at proj
+    obtain ⟨r,hr,rest⟩ := Option.bind_eq_some_iff.mp proj
+    obtain ⟨vs,hv,out⟩ := Option.bind_eq_some_iff.mp rest
+    obtain rfl := Option.some.inj out
+    cases as with
+    | nil => contradiction
+    | cons a as =>
+      rw [Linear.Answer.batch,Bool.and_eq_true] at accepted
+      have tail := ih accepted.2 hv
+      cases a with
+      | equal u => exact .equal (equal (u := u) ok hr zero accepted.1) tail
+      | different u =>
+        obtain ⟨f,h,e⟩ := different (u := u) ok hr zero accepted.1
+        exact .different ⟨f,h,by rw [show value f [] = 0 from rfl] at e; grind⟩ tail
+
 end Canon.Covariant
