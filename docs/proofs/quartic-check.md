@@ -332,7 +332,7 @@ diagrams and dimensions 1, 1, 3, 8, 26, 90 and 409.
 These are single runs at revision `bf95d7f` with `LEAN_NUM_THREADS=3`, Lean
 4.37.1 and a release build, on an Intel Core i7-1365U with 12 hardware
 threads and 30 GiB of memory. Other jobs kept the load average between 8
-and 20, so the times are upper estimates and not benchmarks. Peak memory was
+and 20, so elapsed times include contention for the CPU. Peak memory was
 280 MiB at degree 12 and at most 64 MiB before. Later revisions only add
 theorems and leave the executable definitions unchanged. The degree 12 export
 has 480643618 bytes and the SHA-256 digest
