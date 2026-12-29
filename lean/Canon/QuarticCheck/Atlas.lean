@@ -159,15 +159,26 @@ def mass (n : Nat) (es : List Entry) : Nat :=
 def complete (n : Nat) (es : List Entry) : Bool :=
   mass n es == oddProduct (2 * n) && distinct (es.map (·.print))
 
+/-- Check rows in order, stopping at the first failure. -/
+def checkRows (n : Nat) : List Row → Option (List Entry)
+  | [] => some []
+  | row :: rows =>
+    match checkRow n row with
+    | none => none
+    | some e =>
+      match checkRows n rows with
+      | none => none
+      | some es => some (e :: es)
+
 def check (n : Nat) (rows : List Row) : Bool :=
-  match rows.mapM (checkRow n) with
+  match checkRows n rows with
   | none => false
   | some es => complete n es
 
 /-- `M` assigns a diagram to every row. The rows are correct, and every
 matching is equivalent to the diagram of exactly one row. -/
 structure Atlas (n : Nat) (rows : List Row) (M : Fin rows.length → Matching n) : Prop where
-  row : ∀ i, rows[i].Describes (M i)
+  row : ∀ i : Fin rows.length, rows[i].Describes (M i)
   unique : ∀ N : Matching n, ∃ i, Same (M i) N ∧ ∀ j, Same (M j) N → j = i
 
 private theorem mass_eq (n : Nat) (es : List Entry) :
@@ -180,14 +191,109 @@ private theorem mass_eq (n : Nat) (es : List Entry) :
     | cons e l ih => rw [List.foldl_cons, ih, List.map_cons, List.sum_cons]; omega
   rw [mass, key, Nat.zero_add]
 
+/-- Checking can be split into batches. -/
+theorem checkRows_append {rows more : List Row} {es fs : List Entry}
+    (h : checkRows n rows = some es) (h' : checkRows n more = some fs) :
+    checkRows n (rows ++ more) = some (es ++ fs) := by
+  induction rows generalizing es with
+  | nil => cases h; exact h'
+  | cons row rows ih =>
+    rw [List.cons_append, checkRows]
+    rw [checkRows] at h
+    split at h
+    · cases h
+    · rename_i e he
+      split at h
+      · cases h
+      · rename_i es' hes
+        cases h
+        rw [ih hes]
+        rfl
+
+theorem checkRows_get {rows : List Row} {es : List Entry} (h : checkRows n rows = some es) :
+    ∃ len : es.length = rows.length, ∀ i : Fin rows.length,
+      checkRow n rows[i] = some (es[i.val]'(Nat.lt_of_lt_of_eq i.isLt len.symm)) := by
+  induction rows generalizing es with
+  | nil => cases h; exact ⟨rfl, fun i => i.elim0⟩
+  | cons row rows ih =>
+    rw [checkRows] at h
+    split at h
+    · cases h
+    · rename_i e he
+      split at h
+      · cases h
+      · rename_i es' hes
+        cases h
+        obtain ⟨len, get⟩ := ih hes
+        refine ⟨by rw [List.length_cons, List.length_cons, len], fun i => ?_⟩
+        cases i using Fin.cases with
+        | zero => exact he
+        | succ i => exact get i
+
+/-- Accepted entries certify the rows, their inequivalence and their coverage. -/
+theorem complete_sound {rows : List Row} {es : List Entry} (h : checkRows n rows = some es)
+    (ok : complete n es = true) : ∃ M, Atlas n rows M := by
+  obtain ⟨len, get⟩ := checkRows_get h
+  rw [complete, Bool.and_eq_true, beq_iff_eq] at ok
+  obtain ⟨total, prints⟩ := ok
+  have sound (i : Fin rows.length) := checkRow_sound (get i)
+  let M (i : Fin rows.length) : Matching n := Classical.choose (sound i)
+  have good (i : Fin rows.length) : rows[i].Describes (M i) := (Classical.choose_spec (sound i)).1
+  have entry (i : Fin rows.length) : es[i.val]'(Nat.lt_of_lt_of_eq i.isLt len.symm) =
+      ⟨fingerprint (M i), rows[i].order, rows[i].dim⟩ := (Classical.choose_spec (sound i)).2
+  -- Different rows have different fingerprints.
+  have separate (i j : Fin rows.length) (same : Same (M i) (M j)) : i = j := by
+    apply Classical.byContradiction
+    intro ne
+    refine not_same (fun e => ?_) same
+    have nd := distinct_sound prints
+    have hi : i.val < (es.map (·.print)).length := by rw [List.length_map, len]; exact i.isLt
+    have hj : j.val < (es.map (·.print)).length := by rw [List.length_map, len]; exact j.isLt
+    refine ne (Fin.ext ((nd.getElem_inj (hi := hi) (hj := hj)).mp ?_))
+    rw [List.getElem_map, List.getElem_map, entry, entry]
+    exact e
+  -- List each orbit. Its length is the quotient added by the checker.
+  have orbit (i : Fin rows.length) : ∃ xs : List (Matching n), xs.Nodup ∧
+      (∀ N, N ∈ xs ↔ Same (M i) N) ∧ xs.length = moveCount n / rows[i].order := by
+    obtain ⟨xs, nd, mem, size⟩ := Size.sub (matching_size n) (Same (M i))
+    obtain ⟨r, hr, count⟩ := orbit_size (M i) (good i).order
+    refine ⟨xs, nd, mem, ?_⟩
+    have pos : 0 < rows[i].order := by
+      obtain ⟨e⟩ := (good i).order
+      exact (e (Aut.one (M i))).pos
+    rw [Size.unique size hr, ← count, Nat.mul_div_cancel _ pos]
+  let O (i : Fin rows.length) := Classical.choose (orbit i)
+  have hO (i : Fin rows.length) := Classical.choose_spec (orbit i)
+  let all := (List.finRange rows.length).flatMap O
+  have nodup : all.Nodup := by
+    rw [List.Nodup, List.pairwise_flatMap]
+    refine ⟨fun i _ => (hO i).1, (List.nodup_finRange _).imp fun {i j} ne x hx y hy e => ?_⟩
+    subst e
+    exact ne (separate i j ((((hO i).2.1 x).mp hx).trans ((hO j).2.1 x |>.mp hy).symm))
+  have length : all.length = oddProduct (2 * n) := by
+    rw [List.length_flatMap, ← total, mass_eq]
+    congr 1
+    apply List.ext_getElem
+    · simp [len]
+    · intro i h1 h2
+      rw [List.length_map, List.length_finRange] at h1
+      rw [List.getElem_map, List.getElem_map, List.getElem_finRange]
+      have e := entry ⟨i, h1⟩
+      simp only at e
+      rw [e]
+      exact (hO ⟨i, h1⟩).2.2
+  obtain ⟨xs, _, every, hx⟩ := Size.enumerate (matching_size n)
+  refine ⟨M, good, fun N => ?_⟩
+  obtain ⟨i, _, hi⟩ := List.mem_flatMap.mp
+    (covers nodup every (by rw [hx, length]; exact Nat.le_refl _) N)
+  have same := ((hO i).2.1 N).mp hi
+  exact ⟨i, same, fun j hj => separate j i (hj.trans same.symm)⟩
+
+/-- Acceptance implies that the rows are a complete and irredundant atlas. -/
 theorem check_sound {rows : List Row} (h : check n rows = true) : ∃ M, Atlas n rows M := by
   rw [check] at h
-  split at h
-  · cases h
-  · rename_i es hes
-    have len : es.length = rows.length := by
-      have := congrArg (Option.map List.length) hes
-      sorry
-    sorry
+  cases e : checkRows n rows with
+  | none => rw [e] at h; cases h
+  | some es => rw [e] at h; exact complete_sound e h
 
 end Canon.QuarticCheck
