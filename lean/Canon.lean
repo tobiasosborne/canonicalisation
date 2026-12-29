@@ -1,4 +1,5 @@
 import Canon.Alternating
+import Canon.AnswerExamples
 import Canon.Antisymmetriser
 import Canon.Bar
 import Canon.BarDescent
