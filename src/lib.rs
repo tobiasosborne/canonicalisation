@@ -11,6 +11,7 @@ pub mod group;
 pub mod network;
 pub mod order;
 pub mod paired;
+pub mod power;
 pub mod protocol;
 
 use std::cmp::Ordering;

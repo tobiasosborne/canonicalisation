@@ -8,10 +8,11 @@ CHECKER := lean/.lake/build/bin/canon-check
 REFERENCE := lean/.lake/build/bin/canon-reference
 BLOCK_REFERENCE := lean/.lake/build/bin/canon-block-reference
 GLUING_CHECKER := lean/.lake/build/bin/canon-gluing-check
+POWER_CHECKER := lean/.lake/build/bin/canon-power-check
 
-.PHONY: check build rust lean rust-test audit replay roundtrip coset-check block-check open-check network-check demo book
+.PHONY: check build rust lean rust-test audit replay roundtrip coset-check block-check open-check power-check network-check demo book
 
-check: rust-test audit roundtrip coset-check block-check open-check network-check
+check: rust-test audit roundtrip coset-check block-check open-check power-check network-check
 
 build: rust lean
 
@@ -51,6 +52,10 @@ block-check: build
 open-check: build
 	cargo build --locked --example gluing
 	python3 tests/open_replay.py "$(CARGO_TARGET_DIR)/debug/examples/gluing" "$(COSET_PRODUCER)" "$(CHECKER)" "$(GLUING_CHECKER)"
+
+power-check: build
+	cargo build --locked --example power
+	python3 tests/power_replay.py "$(CARGO_TARGET_DIR)/debug/examples/power" "$(POWER_CHECKER)"
 
 network-check: build
 	@mkdir -p "$(CARGO_TARGET_DIR)/demo"
