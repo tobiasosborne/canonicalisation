@@ -154,6 +154,23 @@ fn small_tables() {
     assert_eq!(connected[..8], [0, 0, 1, 2, 6, 17, 79, 406]);
 }
 
+/// The last terms published in OEIS A129429, A085549, A129418 and A129417.
+#[test]
+fn published_scalar_counts() {
+    let with_loops = counts(&Vertex::SCALAR, 40).unwrap();
+    assert_eq!(
+        with_loops.all()[40].to_string(),
+        "16465134374453300414162641628783193054898"
+    );
+    assert_eq!(
+        with_loops.connected()[40].to_string(),
+        "15780547371054218072461477873909512647353"
+    );
+    let loop_free = counts(&Vertex::SCALAR.without_loops(), 25).unwrap();
+    assert_eq!(values(loop_free.all())[25], 11821525310570525197);
+    assert_eq!(values(loop_free.connected())[25], 11768987500655142988);
+}
+
 #[test]
 fn curvature_at_one_hundred() {
     let result = counts(&Vertex::RIEMANN, 100).unwrap();
@@ -177,8 +194,8 @@ fn scalar_at_one_hundred() {
     let result = counts_with_threads(&Vertex::SCALAR, 100, threads).unwrap();
     assert_eq!(
         result.all()[100].to_string(),
-        "2126569106445824466359205679455425424875369017387602388579219412819116640441250\
-         5545938695579097462474974517586474446647281901037101813183815989"
+        "21265691064458244663592056794554248753690173876023885792194128191166404412505545\
+         938695579097462474974517586474446647281901037101813183815989"
     );
     assert_eq!(
         result.connected()[100].to_string(),

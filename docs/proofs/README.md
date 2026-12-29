@@ -51,6 +51,7 @@ proofs were unfinished at the checkpoint.
 | Exact Ising pentagons, gauges and defect powers | [Ising](ising.md) | [Ising](../../lean/Canon/Ising.lean) · `Ising.pentagon`, `corruption`, `indicator_invariant`, `million`, `no_dimension` |
 | Quartic graphs, rational curvature bases and ordinary reductions | [Quartic atlas](quartic.md) | [Quartic](../../lean/Canon/Quartic.lean) · `Quartic.extensions_exact`, `Quartic.Tensor.tensor_inverse`, `Quartic.normal_form`, `Quartic.reduction_exact`, `Quartic.verifyBasis_iff`, `Quartic.Ordinary.verify_exact`, `Quartic.Certificate.accepted` |
 | Exact counts, intermediate bounds and checked conversion | [Digit arithmetic](order.md) | [Order](../../lean/Canon/Order.lean) · `add_spec`, `product_spec`, `div_fits` · [OrderOps](../../lean/Canon/OrderOps.lean) · `fused_loop_spec`, `divRem_spec`, `multiply_spec`, `less_iff`, `checkedSub_spec`, `narrow_spec` |
+| Character after imposing loop and parallel-edge symmetries | [Edge symmetries](quartic-character.md) | [Character](../../lean/Canon/Quartic/Character.lean) · `Character.transport`, `diagonal_invariants`, `cycle_trace` |
 
 See the [handoff](../handoff.md) for the limits of these results.
 
