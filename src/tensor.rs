@@ -9,9 +9,28 @@
 //! notation, its sign, a route to it and all symmetries that remain. The
 //! sign is zero exactly if these rules alone make the monomial vanish.
 //!
-//! [`Space`] takes the numeric form also used by `tensor-v1` files.
-//! [`Space::certify`] returns evidence that a reader can check against it.
+//! [`Algebra`] accepts and prints ordinary notation. [`Space`] takes the
+//! numeric form also used by `tensor-v1` files. [`Space::certify`] returns
+//! evidence that a reader can check against that file.
+//!
+//! ```
+//! use canonicalisation::Sign;
+//! use canonicalisation::tensor::{Algebra, Grade, Metric, symmetry};
+//!
+//! let mut algebra = Algebra::new();
+//! algebra.index_type("V", Metric::Symmetric)?;
+//! algebra.tensor("F", &["V", "V"], symmetry::antisymmetric(2), Grade::Even)?;
+//! algebra.tensor("p", &["V"], Vec::new(), Grade::Even)?;
+//!
+//! let term = algebra.canonicalise("p(b) F(b, a) F(a, c) p(c)", 1_000)?;
+//! assert_eq!(term.to_string(), "-F(d0, d1) F(d0, d2) p(d1) p(d2)");
+//!
+//! let term = algebra.canonicalise("F(a, b) p(a) p(b)", 1_000)?;
+//! assert_eq!(term.sign(), Sign::Zero);
+//! # Ok::<(), canonicalisation::tensor::TensorError>(())
+//! ```
 
+mod algebra;
 mod compile;
 mod group;
 mod protocol;
@@ -27,6 +46,7 @@ use crate::{PermutationDomain, validate_permutation};
 
 use group::SlotGroup;
 
+pub use algebra::{Algebra, Term};
 pub use compile::{Compiled, Layout};
 pub use protocol::{Document, parse_document, write_answer, write_document};
 pub use solve::{Canonical, Certified, Method, Symmetry, Transport};
@@ -215,6 +235,8 @@ pub enum TensorError {
         /// How often it occurs.
         count: usize,
     },
+    /// A product or name given to [`Algebra`] could not be understood.
+    Notation(String),
     /// The compiled action has more than [`MAX_ACTION_ENTRIES`] entries.
     TooLarge,
     /// The search failed or exceeded its budget.
@@ -254,6 +276,7 @@ impl fmt::Display for TensorError {
             Self::Occurrences { label, count } => {
                 write!(f, "label {label} occurs {count} times instead of once")
             }
+            Self::Notation(message) => f.write_str(message),
             Self::TooLarge => write!(
                 f,
                 "the compiled action has more than {MAX_ACTION_ENTRIES} entries"
