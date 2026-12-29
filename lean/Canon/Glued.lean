@@ -1,1 +1,1 @@
-import Canon.Glued.Signs
+import Canon.Glued.Literal
