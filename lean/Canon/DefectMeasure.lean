@@ -161,25 +161,26 @@ theorem post_live {i j k : Nat} {p : Bool} {v : Wave A}
 
 /-- A model of squared norm. Over the complex numbers take the sum
 of squared moduli over a finite register. Probes are signed permutations. -/
-structure Mass (B : Type v) [Lean.Grind.CommRing B] where
+structure Mass (n : Nat) (B : Type v) [Lean.Grind.CommRing B] where
   value : Wave A → B
   half : B
   twice : 2 * half = 1
   signed : ∀ s v, value (scale (sign s) v) = value v
-  probe_preserves : ∀ i j v, value (probe w i j v) = value v
+  probe_preserves : ∀ i j, i < n → j < n → ∀ v, value (probe w i j v) = value v
   parallelogram : ∀ v u, value (add v u) + value (add v (scale (-1) u)) = 2 * (value v + value u)
 
 /-- For each requested outcome, twice its projection has twice the mass.
 Dividing by four gives probability exactly one half. -/
-theorem half_mass {B : Type v} [Lean.Grind.CommRing B] (norm : Mass w B)
+theorem half_mass {B : Type v} [Lean.Grind.CommRing B] {n : Nat} (norm : Mass w n B)
     {i j k : Nat} {p : Bool} {v : Wave A}
+    (hi : i < n) (hj : j < n) (hk : k < n)
     (ij : i ≠ j) (ik : i ≠ k) (kj : k ≠ j)
     (e : Eigen w i k p v) (m : Bool) :
     norm.value (post w i j m v) = 2 * norm.value v := by
   have inv := congrArg norm.value (branches w ij ik kj e m)
-  rw [norm.probe_preserves, norm.signed] at inv
+  rw [norm.probe_preserves _ _ hi hk, norm.signed] at inv
   have h := norm.parallelogram v (scale (sign m) (probe w i j v))
-  rw [norm.signed, norm.probe_preserves, scale_scale,
+  rw [norm.signed, norm.probe_preserves _ _ hi hj, scale_scale,
     show (-1 : A) * sign m = sign (!m) by rw [sign_not]; grind] at h
   unfold post at *
   rw [← inv] at h
