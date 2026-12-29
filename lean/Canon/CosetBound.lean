@@ -72,6 +72,22 @@ theorem check_iff : check D x b = true ↔ ∀ i,
   simp only [check, List.all_eq_true, List.mem_finRange, forall_const, decide_eq_true_eq,
     List.min?_eq_some_iff]
 
+private def minimumAt (D : List (SignedPerm n m)) (x : Words n m) (i : Fin n) : Fin m :=
+  (candidates D x i).min?.getD (readWord x.property i)
+
+def compute (D : List (SignedPerm n m)) (x : Words n m) : Words n m :=
+  ⟨tabulate (minimumAt D x), tabulate_valid _⟩
+
+theorem compute_checked (D : List (SignedPerm n m)) (x : Words n m) :
+    check D x (compute D x) = true := by
+  apply List.all_eq_true.mpr
+  intro i _
+  apply decide_eq_true
+  have ne : candidates D x i ≠ [] :=
+    List.ne_nil_of_mem ((mem_candidates i (readWord x.property i)).mpr
+      ⟨_, _, .one, .one, rfl⟩)
+  simp only [compute, read_tabulate, minimumAt, List.min?_eq_some_min ne, Option.getD_some]
+
 private theorem lex_of_pointwise {u v : Fin n → Fin m} (le : ∀ i, u i ≤ v i) :
     tabulate u ≤ tabulate v := by
   induction n with

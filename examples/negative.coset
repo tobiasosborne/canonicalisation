@@ -1,0 +1,11 @@
+coset-v1
+group program 0 strong 1 1 levels 1
+0 1 1 0 0
+fixers 0
+stabiliser program 0 strong 0 levels 0
+result - 0 1
+transporter - 1 0 0 1
+search 3
+split 2 0 1 0
+prune
+leaf

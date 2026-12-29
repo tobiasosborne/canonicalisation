@@ -171,3 +171,110 @@ list, so $th=k^{-1}ju_0$. Closure under inverse and products proves the
 required factorisation (`Covered.sound`). No equality of intermediate
 words, no assumption of positive sign and no trust in the edge that
 suggested $k$ is needed. QED.
+
+## From a compact proof to the original action
+
+**Given** a parsed `Problem` and a typed [compact proof](../../lean/Canon/CompactCoset.lean).
+**Claim.** `CompactCoset.check_verified` proves
+[`CosetCheck.Verified`](../../lean/Canon/CosetCheck.lean) for every
+accepted pair. The conclusion includes `Canonical` on the caller's
+original signed reachability relation, all transports, equality of the
+**submitted** fixer subgroup with the full unsigned stabiliser, a zero
+criterion, both group orders and the unsigned orbit count.
+
+**⟨1⟩1. Establish the groups.** Validate the caller's word and
+generators by [`validInput_iff`](action.md). Use the
+[signed embedding](embedding.md) with its two sign points. Apply
+`certify_valid` to the input generators and the submitted fixers $U$.
+Reification of each push and pull by `Array.ofFn` agrees at every
+index by `getElem_ofFn`, hence preserves signed elements
+(`materialize_eq`). This discharges the normalisation premise.
+
+**⟨1⟩2. Elaborate the preorder table.**
+
+> **⟨2⟩1.** Assign the root transport $1$ and explicit child transports
+> $tr_j^{-1}$. On an edge from child $p$ with fixer $k$, find the
+> child whose point is $p^{t^{-1}kt}$ and propose a transfer from $p$.
+> Insert a prune for each remaining child. For all prunes compute
+> the independent minimum (`compute_checked`). Output the split last.
+> Recursion shortens the chain suffix. Each step reads a node or fails.
+> Reject leftovers, bad child indices, repeated targets, and reuse
+> outside the earlier keys at the same depth.
+>
+> **⟨2⟩2.** No correctness of that elaboration is assumed. The
+> [row verifier](coset.md) independently checks the derived rows,
+> including the strict comparison, **all** children of each split and
+> the transfer rule above. By ⟨1⟩1 and `bound_valid`, `Coset.verify_exact`
+> gives a least image and its complete transporter coset, with retained
+> list $R$ generating the true input stabiliser. QED.
+
+**⟨1⟩3.** Sift each submitted fixer through the input chain and check
+fixation directly. Thus $⟨U⟩$ lies in the true stabiliser. Sift every
+element of $R$ through the second chain. By ⟨1⟩1 and ⟨1⟩2 the reverse
+inclusion follows. Substitute group equality in the transporter and
+stabiliser conclusions (`confirm_exact`). Reject any sign differing
+from `resultSign` for $U$ and the submitted transporter.
+
+**⟨1⟩4.** By `Exact.signs` and `Exact.zero_iff`, the result gives
+precisely the attainable bits at the minimum and detects every odd
+stabiliser. Use `Embedding.signed_orbit_iff` and `decode_step` to
+translate both the minimum inequality and the signed fibre to
+`Canonical` (`CosetCheck.canonical`). Hence any accepted orbit-v1
+certificate gives the same answer (`Verified.agree`).
+
+**⟨1⟩5. Count without enumerating the word orbit at runtime.**
+
+> **⟨2⟩1.** `Valid.order_exact` gives the two chain products $M,N$,
+> the latter for the full stabiliser by ⟨1⟩3. It contains identity,
+> so $N>0$.
+>
+> **⟨2⟩2.** In the proof only, search the unsigned orbit with capacity
+> $M$. A failure would give more than $M$ distinct images within the
+> list obtained by acting with all $M$ elements, impossible. As in the
+> chain proof, successful discovery gives a transversal. By
+> `Transversal.order_mul` and uniqueness of order,
+> $M=|x^H|N$. Apply `Nat.mul_div_cancel` and `Transversal.orbit_order`
+> (`CosetCheck.orbit_order`). QED.
+
+**⟨1⟩6.** Combine ⟨1⟩1–5 by `finish_verified` and
+`CompactCoset.check_verified`. QED.
+
+### Existence and boundaries
+
+**Claim.** Every valid signed problem has an accepted **explicit**
+certificate (`solve_complete`). The reference solver succeeds iff
+the input is valid (`solve_iff`).
+
+**⟨1⟩1.** Build a chain on all tagged points, with their count as the
+point budget. The points cover the domain and distinguish identity by
+`Embedding.fixes_points`, so `build_complete` applies.
+
+**⟨1⟩2.** Apply `produce_complete` to ⟨1⟩1, taking the replay output
+itself for $U$. Repeat ⟨1⟩1 on $U$. Every generator in $U$ fixes the
+input by `verify_certified` and belongs to its own subgroup, hence
+`confirm_of_replay` succeeds.
+
+**⟨1⟩3.** Both chains pass `validate_iff`. The reference chooses
+`resultSign` directly, so `checkExplicit` succeeds. Invalid inputs
+fail its initial guard. This proves the claims and `explicit_verified`
+gives the same result contract. QED.
+
+This existence proof uses explicit levels and rows. Compact wire production
+and resource budgets in Rust are tested separately. The soundness theorem
+for compact acceptance starts with typed data. Tokenisation, file I/O,
+native execution, orchestration and the correspondence of Rust to these
+definitions remain outside the theorems.
+
+### Hand replay
+
+For [negative.action](../../examples/negative.action) the
+[proof](../../examples/negative.coset) uses generator 1 in the program
+table and generator 0 in the active prefix. The orbit of base 0 is
+$[0,1]$. The two corrections are identities. The first child gives
+$[1,0]>[0,1]$ and is pruned. The second gives the claimed image with
+negative sign and trivial stabiliser. Removing the second child would
+require pruning a tied bound, which fails.
+
+```sh
+lean/.lake/build/bin/canon-check examples/negative.action examples/negative.coset
+```

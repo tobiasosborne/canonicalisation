@@ -5,6 +5,7 @@ import Canon.ChainProof
 import Canon.Composition
 import Canon.Coset
 import Canon.CosetBound
+import Canon.CosetProtocol
 import Canon.CycleSymmetry
 import Canon.Cyclic
 import Canon.Embedding

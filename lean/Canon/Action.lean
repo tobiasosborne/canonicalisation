@@ -22,11 +22,11 @@ def Generator.Valid (g : Generator) (n m : Nat) : Prop :=
   g.positions.Perm (List.range n) ∧ g.labels.Perm (List.range m)
 
 -- Guard the sort and allocate only by the length of the supplied table.
-private def checkPerm (k : Nat) (xs : List Nat) : Bool :=
+def checkPerm (k : Nat) (xs : List Nat) : Bool :=
   let len := xs.length
   len == k && xs.mergeSort == List.range len
 
-private theorem checkPerm_iff {k : Nat} {xs : List Nat} :
+theorem checkPerm_iff {k : Nat} {xs : List Nat} :
     checkPerm k xs = true ↔ xs.Perm (List.range k) := by
   have perm := List.mergeSort_perm xs (fun a b => decide (a ≤ b))
   simp only [checkPerm, Bool.and_eq_true, beq_iff_eq]
