@@ -349,6 +349,10 @@ impl Scalar for Surd {
     }
 
     fn try_mul(&self, rhs: &Self) -> Result<Self, ScalarError> {
+        // Most F-symbols are signs, so rational products are the common case.
+        if self.radical.numerator == 0 && rhs.radical.numerator == 0 {
+            return Ok(self.rational.try_mul(&rhs.rational)?.into());
+        }
         let radicals = self
             .radical
             .try_mul(&rhs.radical)?

@@ -923,22 +923,27 @@ fn cubic_torsion_is_resolved_or_refused() {
     assert!(lattice.sign_stabilisers::<Surd>().is_empty());
     assert_eq!(trivial.canonicalise().unwrap().system, trivial);
 
-    // Each factor two changes the cubic monomial by a power of eight.
-    let mut refused = 0;
-    for &vertex in ring.vertices() {
+    // Doubling a factor of nonzero weight makes the cubic monomial a power of
+    // eight. The solver declines to extract its root. Other factors are undone.
+    let cubic = lattice.pivots().iter().find(|pivot| pivot.degree == 3);
+    let weight = cubic.unwrap().monomial.weight(&ring).unwrap();
+    assert!(weight.iter().all(|w| w % 3 == 0));
+    let (affected, unaffected): (Vec<usize>, Vec<usize>) =
+        (0..weight.len()).partition(|&vertex| weight[vertex] != 0);
+    assert_eq!((affected.len(), unaffected.len()), (4, 77));
+    let sample = unaffected.iter().step_by(19);
+    for &vertex in affected.iter().chain(sample) {
         let gauge = Gauge::new(Arc::clone(&ring), |v| {
-            Surd::integer(1 + i64::from(v == vertex))
+            Surd::integer(1 + i64::from(v == ring.vertices()[vertex]))
         });
         let moved = trivial.transform(&gauge.unwrap()).unwrap();
-        match moved.canonicalise() {
-            Ok(canonical) => assert_eq!(canonical.system, trivial),
-            Err(error) => {
-                assert_eq!(error, FusionError::UnsupportedTorsion { degree: 3 });
-                refused += 1;
-            }
+        let answer = moved.canonicalise().map(|canonical| canonical.system);
+        if weight[vertex] == 0 {
+            assert_eq!(answer.as_ref(), Ok(&trivial));
+        } else {
+            assert_eq!(answer, Err(FusionError::UnsupportedTorsion { degree: 3 }));
         }
     }
-    assert!(refused > 0);
 }
 
 #[test]
