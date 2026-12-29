@@ -13,13 +13,23 @@ python3 benches/stability.py --case parallel-four --case loops-and-parallels \
   --artifacts target/stability > target/stability.csv
 ```
 
-Omit `--case` to select all five Traces fixtures. Repeat `--operation` to
+Omit `--case` to select all six Traces fixtures. Repeat `--operation` to
 select from `graph`, `cover`, `cover-check`, `glued`, and `glued-check`. A replay
 selection includes its producer. `--colouring full` or `--colouring cut`
 limits the graph operations. Glued export covers both orders in one row.
 The degree-16 ring is outside the glued scope. The larger cases can be slow
 even within supported degrees. For a debug smoke run, omit `--release` from
 the build and add `--rust-bin-dir target/debug --producer-only` to the harness.
+
+For a matched external reference, add `--dreadnaut /path/to/dreadnaut`
+using the [Traces setup](glued_reference.md). This adds a Traces run on
+each graph with canonical labelling enabled. Its input is a dreadnaut
+script on standard input. The harness verifies the returned permutation
+against the printed adjacency rows and checks every generator. SymPy
+computes the order on flags, which determine the vertex permutation.
+The three graph algorithms can choose different
+canonical representatives. Traces prints its representative, while
+`canon-sparse --graph` gives the map needed to reconstruct it.
 
 Input generation and validation run outside the timed processes. Both graph
 producers use the same DIMACS file and must match the pinned fixture order.

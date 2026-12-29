@@ -2,6 +2,7 @@
 """Measure quartic flag labelling, certificate production and replay on Linux."""
 
 import argparse
+from contextlib import nullcontext
 import csv
 from math import factorial, isfinite
 import os
@@ -14,7 +15,8 @@ import tempfile
 import time
 
 from frontier import Graph
-from glued_reference import FIXTURES, FlagGraph, flag_image
+from frontier_reference import traces_generators
+from glued_reference import FIXTURES, FlagGraph, flag_image, group_order
 
 ROOT = Path(__file__).resolve().parents[1]
 OPERATIONS = ('graph', 'cover', 'cover-check', 'glued', 'glued-check')
@@ -51,15 +53,16 @@ def reap(process, seconds):
         signal.setitimer(signal.ITIMER_REAL, 0)
 
 
-def measure(command, output, timeout):
+def measure(command, output, timeout, source=None):
     """Measure one process invocation, with GNU time for its post-exec RSS."""
     error = output.with_suffix('.stderr')
     rss = output.with_suffix('.rss')
     wrapped = ['/usr/bin/time', '-q', '-f', '%M', '-o', rss, *command]
     result = {}
-    with output.open('wb') as stdout, error.open('wb') as stderr:
+    input_file = source.open('rb') if source else nullcontext(subprocess.DEVNULL)
+    with input_file as stdin, output.open('wb') as stdout, error.open('wb') as stderr:
         start = time.perf_counter_ns()
-        process = subprocess.Popen(wrapped, stdin=subprocess.DEVNULL, stdout=stdout,
+        process = subprocess.Popen(wrapped, stdin=stdin, stdout=stdout,
                                    stderr=stderr, start_new_session=True)
         try:
             try:
@@ -144,6 +147,30 @@ def check_group_order(generators, degree, expected):
                     raise ValidationLimit('more than 4096 generators at one stabiliser level')
         generators = stabiliser - {identity}
     require(order == expected, f'generated group order {order} differs from fixture order')
+
+
+def check_traces(flag, path, row):
+    """Verify Traces' canonical-to-input permutation and all printed rows."""
+    data = path.read_text(encoding='ascii')
+    generators, _ = traces_generators(flag, data)
+    n = len(flag.colours)
+    order = flag.case.expected[int(flag.marked)]
+    images = [flag_image(flag, g) for g in generators]
+    require(group_order(images) == order, 'unexpected order of the Traces generators')
+    lines = data.splitlines()
+    labels = list(map(int, lines[-n - 1].split()))
+    require(sorted(labels) == list(range(n)), 'invalid Traces labelling')
+    colours = flag.colours
+    require([colours[i] for i in labels] == sorted(colours), 'unexpected Traces colour order')
+    adjacency = flag.adjacency()
+    for i, line in enumerate(lines[-n:]):
+        v, _, neighbours = line.partition(':')
+        require(int(v) == i and neighbours.endswith(';'), 'malformed Traces row')
+        images = list(map(int, neighbours[:-1].split()))
+        require(all(0 <= j < n for j in images)
+                and sorted(labels[j] for j in images) == sorted(adjacency[labels[i]]),
+                f'Traces transport does not give representative row {i}')
+    row.update(order=order, generators=len(generators))
 
 
 def check_graph(flag, path, covered, row):
@@ -272,7 +299,8 @@ def run_sample(args, case, sample, directory, writer):
         if not os.access(command[0], os.X_OK) or not command[0].is_file():
             row.update(status='missing', detail=str(command[0]))
         else:
-            row.update(measure(command, output, args.timeout))
+            row.update(measure(command, output, args.timeout,
+                               instance if operation == 'traces' else None))
             if row['status'] == 'ok' and validate:
                 try:
                     validate(output, row)
@@ -296,7 +324,7 @@ def run_sample(args, case, sample, directory, writer):
             record(operation, colouring, status='blocked', detail=produced['status'])
 
     for colouring in args.colouring:
-        if not args.operation.intersection(('graph', 'cover', 'cover-check')):
+        if not args.operation.intersection(('graph', 'cover', 'cover-check', 'traces')):
             break
         graph_dir = directory / colouring
         graph_dir.mkdir(parents=True)
@@ -304,6 +332,11 @@ def run_sample(args, case, sample, directory, writer):
         edges = tuple((u, v) for u, adj in enumerate(flag.adjacency()) for v in adj if u < v)
         source = graph_dir / 'input.dimacs'
         source.write_text(Graph(flag.name, flag.colours, edges).dimacs(), encoding='ascii')
+        if 'traces' in args.operation:
+            request = graph_dir / 'input.dre'
+            request.write_bytes(flag.request(canonical=True))
+            run('traces', colouring, [args.dreadnaut], request,
+                validate=lambda out, row: check_traces(flag, out, row))
         if 'graph' in args.operation:
             run('graph', colouring, [args.rust_bin_dir / 'canon-sparse', '--graph', source], source,
                 validate=lambda out, row: check_graph(flag, out, False, row))
@@ -346,6 +379,8 @@ def main():
     parser.add_argument('--max-nodes', type=int, default=10_000, help='cover refinement-node budget')
     parser.add_argument('--producer-only', action='store_true', help='omit Lean replay for smoke tests')
     parser.add_argument('--rust-bin-dir', type=Path, default=ROOT / 'target/release')
+    parser.add_argument('--dreadnaut', type=Path,
+                        help='also run Traces with canonical labelling on the same graphs')
     lean_bin = ROOT / 'lean/.lake/build/bin'
     parser.add_argument('--cover-checker', type=Path, default=lean_bin / 'canon-sparse-cover-check')
     parser.add_argument('--glued-checker', type=Path, default=lean_bin / 'canon-glued-check')
@@ -354,6 +389,9 @@ def main():
     if args.repeat < 1 or args.max_nodes < 0 or not isfinite(args.timeout) or args.timeout <= 0:
         parser.error('expected a positive repeat and finite positive timeout, and nonnegative max-nodes')
     args.operation = set(args.operation or OPERATIONS)
+    if args.dreadnaut:
+        args.dreadnaut = args.dreadnaut.resolve()
+        args.operation.add('traces')
     if args.producer_only:
         args.operation.difference_update(('cover-check', 'glued-check'))
         if not args.operation:

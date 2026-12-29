@@ -44,6 +44,7 @@ FIXTURES = (
     Case("parallel-four", (4, 5, 6, 7, 0, 1, 2, 3), 1, (48, 24, 24)),
     Case("loops-and-parallels", (1, 0, 6, 7, 5, 4, 2, 3), 1, (16, 8, 2)),
     Case("double-ring-3", double_ring(3), 1, (6 * 2**3, 2 * 2**3, 8)),
+    Case("double-ring-8", double_ring(8), 4, (16 * 2**8, 2 * 2**8, 8)),
     Case("double-ring-16", double_ring(16), 8, (32 * 2**16, 2 * 2**16, 8)),
     Case("double-loops-12", tuple(i ^ 1 for i in range(48)), 6,
          (8**12 * factorial(12), 8**12 * factorial(6)**2, 1)),
@@ -70,12 +71,13 @@ class FlagGraph:
         blocks = [range(n + 4 * v, n + 4 * (v + 1)) for v in range(n)]
         return blocks + [(i // 4, n + j) for i, j in enumerate(self.case.mate)]
 
-    def request(self):
+    def request(self, *, canonical=False):
         script = dreadnaut(self)
         options = " -m c x\n"
         if options not in script:
             raise ValueError("unexpected Traces options in frontier helper")
-        return script.replace(options, " -m -c x\n", 1).encode("ascii")
+        command = " -m c x b\n" if canonical else " -m -c x\n"
+        return script.replace(options, command, 1).encode("ascii")
 
 
 def flag_image(graph, generator):

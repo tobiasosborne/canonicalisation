@@ -52,6 +52,7 @@ The fixed cases also check the following independently known orders.
 | parallel-four | 1 | 48 | 24 | 1 |
 | loops-and-parallels | 1 | 16 | 8 | 4 |
 | double-ring-3 | 1 | 48 | 16 | 2 |
+| double-ring-8 | 4 | 4,096 | 512 | 64 |
 | double-ring-16 | 8 | 2,097,152 | 131,072 | 16,384 |
 | double-loops-12 | 6 | 32,916,739,307,706,777,600 | 35,624,176,739,942,400 | 35,624,176,739,942,400 |
 
@@ -72,3 +73,7 @@ outside the process timings. Traces is asked for automorphism generators
 with canonical labelling disabled. The comparison covers group generation
 for one given closed graph. Coefficient algebra, transport, gluing search
 and certificate replay are outside its scope.
+
+For a comparison that also requests a canonical labelling, pass
+`--dreadnaut` to the [joint harness](stability.md). It uses the same
+timing wrapper for the Rust and Traces processes.
