@@ -79,6 +79,59 @@ theorem total_const [Listed α] (c : Int) : total (fun _ : α => c) = c * card �
 theorem total_zero [Listed α] : total (fun _ : α => 0) = 0 := by
   rw [total_const, Int.zero_mul]
 
+/-! ## Products -/
+
+/-- The product of the values of a function on a finite type. -/
+noncomputable def product [h : Listed α] (f : α → Int) : Int :=
+  ((Classical.choose h.exists_list).map f).foldr (· * ·) 1
+
+private theorem perm_product {xs ys : List Int} (p : xs.Perm ys) :
+    xs.foldr (· * ·) 1 = ys.foldr (· * ·) 1 := by
+  induction p with
+  | nil => rfl
+  | cons x _ ih => simp [ih]
+  | swap x y l => simp only [List.foldr_cons, Int.mul_left_comm]
+  | trans _ _ a b => exact a.trans b
+
+theorem product_list [h : Listed α] {l : List α} (nodup : l.Nodup) (mem : ∀ x, x ∈ l)
+    (f : α → Int) : product f = (l.map f).foldr (· * ·) 1 := by
+  have spec := Classical.choose_spec h.exists_list
+  exact perm_product (((List.perm_ext_iff_of_nodup spec.1 nodup).mpr
+    fun x => iff_of_true (spec.2 x) (mem x)).map f)
+
+theorem product_congr [Listed α] {f g : α → Int} (h : ∀ x, f x = g x) : product f = product g :=
+  congrArg product (funext h)
+
+/-- Absorb a sum over one factor of a product. -/
+theorem total_product [Listed α] [Listed β] (a : α) (weight : β → Int) (f : β → α → Int)
+    (g : α → Int) (off : ∀ y x, x ≠ a → f y x = g x)
+    (at_a : (total fun y => weight y * f y a) = g a) :
+    (total fun y => weight y * product (f y)) = product g := by
+  classical
+  obtain ⟨l, nodup, mem⟩ := ‹Listed α›
+  have split : ∀ (l : List α), l.Nodup → ∀ h : α → Int, a ∈ l →
+      (l.map h).foldr (· * ·) 1 = h a * ((l.filter (· ≠ a)).map h).foldr (· * ·) 1 := by
+    intro l nodup h mem
+    induction l with
+    | nil => cases mem
+    | cons x l ih =>
+      rw [List.nodup_cons] at nodup
+      by_cases e : x = a
+      · subst e
+        have : l.filter (· ≠ x) = l := List.filter_eq_self.mpr fun y hy => by
+          simp only [ne_eq, decide_not, Bool.not_eq_eq_eq_not, Bool.not_true, decide_eq_false_iff_not]
+          exact fun e => nodup.1 (e ▸ hy)
+        simp only [List.map_cons, List.foldr_cons]
+        rw [List.filter_cons_of_neg (by simp), this]
+      · rw [List.filter_cons_of_pos (by simpa using e)]
+        simp only [List.map_cons, List.foldr_cons]
+        rw [ih nodup.2 ((List.mem_cons.mp mem).resolve_left (Ne.symm e)), Int.mul_left_comm]
+  have rest (y : β) : (l.filter (· ≠ a)).map (f y) = (l.filter (· ≠ a)).map g :=
+    List.map_congr_left fun x hx => off y x (by simpa using (List.mem_filter.mp hx).2)
+  rw [product_list nodup mem, split l nodup g (mem a), ← at_a, ← total_mul_right]
+  refine total_congr fun y => ?_
+  rw [product_list nodup mem, split l nodup (f y) (mem a), rest, Int.mul_assoc]
+
 /-! ## Finite types -/
 
 /-- A type that embeds in a listed type is listed. -/
@@ -188,6 +241,25 @@ theorem total_bij [Listed α] [Listed β] (e : Bij α β) (f : β → Int) :
   obtain ⟨l, nodup, mem⟩ := ‹Listed α›
   rw [total_list nodup mem, total_list (nodup.map e fun _ _ ne h => ne (e.inj h))
     fun y => List.mem_map.mpr ⟨e.inv y, mem _, e.right y⟩, List.map_map]
+  rfl
+
+theorem product_bij [Listed α] [Listed β] (e : Bij α β) (f : β → Int) :
+    product (fun x => f (e x)) = product f := by
+  obtain ⟨l, nodup, mem⟩ := ‹Listed α›
+  rw [product_list nodup mem, product_list (nodup.map e fun _ _ ne h => ne (e.inj h))
+    fun y => List.mem_map.mpr ⟨e.inv y, mem _, e.right y⟩, List.map_map]
+  rfl
+
+theorem product_option [Listed α] (f : Option α → Int) :
+    product f = f none * product fun a => f (some a) := by
+  obtain ⟨l, nodup, mem⟩ := ‹Listed α›
+  rw [product_list nodup mem, product_list (l := none :: l.map some)
+    (List.nodup_cons.mpr ⟨by simp, nodup.map _ fun _ _ ne h => ne (Option.some.inj h)⟩)
+    (fun x => by cases x <;> simp [mem]), List.map_cons, List.map_map]
+  rfl
+
+theorem product_empty (f : Empty → Int) : product f = 1 := by
+  rw [product_list (l := []) .nil nofun]
   rfl
 
 theorem card_bij [Listed α] [Listed β] (e : Bij α β) : card α = card β := total_bij e fun _ => 1
