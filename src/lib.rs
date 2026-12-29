@@ -9,6 +9,8 @@ pub mod blocks;
 pub mod category;
 pub mod coset;
 pub mod crossed;
+pub mod defect;
+pub mod fibonacci;
 pub mod fusion;
 pub mod group;
 pub mod network;

@@ -16,6 +16,8 @@ import Canon.Crossed
 import Canon.CrossedGauge
 import Canon.CrossedGauging
 import Canon.CycleSymmetry
+import Canon.DefectBorn
+import Canon.DefectSector
 import Canon.Cyclic
 import Canon.Elimination
 import Canon.Embedding
