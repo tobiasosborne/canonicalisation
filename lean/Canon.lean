@@ -38,6 +38,7 @@ import Canon.PairProtocol
 import Canon.PairVerify
 import Canon.Paired
 import Canon.Partitions
+import Canon.PhaseCheck
 import Canon.Pointed
 import Canon.ProduceCoset
 import Canon.Protocol

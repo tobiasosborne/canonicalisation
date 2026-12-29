@@ -159,3 +159,53 @@ flattening, Rust phase arithmetic and sparse elimination are tested Rust
 implementation boundaries. The internal-Hom interpretation uses the stated
 split semisimple hypothesis. Lean formalises the support and structure
 coefficients.
+
+## Replay Rust witnesses in Lean
+
+[PhaseCheck](../../lean/Canon/PhaseCheck.lean) ·
+[Reader](../../lean/PointedReplay.lean) ·
+[Round trip and mutations](../../tests/pointed_replay.py)
+
+~~~sh
+(cd lean && lake build Canon.PhaseCheck)
+cargo run --quiet --locked --example pointed -- --replay \
+  | (cd lean && lake env lean --run PointedReplay.lean)
+python3 tests/pointed_replay.py
+~~~
+
+The example emits four LF-terminated rows in this order.
+
+| Tag | Entries | Meaning |
+|---|---:|---|
+| klein | 16 integers | Cycle separating the trivial and anticommuting factors |
+| sign | 2 fractions | Arrow gauge for the projective sign on $C_2$ |
+| point | 8 integers | Obstruction to the odd layer on one object |
+| regular | 8 fractions | Composition for the same layer on the regular action |
+
+Use one space between tokens. A fraction is an unsigned numerator and
+positive denominator separated by a slash, with numerator strictly less
+than denominator. The finite groups, ordering, actions and target phases
+are defined independently in Lean and never supplied by the Rust witness.
+
+**Assume** an integer matrix $D$, full distinct coordinate enumerations
+and a right side $b$ in a decidable additive group.
+**Claim** The two typed replay rules are sound. Over a divisible group
+one of them always has evidence. Acceptance of the four rows after decoding
+establishes the stated four assertions over rational turns.
+
+**⟨1⟩1.** The gauge test ranges over every row, so acceptance is exactly
+$Dx=b$ (*gauge_iff*). The obstruction test ranges over every column and
+checks the pairing, so acceptance is exactly $zD=0$, $zb\ne0$
+(*obstruction_iff*). These are exclusive by the transpose identity
+(*excludes*) and exhaustive by the constructive torus theorem (*complete*).
+
+**⟨1⟩2.** The instantiations check lengths against the coordinate lists,
+read by index, and enforce the unit slots of both proposed gauges.
+The four conclusions follow by ⟨1⟩1 and the face identities of ⟨1⟩3 in
+the reduction above (*klein_sound*, *sign_sound*, *point_sound*,
+*regular_sound*). QED.
+
+The command runs compiled Lean definitions. Parsing and process execution
+are outside the soundness proof. The generic typed replay rules work on any
+matrix of the indicated form. This text interface only accepts the four
+worked examples.

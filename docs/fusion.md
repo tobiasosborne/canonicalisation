@@ -8,7 +8,7 @@ $$
 \sigma^2=1+\psi .
 $$
 
-A pair of defects thus shares one yes-or-no question. A million of them span a
+A pair of defects thus shares one yes-or-no question. With total charge fixed to the vacuum, a million of them span a
 space of dimension $2^{499999}$. This page follows the defect from its
 fusion rules to its gauge class with every number held in
 $\mathbb Q(\sqrt2)$.

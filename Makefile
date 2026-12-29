@@ -9,9 +9,9 @@ CHECKER := lean/.lake/build/bin/canon-check
 REFERENCE := lean/.lake/build/bin/canon-reference
 BLOCK_REFERENCE := lean/.lake/build/bin/canon-block-reference
 
-.PHONY: check build rust lean rust-test audit replay roundtrip coset-check block-check paired-check open-check network-check fusion-check quartic-check atlas-check demo book
+.PHONY: check build rust lean rust-test audit replay roundtrip coset-check block-check paired-check open-check network-check fusion-check pointed-check quartic-check atlas-check demo book
 
-check: rust-test audit roundtrip coset-check block-check paired-check open-check network-check fusion-check quartic-check
+check: rust-test audit roundtrip coset-check block-check paired-check open-check network-check fusion-check pointed-check quartic-check
 
 build: rust lean
 
@@ -55,6 +55,9 @@ fusion-check:
 	@mkdir -p "$(CARGO_TARGET_DIR)/demo"
 	cargo run --quiet --locked --example fusion -- --tables > "$(CARGO_TARGET_DIR)/demo/fusion.tables"
 	python3 tests/fusion_oracle.py < "$(CARGO_TARGET_DIR)/demo/fusion.tables"
+
+pointed-check: lean
+	python3 tests/pointed_replay.py
 
 quartic-check:
 	cargo build --locked --example quartic_counts
