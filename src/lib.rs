@@ -5,7 +5,6 @@
 //! the input. A successful result includes discovery edges that replay the orbit.
 
 pub mod analysis;
-pub mod assembly;
 pub mod blocks;
 pub mod category;
 pub mod coset;
@@ -25,6 +24,7 @@ pub mod quartic_counts;
 pub mod tensor;
 pub mod transport;
 pub mod vector;
+pub mod wick;
 
 use std::cmp::Ordering;
 use std::collections::{HashSet, VecDeque};

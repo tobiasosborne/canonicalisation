@@ -14,7 +14,7 @@
 //! catalogue so that its coverage can be checked even for odd symmetries.
 //!
 //! ```
-//! use canonicalisation::assembly::assemble;
+//! use canonicalisation::wick::assemble;
 //! use canonicalisation::network::{Exchange, SlotGenerator};
 //! use canonicalisation::network::open::{OpenKind, PortType};
 //!
@@ -57,9 +57,9 @@ pub struct Split {
 /// canonical legs of the two indicated input classes.
 #[derive(Clone, Debug)]
 pub struct Cut {
-    /// Class index within the left catalogue.
+    /// Diagram index within the left catalogue.
     pub left: usize,
-    /// Class index within the right catalogue.
+    /// Diagram index within the right catalogue.
     pub right: usize,
     /// Matched legs in left-to-right order.
     pub pairs: Vec<(usize, usize)>,
@@ -77,13 +77,13 @@ pub struct Cut {
 
 /// A single unmarked diagram and its assembly history.
 #[derive(Clone, Debug)]
-pub struct Class {
+pub struct Diagram {
     piece: Piece,
     labelled: Order,
     cuts: Vec<Cut>,
 }
 
-impl Class {
+impl Diagram {
     /// The canonical wiring, full group, boundary image and kernel.
     pub fn piece(&self) -> &Piece {
         &self.piece
@@ -143,7 +143,7 @@ pub struct Stage {
     split: Option<Split>,
     factors: Vec<String>,
     placements: Order,
-    classes: Vec<Class>,
+    classes: Vec<Diagram>,
 }
 
 impl Stage {
@@ -164,7 +164,7 @@ impl Stage {
     }
 
     /// All classes, in increasing order of the canonical mate word.
-    pub fn classes(&self) -> &[Class] {
+    pub fn classes(&self) -> &[Diagram] {
         &self.classes
     }
 
@@ -180,11 +180,11 @@ impl Stage {
 
 /// A directed acyclic graph of stages, in dependency order.
 #[derive(Clone, Debug)]
-pub struct Assembly {
+pub struct Contractions {
     stages: Vec<Stage>,
 }
 
-impl Assembly {
+impl Contractions {
     /// The requested product and boundary.
     pub fn root(&self) -> &Stage {
         &self.stages[self.stages.len() - 1]
@@ -196,7 +196,7 @@ impl Assembly {
     }
 }
 
-type Classes = BTreeMap<Vec<usize>, Class>;
+type Classes = BTreeMap<Vec<usize>, Diagram>;
 
 /// Enumerate all contractions of `factors` with exactly `legs` unpaired slots.
 ///
@@ -222,7 +222,7 @@ pub fn assemble(
     factors: &[&str],
     legs: usize,
     node_budget: usize,
-) -> Result<Assembly, OpenError> {
+) -> Result<Contractions, OpenError> {
     // Check the whole vocabulary, including malformed unused declarations.
     OpenNetwork::new(kinds.to_vec(), &[], 0, &[])?;
     let names = kinds
@@ -256,7 +256,7 @@ pub fn assemble(
     } else {
         builder.stage(factors, Some(legs))?;
     }
-    Ok(Assembly {
+    Ok(Contractions {
         stages: builder.stages,
     })
 }
@@ -277,7 +277,7 @@ impl<'a> Builder<'a> {
             [] => {
                 let unit = OpenNetwork::new(vec![], &[], 0, &[])?;
                 let a = unit.analyse(Boundary::Free, self.budget)?;
-                (None, Order::one(), vec![Class::from_analysis(&a)?])
+                (None, Order::one(), vec![Diagram::from_analysis(&a)?])
             }
             [name] => (
                 None,
@@ -332,18 +332,18 @@ impl<'a> Builder<'a> {
     }
 }
 
-fn intern<'a>(all: &'a mut Classes, analysis: &OpenAnalysis) -> Result<&'a mut Class, OpenError> {
+fn intern<'a>(all: &'a mut Classes, analysis: &OpenAnalysis) -> Result<&'a mut Diagram, OpenError> {
     let key = analysis.canonical().word().to_vec();
     Ok(match all.entry(key) {
         std::collections::btree_map::Entry::Occupied(e) => e.into_mut(),
-        std::collections::btree_map::Entry::Vacant(e) => e.insert(Class::from_analysis(analysis)?),
+        std::collections::btree_map::Entry::Vacant(e) => e.insert(Diagram::from_analysis(analysis)?),
     })
 }
 
 fn join(
     all: &mut Classes,
-    (i, left): (usize, &Class),
-    (j, right): (usize, &Class),
+    (i, left): (usize, &Diagram),
+    (j, right): (usize, &Diagram),
     target: Option<usize>,
     budget: usize,
 ) -> Result<(), OpenError> {
@@ -391,7 +391,7 @@ fn join(
 // Start with an uncontracted occurrence. At each depth close one compatible
 // pair of legs, up to the *actual* boundary group. Recanonicalise before the
 // next step because forgetting the last chosen pair can enlarge the group.
-fn atoms(kind: &OpenKind, target: Option<usize>, budget: usize) -> Result<Vec<Class>, OpenError> {
+fn atoms(kind: &OpenKind, target: Option<usize>, budget: usize) -> Result<Vec<Diagram>, OpenError> {
     let n = kind.slots.len();
     let mut level = Classes::new();
     atom(kind, &vec![n; n], budget, &mut level)?;

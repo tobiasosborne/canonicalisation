@@ -2,7 +2,7 @@
 //! and every orbit of cuts, even for signed relabellings.
 use std::collections::{BTreeMap, BTreeSet};
 
-use canonicalisation::assembly::{Assembly, assemble};
+use canonicalisation::wick::{Contractions, assemble};
 use canonicalisation::network::{
     Exchange, NetworkError, Port, SlotGenerator, Wire,
     boundary::BoundarySign,
@@ -31,7 +31,7 @@ fn symmetric(arity: usize, negative: bool) -> OpenKind {
     }
 }
 
-fn history(assembly: &Assembly) {
+fn history(assembly: &Contractions) {
     for (number, stage) in assembly.stages().iter().enumerate() {
         let classes = stage.classes();
         let words = || classes.iter().map(|e| e.piece().network().word());
