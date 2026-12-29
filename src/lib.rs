@@ -7,6 +7,7 @@
 pub mod analysis;
 pub mod coset;
 pub mod crossed;
+pub mod fusion;
 pub mod group;
 pub mod network;
 pub mod order;
