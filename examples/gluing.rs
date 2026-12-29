@@ -3,14 +3,15 @@
 //! With a directory argument, writes the word action of every piece and class
 //! as `<directory>/<name>.action`, for checking by a coset solver. The action of
 //! a piece permutes its legs. `<name>-pinned.action` keeps them fixed.
+//! Each `<case>.glue` and `<case>.classes` pair replays with canon-gluing-check.
 
 use std::error::Error;
 use std::fs::File;
-use std::io::{self, BufWriter};
+use std::io::{self, BufWriter, Write};
 use std::path::{Path, PathBuf};
 
 use canonicalisation::network::boundary::{BoundaryGroup, BoundarySign};
-use canonicalisation::network::glue::{Legs, classify_gluings, compile_gluing};
+use canonicalisation::network::glue::{Legs, compile_gluing, replay};
 use canonicalisation::network::open::{Boundary, OpenError, OpenKind, OpenNetwork, PortType};
 use canonicalisation::network::{CompiledNetwork, Exchange, Port, SlotGenerator, Wire};
 use canonicalisation::order::Order;
@@ -94,8 +95,32 @@ fn main() -> Result<(), Box<dyn Error>> {
         tensor("F", 2, true),
         tensor("S", 2, false),
         tensor("e", 3, true),
+        OpenKind {
+            slot_generators: vec![SlotGenerator {
+                pushforward: vec![0],
+                negative: true,
+            }],
+            ..tensor("z", 1, false)
+        },
+        OpenKind {
+            slots: vec![PortType::upper("vector")],
+            exchange: Exchange::Exchangeable { negative: true },
+            ..tensor("u", 1, false)
+        },
+        OpenKind {
+            slots: vec![PortType::lower("vector")],
+            ..tensor("d", 1, false)
+        },
     ];
     let cases = [
+        (
+            "mixed",
+            &["u", "u", "d"][..],
+            &["d", "d", "u"][..],
+            Legs::Exactly(2),
+        ),
+        ("nullary", &["c", "c", "c"], &["c", "c"], Legs::All),
+        ("shared", &["z"], &["z"], Legs::All),
         ("forms", ["F"; 4].as_slice(), ["S"; 4].as_slice(), Legs::All),
         (
             "scalars",
@@ -116,7 +141,20 @@ fn main() -> Result<(), Box<dyn Error>> {
             export(directory, &format!("{name}-pinned"), &pinned)?;
             pieces.push(analysis.piece());
         }
-        let classes = classify_gluings(&pieces[0], &pieces[1], legs, BUDGET)?;
+        let certificate = replay::certify(&pieces[0], &pieces[1], legs, BUDGET)?;
+        if let Some(dir) = directory {
+            let pairs = match legs {
+                Legs::All => pieces[0].network().shape().legs,
+                Legs::Exactly(n) => n,
+            };
+            let mut input = BufWriter::new(File::create(dir.join(format!("{case}.glue")))?);
+            replay::write_interface(&mut input, &pieces[0], &pieces[1], pairs)?;
+            input.flush()?;
+            let mut proof = BufWriter::new(File::create(dir.join(format!("{case}.classes")))?);
+            certificate.write(&mut proof)?;
+            proof.flush()?;
+        }
+        let classes = certificate.classes();
         for (index, class) in classes.classes().iter().enumerate() {
             let name = format!("{case}-{index}");
             row(&name, class.piece().symmetry(), Some(class.orbit_len()));

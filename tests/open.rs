@@ -10,7 +10,9 @@ use canonicalisation::Sign;
 use canonicalisation::coset;
 use canonicalisation::group::Permutation;
 use canonicalisation::network::boundary::{BoundaryGroup, BoundarySign};
-use canonicalisation::network::glue::{Legs, SignedCount, classify_gluings, compile_gluing, glue};
+use canonicalisation::network::glue::{
+    Legs, SignedCount, classify_gluings, compile_gluing, glue, replay,
+};
 use canonicalisation::network::open::{
     Boundary, OpenAnalysis, OpenError, OpenKind, OpenNetwork, Piece, PortType, Side,
 };
@@ -952,4 +954,27 @@ fn invalid_types_and_gluings_are_rejected() {
         glue(&piece, &free(&network).piece(), &[], BUDGET),
         Err(OpenError::KindConflict { .. })
     ));
+}
+
+#[test]
+fn gluing_certificate_is_all_or_nothing_and_reports_write_failures() {
+    let a = pairs_piece("a", true, 1);
+    let b = pairs_piece("b", false, 1);
+    assert!(matches!(
+        replay::certify(&a, &b, Legs::All, 0),
+        Err(OpenError::Search(_))
+    ));
+    assert!(matches!(
+        replay::certify(&a, &b, Legs::Exactly(3), BUDGET),
+        Err(OpenError::NoGluing)
+    ));
+    let cert = replay::certify(&a, &b, Legs::All, BUDGET).unwrap();
+    assert_eq!(cert.classes().total(), &count(2));
+    assert_eq!(cert.classes().classes().len(), 1);
+    let mut buffer = Vec::new();
+    cert.write(&mut buffer).unwrap();
+    assert!(buffer.starts_with(b"classes-v1 1\nmatching "));
+    let mut short = [0; 8];
+    assert!(cert.write(&mut &mut short[..]).is_err());
+    assert!(replay::write_interface(&mut &mut short[..], &a, &b, 2).is_err());
 }

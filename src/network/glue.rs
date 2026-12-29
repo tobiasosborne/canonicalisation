@@ -9,6 +9,8 @@
 //! number of internal ports. The resulting group preserves the cut and its two
 //! sides. It is a subgroup of the symmetries of the glued network.
 
+pub mod replay;
+
 use std::collections::{BTreeMap, BTreeSet};
 
 use super::boundary::{BoundaryGroup, BoundarySign};
@@ -406,6 +408,13 @@ struct Interface<'a> {
     generators: Vec<Generator>,
 }
 
+fn leg_points(n: usize, m: usize) -> [Vec<usize>; 2] {
+    [
+        (0..n).map(|i| i + i.min(m)).collect(),
+        (0..m).map(|j| j + (j + 1).min(n)).collect(),
+    ]
+}
+
 impl<'a> Interface<'a> {
     fn new(left: &'a Piece, right: &'a Piece) -> Result<Self, OpenError> {
         let mut kinds = left.network.kinds.clone();
@@ -418,10 +427,7 @@ impl<'a> Interface<'a> {
             }
         }
         let (n, m) = (left.network.shape().legs, right.network.shape().legs);
-        let points = [
-            (0..n).map(|i| i + i.min(m)).collect::<Vec<_>>(),
-            (0..m).map(|j| j + (j + 1).min(n)).collect::<Vec<_>>(),
-        ];
+        let points = leg_points(n, m);
         let mut generators = Vec::new();
         for (piece, points) in [left, right].into_iter().zip(&points) {
             for lift in piece.symmetry.image_lifts() {
