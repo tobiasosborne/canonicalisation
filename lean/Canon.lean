@@ -9,12 +9,15 @@ import Canon.Crossed
 import Canon.CrossedGauge
 import Canon.CrossedGauging
 import Canon.CycleSymmetry
-import Canon.DefectBorn
+import Canon.DefectProtocol
 import Canon.DefectSector
 import Canon.Cyclic
 import Canon.Elimination
 import Canon.Embedding
 import Canon.Existence
+import Canon.FibonacciClass
+import Canon.FibonacciConjugate
+import Canon.FibonacciModular
 import Canon.Fixed
 import Canon.FusionGauge
 import Canon.FusionSpace
