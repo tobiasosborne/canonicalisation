@@ -9,6 +9,7 @@ import Canon.Category
 import Canon.Chain
 import Canon.ChainProof
 import Canon.Coefficients
+import Canon.Combinatorics
 import Canon.ComponentCheck
 import Canon.ComponentConnectivity
 import Canon.ComponentLegs
@@ -53,6 +54,8 @@ import Canon.OpenBoundary
 import Canon.OpenCheck
 import Canon.OpenClasses
 import Canon.OpenCount
+import Canon.OpenExtension
+import Canon.OpenPolynomial
 import Canon.OpenCut
 import Canon.OpenGlue
 import Canon.OpenProtocol

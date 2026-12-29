@@ -1,3 +1,4 @@
+import Canon.Combinatorics
 import Canon.QEDCountsDiagram
 import Canon.QuarticCounts.Orbits
 
@@ -293,20 +294,7 @@ theorem photon_recurrence (n i o p : Nat) :
 
 /-! ## Binomial coefficients -/
 
-/-- The number of subsets of size `a` of a set with `n` members. -/
-def binomial : Nat → Nat → Nat
-  | _, 0 => 1
-  | 0, _ + 1 => 0
-  | n + 1, a + 1 => binomial n a + binomial n (a + 1)
-
-theorem binomial_zero {n a : Nat} (h : n < a) : binomial n a = 0 := by
-  induction n generalizing a with
-  | zero => cases a with
-    | zero => omega
-    | succ a => rfl
-  | succ n ih => cases a with
-    | zero => omega
-    | succ a => rw [binomial, ih (by omega), ih (by omega)]
+export Canon (binomial binomial_zero)
 
 /-- The sum over the sizes of the first part. -/
 def sizes (n : Nat) (f : Nat → Nat → Int) : Int :=

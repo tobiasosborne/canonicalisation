@@ -1,4 +1,4 @@
-import Canon.OpenCount
+import Canon.OpenPolynomial
 import Canon.CompactCoset
 
 /-!
@@ -54,7 +54,9 @@ private def replay : List (Proposal l r h d) → Option (List (Result l r h d))
         (replay rest).map fun tail => ⟨f, q.claim, counts⟩ :: tail
     else none
 
-def total := typedCount p.left p.right p.pairs
+def total := typedFast p.left p.right p.pairs
+
+theorem total_eq : total p = typedCount p.left p.right p.pairs := typedFast_eq _ _ _
 
 def check (xs : List (Proposal l r h d)) : Option (List (Result l r h d)) :=
   if p.first.all (preserves p.left) && p.second.all (preserves p.right) then
@@ -107,7 +109,7 @@ theorem check_verified (pass : check p xs = some reps) : Verified p reps := by
     typed_gluings_exhaust (ν := p.numbering)
       (fun _ hs => preserves_ok (List.all_eq_true.mp first _ hs))
       (fun _ hs => preserves_ok (List.all_eq_true.mp second _ hs))
-      inside cert diff mass⟩
+      inside cert diff (mass.trans (total_eq p))⟩
   rintro x y hx hy ne ⟨g, hg, eq⟩
   apply ne
   apply (same_image_iff (φ := gluing p.numbering h d)

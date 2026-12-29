@@ -96,6 +96,22 @@ def replay_lists(folder: Path, checker: Path, sizes: dict[str, int],
     (folder / "none.classes").write_text("classes-v1 0", encoding="ascii")
     accept("none", 0, 0)
 
+    # A missing type leaves just 255 possible pairs. With all types
+    # present, a demand of 128 has C(256,128) labelled solutions.
+    def wide(missing: bool, k: int) -> str:
+        left = list(range(256))
+        right = list(reversed(left))
+        if missing:
+            right[-1] = 256
+        colours = " ".join(map(str, left + right))
+        numbering = " ".join(map(str, range(512)))
+        return (f"gluing-v1 256 256 0 0 {k} colours {colours} "
+                f"numbering {numbering} first 0 second 0")
+
+    (folder / "wide.glue").write_text(wide(True, 256), encoding="ascii")
+    (folder / "wide.classes").write_text("classes-v1 0", encoding="ascii")
+    accept("wide", 0, 0)
+
     def files(case: str) -> tuple[str, str]:
         return tuple((folder / f"{case}.{ext}").read_text(encoding="ascii")
                      for ext in ("glue", "classes"))
@@ -108,6 +124,8 @@ def replay_lists(folder: Path, checker: Path, sizes: dict[str, int],
     # preserves the total 36. Only disjointness can now reject the list.
     duplicate = f"classes-v1 3 matching{a}matching{b}matching{a}"
     tests = [
+        ("wide omitted unique", wide(False, 256), "classes-v1 0"),
+        ("wide omitted middle", wide(False, 128), "classes-v1 0"),
         ("missing class", m, f"classes-v1 1 matching{second}"),
         ("same mass with duplicate", s, duplicate),
         ("false impossible", m, "classes-v1 0"),

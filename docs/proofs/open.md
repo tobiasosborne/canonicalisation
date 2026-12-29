@@ -158,6 +158,30 @@ $t^{-1}St$ generates the stabiliser of $c$ with the same order.
 > its stabiliser. For a concrete input gluing the original witness
 > and its source stabiliser are kept instead. QED.
 
+**⟨1⟩7b.** A paired group can be searched one endpoint at a time,
+even when the two projections cannot be chosen independently.
+
+> **⟨2⟩1.** Suppose a completion of a partial matching must use every leg
+> of one side. Take any still-free leg there. Its partner in the completion
+> gives a valid next move. This works from either side because the two
+> tables are inverses (`Matching.balanced`, `Typed.force_left`,
+> `Typed.force_right`). If neither side is required to be full, use every
+> orbit of free legs on one side.
+>
+> **⟨2⟩2.** Let $(i,j)$ be a legal next pair. Send $i$ to a chosen
+> representative $p$ by $g$ in the current stabiliser. The new partner
+> is $j^g$. A union-find on the first projection suffices to find the
+> possible $p$, since every edge carries a generator or its inverse.
+>
+> **⟨2⟩3.** Use only generators which fix $p$ individually on the first
+> side. Each word $h$ in these generators and their inverses fixes $p$.
+> Choose one representative $q=(j^g)^h$ of every resulting partner orbit.
+> Then $gh$ takes the original pair to $(p,q)$ while preserving the
+> earlier pairs. A smaller subgroup can cause duplicate children. Their
+> complete canonical words remove those duplicates
+> ([`Wick.project_pair`](../../lean/Canon/OpenExtension.lean)). For a
+> forced leg in ⟨2⟩1 choose $i=p$ and $g=1$. QED.
+
 **⟨1⟩8. C7.** Distinct canonical forms imply disjoint classes. The union of the
 listed classes is contained in the set of gluings and has the same finite size
 (`mass_covers`). QED.
@@ -269,12 +293,68 @@ of the table (`Matching.Typed.act`). Products and inverses preserve types
 if the generators do (`preserves_generated`). Apply ⟨1⟩12 above with
 the total from ⟨1⟩1–2 and this closure fact. QED.
 
-The executable recurrence branches on leaving a leg free or pairing it.
-It can take exponential time. The Rust implementation instead sums over
-numbers allocated to each colour. For a colour with $u,v$ available legs
-and $s$ assigned pairs, choose both $s$-subsets and their bijection in
-$\binom us\binom vs s!$ ways. Multiply across colours and add over allocations
-totalling $k$. The Lean count provides an independent check of that calculation.
+### A polynomial instead of a branching tree
+
+**Claim.** With $a_t$ left slots and $b_t$ dual right slots of type $t$,
+the desired number is
+
+$$[z^k]\prod_t\sum_{j=0}^{\min(a_t,b_t)}
+  U(a_t,b_t,j)\,z^j,\qquad
+  U(a,b,j)=\binom aj b(b-1)\cdots(b-j+1).$$
+
+The [Rust producer](../../src/network/glue/count.rs) and the
+[Lean checker](../../lean/Canon/OpenPolynomial.lean) compute these
+coefficients separately. Lean proves equality with the branching
+specification above.
+
+**⟨1⟩1. Compute one factor.** Choose the $j$ left slots, then assign them
+distinct right partners. The first coefficient is one. Counting a subset
+with one point distinguished in two orders gives
+$(j+1)\binom{a}{j+1}=(a-j)\binom aj$ (`binomial_next`). Thus
+$U_{j+1}=U_j(a-j)(b-j)/(j+1)$ with exact division. No coefficient beyond
+$\min(a,b)$ can contribute (`u_quotient`, `u_support`, `read_factor`).
+
+**⟨1⟩2. Prove the product counts the specified objects.**
+
+> **⟨2⟩1.** Add a left slot of colour $c$. The factor for $c$ changes
+> by the one-leg law of the preceding proof (`u_slot`), while all
+> other factors are unchanged.
+>
+> **⟨2⟩2.** Distribute this sum through the product. In the branch
+> using the slot, the coefficient index drops by one. The argument
+> works at any position in a duplicate-free list of types (`conv_left`,
+> `conv_right`, `grouped_slot`).
+>
+> **⟨2⟩3.** The product with no left legs is one. Induction on the list
+> of left legs now gives `grouped_count` for all capacities and demands.
+> In particular the legs need never be sorted. QED.
+
+**⟨1⟩3. Drop every degree outside the necessary interval.** Let $p$ be
+the sum of the capacities $\min(a_t,b_t)$ already processed and $s$ the
+sum still available. Keep only the indices
+$\max(0,k-s)\le i\le\min(k,p)$.
+
+> **⟨2⟩1.** For an admitted degree $i$, consider a term contributed by
+> degree $j$ of the latest factor of capacity $c$. If $j>c$ it vanishes.
+> Otherwise $i-j\le k$ and $i-j+s+c\ge k$. Any term beyond the preceding
+> degree bound $p-c$ is zero by `grouped_support`.
+>
+> **⟨2⟩2.** Induction proves every stored number equals the unrestricted
+> product coefficient. At $s=0$ only $k$ can remain (`roll_correct`).
+> Each partial product stores at most $1+\min(k,p+s-k)$ entries for
+> feasible $k$ (`width`), in particular just one for full capacity.
+> The bound concerns the number of entries. Their integers can be large.
+>
+> **⟨2⟩3.** Substitute `coefficient_eq` into `typed_order`. The resulting
+> `typedFast_order` gives the cardinality of the actual partial-bijection
+> predicate. `Replay.total_eq` transports the coverage theorem to the
+> executable checker. QED.
+
+When all sizes are wanted, Rust retains the whole polynomial. Each
+partial matching level is generated once and its orbit mass is checked
+against the corresponding coefficient. This reuses the search before
+later wires have been chosen. It never uses an odd symmetry of a partial
+matching to discard a future completion.
 
 ## Checking a whole list
 

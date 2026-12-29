@@ -64,6 +64,23 @@ class. It checks that the class sizes add up to the number of typed matchings.
 In the example, four antisymmetric and four symmetric two-index tensors have
 $8!=40320$ complete gluings in five classes. Three classes vanish.
 
+## Count before constructing
+
+Use `network::glue::count_gluings` on the two lists of leg types alone.
+`Legs::All` exhausts **both** boundaries. `Legs::Exactly(3)` can leave
+unused legs on either side. The right types are dualised by the function.
+
+With three left and four right legs of a single self-dual type,
+`counts_by_size` returns $[1,12,36,24]$. At size two, choose two of the
+three left legs and give them distinct partners in $4\cdot3$ ways.
+For several types multiply these polynomials. A request for just one
+coefficient retains only the degrees that can still contribute to it.
+The [proof](proofs/open.md#a-polynomial-instead-of-a-branching-tree)
+connects this algorithm to the definition of a matching.
+
+For all possible internal contractions of an entire product, including
+loops, use [Wick assembly](wick.md). It shares the search across sizes.
+
 ## Forgetting the cut
 
 The marked group is a subgroup of the symmetries of the glued network. For two
@@ -179,7 +196,7 @@ Both tables must agree. The checker constructs each mate word and
 generator list from this matching and the same interface. The
 [acceptance theorem](proofs/open.md#checking-a-whole-list) proves that
 the accepted representatives are inequivalent and exhaustive. It
-also gives the signed coset results for each. The independent count
-can take exponential time. An empty list passes precisely when the
+also gives the signed coset results for each. Lean independently computes the typed count with packed coefficient
+tables. An empty list passes precisely when the
 types and requested size permit no matches, provided both groups
 preserve the declared colours.

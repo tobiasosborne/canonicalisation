@@ -62,12 +62,20 @@ impl PortType {
 
     /// Returns the type with which this one contracts.
     pub fn dual(&self) -> Self {
-        let variance = match self.variance {
+        Self::new(self.space.clone(), self.dual_variance())
+    }
+
+    /// Whether a wire may connect these two types.
+    pub fn pairs_with(&self, other: &Self) -> bool {
+        self.dual_variance() == other.variance && self.space == other.space
+    }
+
+    fn dual_variance(&self) -> Variance {
+        match self.variance {
             Variance::SelfDual => Variance::SelfDual,
             Variance::Lower => Variance::Upper,
             Variance::Upper => Variance::Lower,
-        };
-        Self::new(self.space.clone(), variance)
+        }
     }
 }
 
@@ -262,7 +270,7 @@ impl OpenNetwork {
         for &wire in wires {
             if let Wire::Internal(left, right) = wire {
                 let of = |port| &port_types[network.port_index(port).expect("wires were checked")];
-                if of(left).dual() != *of(right) {
+                if !of(left).pairs_with(of(right)) {
                     return Err(OpenError::WireTypeMismatch { left, right });
                 }
             }

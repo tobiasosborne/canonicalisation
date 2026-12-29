@@ -9,7 +9,10 @@
 //! number of internal ports. The resulting group preserves the cut and its two
 //! sides. It is a subgroup of the symmetries of the glued network.
 
+mod count;
 pub mod replay;
+
+pub use count::{count_gluings, counts_by_size};
 
 use std::collections::{BTreeMap, BTreeSet};
 
@@ -339,53 +342,90 @@ pub fn classify_gluings(
     node_budget: usize,
 ) -> Result<GluingClasses, OpenError> {
     let interface = Interface::new(left, right)?;
-    let size = match legs {
-        Legs::All if interface.balanced() => interface.left_legs(),
-        Legs::All => return Err(OpenError::NoGluing),
-        Legs::Exactly(size) => size,
-    };
-    let total = interface.count_matchings(size);
-    if total == Order::zero() {
+    let total = count_gluings(left.network.leg_types(), right.network.leg_types(), legs);
+    if total.is_zero() {
         return Err(OpenError::NoGluing);
     }
-
-    let empty = vec![interface.unmatched(); interface.left_legs()];
-    let root = interface
-        .canonicalise(&empty, node_budget)?
-        .at_representative()?;
-    let mut level = BTreeMap::from([(root.0.word.clone(), root)]);
+    let size = match legs {
+        Legs::All => interface.left_legs(),
+        Legs::Exactly(size) => size,
+    };
+    let mut level = interface.initial(node_budget)?;
     for _ in 0..size {
-        let mut next = BTreeMap::new();
+        level = interface.advance(&level, Some(size), node_budget)?;
+    }
+    interface.classes(&level, total)
+}
+
+/// Wick assembly needs every matching size at internal nodes. Visit the
+/// levels in increasing order and discard them as soon as possible.
+pub(crate) fn each_size(
+    left: &Piece,
+    right: &Piece,
+    node_budget: usize,
+    mut visit: impl FnMut(GluingClasses) -> Result<(), OpenError>,
+) -> Result<(), OpenError> {
+    let interface = Interface::new(left, right)?;
+    let totals = counts_by_size(left.network.leg_types(), right.network.leg_types());
+    let mut level = interface.initial(node_budget)?;
+    for (size, total) in totals.into_iter().enumerate() {
+        if size != 0 {
+            level = interface.advance(&level, None, node_budget)?;
+        }
+        visit(interface.classes(&level, total)?)?;
+    }
+    Ok(())
+}
+
+type Level = BTreeMap<Vec<usize>, Representative>;
+
+impl Interface<'_> {
+    fn initial(&self, budget: usize) -> Result<Level, OpenError> {
+        let empty = vec![self.unmatched(); self.left_legs()];
+        let root = self.canonicalise(&empty, budget)?.at_representative()?;
+        Ok(BTreeMap::from([(root.0.word.clone(), root)]))
+    }
+
+    fn advance(
+        &self,
+        level: &Level,
+        target: Option<usize>,
+        budget: usize,
+    ) -> Result<Level, OpenError> {
+        let mut next = Level::new();
         for matching in level.values() {
-            for (a, b) in interface.extensions(matching, legs) {
+            self.extensions(matching, target, |a, b| {
                 let mut word = matching.0.word.clone();
                 word[a] = b;
-                let child = interface.canonicalise(&word, node_budget)?;
+                let child = self.canonicalise(&word, budget)?;
                 if let std::collections::btree_map::Entry::Vacant(slot) =
                     next.entry(child.word.clone())
                 {
                     slot.insert(child.at_representative()?);
                 }
-            }
+                Ok(())
+            })?;
         }
-        level = next;
+        Ok(next)
     }
 
-    let mut classes = Vec::with_capacity(level.len());
-    let mut mass = Order::zero();
-    for (word, Representative(matching)) in &level {
-        let class = interface.finish(word, matching)?;
-        mass += &class.orbit_len;
-        classes.push(class);
+    fn classes(&self, level: &Level, total: Order) -> Result<GluingClasses, OpenError> {
+        let mut classes = Vec::with_capacity(level.len());
+        let mut mass = Order::zero();
+        for (word, Representative(matching)) in level {
+            let class = self.finish(word, matching)?;
+            mass += &class.orbit_len;
+            classes.push(class);
+        }
+        assert_eq!(mass, total, "the class sizes must cover every matching");
+        let odd = |piece: &Piece| piece.symmetry.sign() != BoundarySign::Trivial;
+        Ok(GluingClasses {
+            left_odd: odd(self.left),
+            right_odd: odd(self.right),
+            classes,
+            total,
+        })
     }
-    assert_eq!(mass, total, "the class sizes must cover every matching");
-    let odd = |piece: &Piece| piece.symmetry.sign() != BoundarySign::Trivial;
-    Ok(GluingClasses {
-        left_odd: odd(left),
-        right_odd: odd(right),
-        classes,
-        total,
-    })
 }
 
 /// The least matching, a transport to it, and the *input* stabiliser on the legs.
@@ -485,7 +525,7 @@ impl<'a> Interface<'a> {
     }
 
     fn compatible(&self, a: usize, b: usize) -> bool {
-        self.left.network.leg_types()[a].dual() == self.right.network.leg_types()[b]
+        self.left.network.leg_types()[a].pairs_with(&self.right.network.leg_types()[b])
     }
 
     fn word(&self, pairs: &[(usize, usize)]) -> Result<Vec<usize>, OpenError> {
@@ -619,93 +659,74 @@ impl<'a> Interface<'a> {
         })
     }
 
-    /// One open pair for each stabiliser orbit of possible extensions.
-    ///
-    /// When every leg must be joined, it is enough to extend at one left leg,
-    /// because each completion joins that leg to something. The choice of leg
-    /// affects only the number of intermediate classes.
+    /// Choose an anchor on one boundary, then a partner under a subgroup
+    /// fixing it. The two projections need not act independently. We retain
+    /// their pairing in each generator throughout. The orbit tables take
+    /// linear space even when there are quadratically many candidate pairs.
     fn extensions(
         &self,
         Representative(matching): &Representative,
-        legs: Legs,
-    ) -> Vec<(usize, usize)> {
+        target: Option<usize>,
+        mut emit: impl FnMut(usize, usize) -> Result<(), OpenError>,
+    ) -> Result<(), OpenError> {
         let (n, m) = (self.left_legs(), self.unmatched());
-        let used: BTreeSet<_> = matching.word.iter().copied().collect();
-        let open_left: Vec<_> = (0..n).filter(|&a| matching.word[a] == m).collect();
-        let starts = match legs {
-            Legs::Exactly(_) => open_left,
-            Legs::All => {
-                let mut orbits = Orbits::new(n);
-                for (a, _) in &matching.stabiliser {
-                    orbits.join_all(a.images());
-                }
-                open_left
-                    .into_iter()
-                    .min_by_key(|&a| orbits.size(a))
-                    .into_iter()
-                    .collect()
-            }
+        let mut used = vec![false; m + 1];
+        for &b in &matching.word {
+            used[b] = true;
+        }
+        let left: Vec<_> = (0..n).filter(|&a| matching.word[a] == m).collect();
+        let right: Vec<_> = (0..m).filter(|&b| !used[b]).collect();
+
+        // Prefer a boundary which must be exhausted. Otherwise start
+        // with the smaller one. All pair indices returned are left-first.
+        let flip = target != Some(n) && (target == Some(m) || m < n);
+        let (p, q, mut anchors, partners) = if flip {
+            (m, n, right, left)
+        } else {
+            (n, m, left, right)
         };
-        let mut orbits = Orbits::new(n * m);
-        for (a, b) in &matching.stabiliser {
-            if is_identity(a) && is_identity(b) {
-                continue;
-            }
-            let images: Vec<_> = (0..n * m)
-                .map(|index| a.images()[index / m] * m + b.images()[index % m])
-                .collect();
-            orbits.join_all(&images);
+        let generators: Vec<_> = matching
+            .stabiliser
+            .iter()
+            .map(|(a, b)| {
+                if flip {
+                    (b.images(), a.images())
+                } else {
+                    (a.images(), b.images())
+                }
+            })
+            .collect();
+
+        let mut side = Orbits::new(p);
+        for &(g, _) in &generators {
+            side.join_all(g);
         }
-        let mut seen = BTreeSet::new();
-        let mut result = Vec::new();
-        for a in starts {
-            for b in (0..m).filter(|b| !used.contains(b)) {
-                if self.compatible(a, b) && seen.insert(orbits.root(a * m + b)) {
-                    result.push((a, b));
+        if target == Some(p) {
+            // Every completion covers this particular leg.
+            anchors = vec![side.smallest(anchors.into_iter())];
+        } else {
+            anchors.retain(|&i| side.root(i) == i);
+        }
+
+        for i in anchors {
+            let mut other = Orbits::new(q);
+            // These generators may give a proper subgroup of the point
+            // stabiliser. Canonicalising each child removes any duplicates.
+            for &(g, h) in &generators {
+                if g[i] == i {
+                    other.join_all(h);
+                }
+            }
+            for &j in &partners {
+                if other.root(j) == j {
+                    let (a, b) = if flip { (j, i) } else { (i, j) };
+                    if self.compatible(a, b) {
+                        emit(a, b)?;
+                    }
                 }
             }
         }
-        result
-    }
-
-    /// Counts the legs of each left type and of its dual on the right.
-    fn type_counts(&self) -> Vec<(usize, usize)> {
-        let mut counts: BTreeMap<PortType, (usize, usize)> = BTreeMap::new();
-        for leg in self.left.network.leg_types() {
-            counts.entry(leg.clone()).or_default().0 += 1;
-        }
-        for leg in self.right.network.leg_types() {
-            counts.entry(leg.dual()).or_default().1 += 1;
-        }
-        counts.into_values().collect()
-    }
-
-    fn balanced(&self) -> bool {
-        self.type_counts().iter().all(|&(a, b)| a == b)
-    }
-
-    /// Adds `∏ C(a, r) C(b, r) r!` over all ways to split `size` between the
-    /// types. A type with `a` left and `b` right legs supplies `r` pairs.
-    fn count_matchings(&self, size: usize) -> Order {
-        fn add(counts: &[(usize, usize)], size: usize, term: &Order, sum: &mut Order) {
-            let Some((&(a, b), rest)) = counts.split_first() else {
-                if size == 0 {
-                    *sum += term;
-                }
-                return;
-            };
-            let mut term = term.clone();
-            for r in 0..=a.min(b).min(size) {
-                add(rest, size - r, &term, sum);
-                // Extend C(a, r) C(b, r) r! to r + 1.
-                term *= a - r;
-                term *= b - r;
-                term.div_exact_assign(r + 1);
-            }
-        }
-        let mut sum = Order::zero();
-        add(&self.type_counts(), size, &Order::one(), &mut sum);
-        sum
+        Ok(())
     }
 }
 
@@ -911,9 +932,13 @@ impl Orbits {
 
     fn join_all(&mut self, images: &[usize]) {
         for (point, &image) in images.iter().enumerate() {
-            let (a, b) = (self.root(point), self.root(image));
-            self.parents[a.max(b)] = a.min(b);
+            self.join(point, image);
         }
+    }
+
+    fn join(&mut self, point: usize, image: usize) {
+        let (a, b) = (self.root(point), self.root(image));
+        self.parents[a.max(b)] = a.min(b);
     }
 
     fn root(&mut self, mut point: usize) -> usize {
@@ -924,11 +949,14 @@ impl Orbits {
         point
     }
 
-    fn size(&mut self, point: usize) -> usize {
-        let root = self.root(point);
-        (0..self.parents.len())
-            .filter(|&other| self.root(other) == root)
-            .count()
+    fn smallest(&mut self, points: impl Iterator<Item = usize>) -> usize {
+        let mut sizes = vec![0; self.parents.len()];
+        for other in 0..self.parents.len() {
+            sizes[self.root(other)] += 1;
+        }
+        points
+            .min_by_key(|&a| sizes[self.root(a)])
+            .expect("a leg is still available")
     }
 }
 

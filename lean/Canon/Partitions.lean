@@ -1,4 +1,4 @@
-import Std
+import Canon.Combinatorics
 
 /-!
 # Integer partitions for the paired-port calculation
@@ -225,15 +225,6 @@ theorem factorial_pos (n : Nat) : 0 < factorial n := by
   | zero => exact Nat.zero_lt_one
   | succ n ih => exact Nat.mul_pos (Nat.succ_pos _) ih
 
-private theorem sizes_nodup (parts : List Nat) : parts.eraseDups.Nodup := by
-  cases parts with
-  | nil => simp
-  | cons a t =>
-    rw [List.eraseDups_cons, List.nodup_cons]
-    exact ⟨by simp [List.mem_eraseDups], sizes_nodup _⟩
-termination_by parts.length
-decreasing_by exact Nat.lt_succ_of_le (List.length_filter_le _ _)
-
 /-- Take one factor per distinct size, counting occurrences in the original list. -/
 def stabilizerOrder (parts : List Nat) : Nat :=
   (parts.eraseDups.map fun k => (2 * k) ^ parts.count k * factorial (parts.count k)).prod
@@ -244,7 +235,7 @@ theorem stabilizerOrder_eq {sizes : List Nat} (hd : sizes.Nodup)
     stabilizerOrder parts =
       (sizes.map fun k => (2 * k) ^ parts.count k * factorial (parts.count k)).prod := by
   have h : parts.eraseDups.Perm sizes :=
-    (List.perm_ext_iff_of_nodup (sizes_nodup _) hd).mpr
+    (List.perm_ext_iff_of_nodup (nodup_eraseDups _) hd).mpr
       fun k => List.mem_eraseDups.trans (hm k).symm
   exact (h.map _).prod_nat
 
@@ -285,7 +276,7 @@ theorem perm_invariant {other : List Nat} (h : parts.Perm other) :
     survives parts = survives other ∧ connected parts = connected other ∧
       stabilizerOrder parts = stabilizerOrder other := by
   refine ⟨h.all_eq, by rw [connected, connected, h.length_eq], ?_⟩
-  rw [stabilizerOrder_eq (sizes_nodup other) (fun _ => List.mem_eraseDups.trans h.symm.mem_iff)]
+  rw [stabilizerOrder_eq (nodup_eraseDups other) (fun _ => List.mem_eraseDups.trans h.symm.mem_iff)]
   simp only [stabilizerOrder, h.count_eq]
 
 theorem stabilizerOrder_pos (hp : IsPartition n parts) : 0 < stabilizerOrder parts := by

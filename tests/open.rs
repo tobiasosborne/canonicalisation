@@ -11,7 +11,8 @@ use canonicalisation::coset;
 use canonicalisation::group::Permutation;
 use canonicalisation::network::boundary::{BoundaryGroup, BoundarySign};
 use canonicalisation::network::glue::{
-    Legs, SignedCount, classify_gluings, compile_gluing, glue, replay,
+    Legs, SignedCount, classify_gluings, compile_gluing, count_gluings, counts_by_size, glue,
+    replay,
 };
 use canonicalisation::network::open::{
     Boundary, OpenAnalysis, OpenError, OpenKind, OpenNetwork, Piece, PortType, Side,
@@ -620,8 +621,17 @@ fn gluing_classes_match_enumeration() {
             .shape()
             .legs
             .min(right.network().shape().legs);
+        let (l, r) = (left.network().leg_types(), right.network().leg_types());
+        let totals = counts_by_size(l, r);
+        assert!(totals.len() <= most + 1);
+        assert!(!totals.last().unwrap().is_zero());
         for size in 0..=most {
             let all = matchings(left.network(), right.network(), size);
+            assert_eq!(
+                totals.get(size).cloned().unwrap_or_default(),
+                count(all.len())
+            );
+            assert_eq!(count_gluings(l, r, Legs::Exactly(size)), count(all.len()));
             let result = classify_gluings(&piece, &other, Legs::Exactly(size), BUDGET);
             if all.is_empty() {
                 assert!(matches!(result, Err(OpenError::NoGluing)));
@@ -633,7 +643,7 @@ fn gluing_classes_match_enumeration() {
                 .iter()
                 .all(|network| network.shape().legs == size);
             if whole_boundary {
-                // This search extends at one chosen leg instead of all legs.
+                assert_eq!(count_gluings(l, r, Legs::All), count(all.len()));
                 let again = classify_gluings(&piece, &other, Legs::All, BUDGET).unwrap();
                 let words = [&result, &again].map(|found| {
                     let words = found.classes().iter().map(|c| c.canonical_pairs().to_vec());
@@ -977,4 +987,82 @@ fn gluing_certificate_is_all_or_nothing_and_reports_write_failures() {
     let mut short = [0; 8];
     assert!(cert.write(&mut &mut short[..]).is_err());
     assert!(replay::write_interface(&mut &mut short[..], &a, &b, 2).is_err());
+}
+
+#[test]
+fn matching_polynomials_cover_all_types_and_capacities() {
+    // At most two of each of three types on each side. Enumerate concrete
+    // pairings by marking the available right slots in a bit mask.
+    fn list(l: &[PortType], r: &[PortType], used: u32, table: &mut [usize]) {
+        let Some((x, rest)) = l.split_first() else {
+            table[used.count_ones() as usize] += 1;
+            return;
+        };
+        list(rest, r, used, table);
+        for (j, y) in r.iter().enumerate() {
+            if used & (1 << j) == 0 && x.dual() == *y {
+                list(rest, r, used | (1 << j), table);
+            }
+        }
+    }
+
+    let mut inputs = Vec::new();
+    for mut n in 0..27 {
+        let mut legs = Vec::new();
+        for ty in [
+            PortType::lower("V"),
+            PortType::upper("V"),
+            PortType::self_dual("V"),
+        ] {
+            legs.extend(std::iter::repeat_n(ty, n % 3));
+            n /= 3;
+        }
+        inputs.push(legs);
+    }
+    for l in &inputs {
+        for r in &inputs {
+            let mut table = vec![0; l.len().min(r.len()) + 1];
+            list(l, r, 0, &mut table);
+            let all = if l.len() == r.len() {
+                table[l.len()]
+            } else {
+                0
+            };
+            assert_eq!(count_gluings(l, r, Legs::All), count(all));
+            for (k, &value) in table.iter().enumerate() {
+                assert_eq!(count_gluings(l, r, Legs::Exactly(k)), count(value));
+            }
+            while table.last() == Some(&0) {
+                table.pop();
+            }
+            assert_eq!(
+                counts_by_size(l, r),
+                table.into_iter().map(count).collect::<Vec<_>>()
+            );
+        }
+    }
+}
+
+#[test]
+fn many_types_and_large_types_are_exact() {
+    let l: Vec<_> = (0..512).map(|i| PortType::upper(i.to_string())).collect();
+    let r: Vec<_> = l.iter().rev().map(PortType::dual).collect();
+    let middle = count_gluings(&l, &r, Legs::Exactly(256));
+    // (1+z)^512. Enumerating just the nonzero summands would be infeasible.
+    assert_eq!(
+        middle.to_string(),
+        "472553303154964924989004370051186389478210715642481882577328859153566070336566100844650299634054239969857431328433974960326174706663509667348266572071494"
+    );
+    assert_eq!(counts_by_size(&l, &r)[256], middle);
+    assert_eq!(count_gluings(&l, &r, Legs::All), Order::one());
+    assert!(count_gluings(&l, &r, Legs::Exactly(usize::MAX)).is_zero());
+    assert!(count_gluings(&l, &l, Legs::All).is_zero());
+    assert_eq!(counts_by_size(&l, &l), [Order::one()]);
+
+    let v = vec![PortType::self_dual("V"); 100];
+    let partial = count_gluings(&v, &v[..80], Legs::Exactly(50));
+    assert_eq!(
+        partial.to_string(),
+        "27222095757633343817184100564657778963029815101032202909896255902694856473804533750451829768598193176576000000000000"
+    );
 }

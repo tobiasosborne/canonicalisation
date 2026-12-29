@@ -37,7 +37,7 @@
 use crate::network::{
     Exchange, Move, NetworkError, Port, Wire,
     boundary::BoundarySign,
-    glue::{Legs, classify_gluings},
+    glue::{GluingClasses, Legs, classify_gluings, each_size},
     open::{Boundary, OpenAnalysis, OpenError, OpenKind, OpenNetwork, Piece},
 };
 use crate::order::Order;
@@ -351,23 +351,7 @@ fn join(
 ) -> Result<(), OpenError> {
     let l = left.piece.network().shape().legs;
     let r = right.piece.network().shape().legs;
-    let sizes = match target {
-        Some(legs) if legs > l + r || legs < l.abs_diff(r) || (l + r - legs) % 2 != 0 => {
-            return Ok(());
-        }
-        Some(legs) => {
-            let size = (l + r - legs) / 2;
-            size..=size
-        }
-        None => 0..=l.min(r),
-    };
-    for size in sizes {
-        let classes = match classify_gluings(&left.piece, &right.piece, Legs::Exactly(size), budget)
-        {
-            Ok(classes) => classes,
-            Err(OpenError::NoGluing) => continue,
-            Err(err) => return Err(err),
-        };
+    let mut visit = |classes: GluingClasses| {
         for marked in classes.classes() {
             let whole = marked.piece().forget_cut(budget)?;
             let entry = intern(all, &whole)?;
@@ -386,8 +370,20 @@ fn join(
                 labelled: &(&left.labelled * &right.labelled) * marked.orbit_len(),
             });
         }
+        Ok(())
+    };
+    let Some(legs) = target else {
+        return each_size(&left.piece, &right.piece, budget, visit);
+    };
+    if legs > l + r || legs < l.abs_diff(r) || (l + r - legs) % 2 != 0 {
+        return Ok(());
     }
-    Ok(())
+    let size = (l + r - legs) / 2;
+    match classify_gluings(&left.piece, &right.piece, Legs::Exactly(size), budget) {
+        Ok(classes) => visit(classes),
+        Err(OpenError::NoGluing) => Ok(()),
+        Err(err) => Err(err),
+    }
 }
 
 // Start with an uncontracted occurrence. At each depth close one compatible

@@ -1,3 +1,4 @@
+import Canon.Combinatorics
 import Canon.SignedImage
 import Canon.CompactCoset
 
@@ -49,15 +50,6 @@ private theorem kernel_order (s : IsSubgroup (group l m) H) (h : H (bare l m) �
     simp only [List.mem_cons, List.not_mem_nil, or_false]
     exact ⟨by rintro (rfl | rfl); exact ⟨s.one,rfl⟩; exact ⟨h.mpr rfl,rfl⟩, classify g⟩
 
-private theorem unique_list {X : Type} [DecidableEq X] (xs : List X) : xs.eraseDups.Nodup := by
-  cases xs with
-  | nil => simp
-  | cons a t =>
-    rw [List.eraseDups_cons, List.nodup_cons]
-    exact ⟨by simp [List.mem_eraseDups], unique_list _⟩
-termination_by xs.length
-decreasing_by exact Nat.lt_succ_of_le (List.length_filter_le _ _)
-
 theorem base (s : IsSubgroup (group l m) H) (size : HasOrder H a)
     (h : H (bare l m) ↔ u = true) :
     Summary (strip l m) SignedPerm.negative H (a / factor u) u := by
@@ -65,7 +57,7 @@ theorem base (s : IsSubgroup (group l m) H) (size : HasOrder H a)
   obtain ⟨gs,nd,mem,len⟩ := size
   let ys := (gs.map (strip l m).map).eraseDups
   have count : HasOrder ((strip l m).Image H) ys.length := by
-    refine ⟨ys,unique_list _,?_,rfl⟩
+    refine ⟨ys,nodup_eraseDups _,?_,rfl⟩
     intro g
     simp only [ys,List.mem_eraseDups,List.mem_map,mem,Hom.Image]
   have ord := (strip l m).extension_order s count (kernel_order s h)
