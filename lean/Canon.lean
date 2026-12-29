@@ -18,6 +18,7 @@ import Canon.Existence
 import Canon.FibonacciField
 import Canon.FibonacciModular
 import Canon.Fixed
+import Canon.FusionBudget
 import Canon.FusionGauge
 import Canon.FusionSpace
 import Canon.Ising

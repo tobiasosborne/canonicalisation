@@ -37,6 +37,7 @@ proofs were unfinished at the checkpoint.
 | Crossed duality and heptagons | [Crossed](crossed.md) | [CrossedNumber](../../lean/Canon/CrossedNumber.lean) · `Root.same_sound` · [Crossed](../../lean/Canon/Crossed.lean) · `check_sound`, `coherent` |
 | Crossed gauge, stacking and obstructions | [Crossed](crossed.md) | [CrossedGauge](../../lean/Canon/CrossedGauge.lean) · `inequivalent`, `layer_exchanges`, `swapped_obstructed` |
 | Gauged fusion, modular data and Verlinde relations | [Crossed](crossed.md) | [CrossedGauging](../../lean/Canon/CrossedGauging.lean) · `gauged_is_ising_pair`, `pair_modular`, `layers_bijective` |
+| Bounded enumeration of fusion paths | [Path budget](fibonacci-limits.md) | [FusionBudget](../../lean/Canon/FusionBudget.lean) · `exact_count`, `over_iff`, `prune_exact`, `stop`, `fits` |
 | Fusion gauge criteria and channel counts | [Fusion](fusion.md) · [Proof coverage](category.md#proof-coverage-for-the-fusion-algorithms) | [FusionGauge](../../lean/Canon/FusionGauge.lean) · `Diagonal.equivalence`, `square_obstruction` · [FusionSpace](../../lean/Canon/FusionSpace.lean) · `Character.unique`, `count_exact` |
 | Pointed, crossed and fusion conversions | [Category](category.md) | [Category](../../lean/Canon/Category.lean) · `pull`, `symmetry_gauge`, `twist`, `cup` |
 | Ising classification after gauge fixing | [Reduced table](ising.md#deriving-the-table-from-the-pentagon) | [IsingClass](../../lean/Canon/IsingClass.lean) · `Ising.Reduced.classification` |
