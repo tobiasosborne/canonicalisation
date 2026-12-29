@@ -6,6 +6,11 @@ at three loops in four-dimensional spinor QED with a massive electron.
 The [current QED library](qed.md) supplies diagrams, signs, multiplicities
 and checks. Renormalisation, integral reduction and evaluation are open work.
 
+This is the first major physics test of the [compiler vision](vision.md).
+Can symmetry change which terms we have to construct in the first
+place? The scientific goal is the generating function. The software
+goal is a method another calculation can reuse.
+
 ## What would count as success?
 
 Start with all photons of positive helicity in the all-outgoing convention.
@@ -110,6 +115,18 @@ Report finite-order evidence and its uncertainty separately from any
 proof of the limit. Check current literature before claiming novelty.
 
 ## Evidence to publish
+
+Show where the savings arise. At small photon numbers compare explicit
+labelled diagrams with the background-field route for the same coefficient.
+Count the distinct terms, subtraction forests and integrals actually
+constructed at each stage. Separate the savings due to the choice of
+physical representation from the savings due to canonicalisation.
+
+For each reusable reduction, give its hypotheses and show what happens
+when one fails. For instance, a change of loop momentum may preserve the
+denominators while transforming the numerator. The transported numerator
+and the marked subtraction data must accompany any reuse. Try the same
+rule on a second family and report which parts depend on QED.
 
 Follow the [project proof standard](../CONTRIBUTING.md#mathematical-changes).
 Pair each consequential result and algorithm with a Lamport-style

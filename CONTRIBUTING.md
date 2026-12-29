@@ -5,9 +5,15 @@ check. Keep search choices local to the producer. A different discovery
 order, cache or implementation language should still give a verifiable
 answer to the same mathematical problem.
 
+The [project vision](docs/vision.md) asks how much of a calculation we
+can avoid constructing. When proposing a reduction, explain which work
+disappears, what the next operation needs to know and why the reduced
+answer preserves that information. A small example where a tempting
+shortcut fails can make the assumptions precise.
+
 ## The local loop
 
-1. Read the [contract](docs/protocol.md) and [implementation plan](docs/plan.md).
+1. Read the [handoff](docs/handoff.md), [contract](docs/protocol.md) and [algorithm roadmap](docs/plan.md).
 2. Run `make demo`. The proofs in `target/demo/` are short enough to inspect.
 3. For Rust, use `cargo test --locked`. For a single Lean module, run
    `cd lean` and then, for example, `lake build Canon.Signed`.
@@ -54,3 +60,6 @@ For a performance claim, record the Git revision, toolchain, hardware,
 flags, input family, outputs requested and raw samples. Compare identical
 mathematical work. Include checker cost, certificate bytes and peak memory
 when discussing a complete verified calculation.
+When the algorithm avoids expansion, report how many objects it actually
+constructs and how many labelled inputs they represent. State how each
+count was obtained.

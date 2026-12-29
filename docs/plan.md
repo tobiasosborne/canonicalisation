@@ -1,12 +1,32 @@
 # Canonicalisation by finite group actions
 
-For the order of work, start with the [current handoff](handoff.md).
-Library stabilisation comes first. The [three-loop QED programme](qed-programme.md)
-follows. The numbered gates below describe the underlying algorithms.
+This is the finite group layer of the [compiler vision](vision.md).
+The numbered gates below describe the algorithms and their proof
+obligations. The [handoff](handoff.md) sets the order of work.
 
 The target is to enumerate diagrams once up to symmetry, assemble larger diagrams from those results, and recover the exact sign and symmetry factor of every term. The same engine should reduce tensor monomials with thousands of interchangeable factors. Its general interface must accept a group given by generators and a checked action.
 
 Gate 0 is the executable reference. Gates 1–6 describe the intended design and acceptance criteria. Parts of several gates are implemented, including the twenty-port classification in gate 6. The [handoff](handoff.md) records the current boundaries and the [proof index](proofs/README.md) lists the checked theorems. Names and benchmarks below are targets unless the index records a result.
+
+## From individual algorithms to a calculation
+
+The long-term goal is automatic selection and discovery of reductions.
+Start from the observable, the allowed changes of presentation and the
+evidence the caller wants. For example, a count may admit a generating
+function. Listing classes needs a way to construct representatives.
+Reusing a class inside a larger diagram also needs its boundary action.
+
+A proposed strategy may combine several gates. Recognise two sides of
+unordered pairs and use gate 6 directly. For a more general gluing, try
+the boundary double cosets of gate 5. If a proposed split loses a
+symmetry coupling the two sides, use the whole action from gate 2.
+Check the hypotheses of each choice and show how the certificates
+compose. A heuristic can suggest a shortcut. Its correctness needs an
+argument that also covers ties, cancellations and missing branches.
+
+The [paired example](paired.md) already illustrates the benefit of a
+specialised route. Inferring a strategy from a physical specification
+and proving the resulting calculation correct remain research goals.
 
 ## Contract and proof discipline
 

@@ -1,25 +1,32 @@
 # Handoff · 29 December 2026
 
-**Implementation is paused.** The order of work is agreed. Stabilise
-the Rust library and its Lean checks first. Then pursue a
-[closed-form three-loop generating function for low-energy photon scattering](qed-programme.md).
-The physics programme is planned. No amplitude has been computed here.
+**Implementation is paused.** Start the next session with the stability
+discussion below. Leave the interrupted census paused.
+
+**The goal is a [compiler for mathematical physics](vision.md).** We want
+the cost of a calculation to follow the amount of genuinely distinct
+mathematics it contains. Canonicalisation gives us the maps and symmetry
+groups to compute directly with equivalence classes. How much of the
+expansion can we skip while proving that the requested observable is
+unchanged?
+
+**The agreed sequence** is to stabilise the Rust library and its Lean
+checks, then tackle [three-loop photon scattering](qed-programme.md).
+The [five research programmes](vision.md#five-research-programmes) explain
+what we want these phases to contribute. The compiler and amplitude
+calculation are future work.
 
 The code checkpoint is `b8bd9de` on `main`, with results reviewed through
-`9c2b7d4`. Both final programmes have closed. The [original project](../archive/README.md)
-is unchanged. The active build uses Rust 1.85 or later and
+`9c2b7d4`. The previous implementation work has finished. The
+[original project](../archive/README.md) is unchanged. The active build
+uses Rust 1.85 or later and
 [Lean 4.37.1](../lean/lean-toolchain).
 
 ## Phase 1. Stabilise the library
 
-**First conversation.** Walk one small example from [Wick assembly](wick.md)
-to a [quartic topology](quartic.md) and its [coefficient equations](coefficients.md).
-Identify what a caller can reuse and what Lean can replay today. Agree
-which guarantees the stable interface should expose before resuming
-implementation. Leave the interrupted census paused.
-
-The central question is what one canonicalisation result should let a
-physicist do. Our proposed contract is
+**First conversation.** What must one canonicalisation result preserve
+so that a physicist can use it in the next calculation? Our proposed
+contract is
 
 $$
 \operatorname{Canon}(X)=
@@ -31,11 +38,24 @@ the stabiliser, its action on coefficients and the evidence for each
 claim. Only invertible changes of presentation define equivalence.
 Physical fusion can branch into several channels.
 
-**Suggested first demonstration.** Build a quartic graph by gluing open
-pieces. Canonicalise it once. From that same stabiliser recover the
-scalar symmetry factor, an alternating sign or zero, and a curvature
-basis modulo Bianchi. Can a single public result and one replay support
-all three readings while retaining the specialised engines' speed?
+**Suggested walkthrough.** Glue two four-slot vertices along four
+parallel edges. Trace the example from [Wick assembly](wick.md) to a
+[quartic topology](quartic.md) and its [coefficient equations](coefficients.md).
+
+1. What changes when we [forget the cut](open-networks.md#forgetting-the-cut)?
+   Track the boundary action, the symmetries fixing the boundary and the
+   multiplicity of each gluing.
+2. Can we canonicalise the topology once and reuse its stabiliser to
+   obtain the scalar symmetry factor, an alternating sign or zero, and
+   a curvature basis modulo Bianchi? Spell out the extra coefficient
+   data and relations each reading needs.
+3. What can Lean already replay? The [gluing theorem](proofs/coefficients.md#composing-before-or-after-reduction)
+   assumes compatibility with the defining equations. Identify where
+   the example establishes that premise and where evidence is missing.
+
+Use the walkthrough to propose a public interface, list the guarantees
+a caller can rely on and identify any work the specialised paths can
+already avoid. Agree the release scope before resuming implementation.
 
 ### Proposed evidence of stability
 
@@ -49,8 +69,9 @@ all three readings while retaining the specialised engines' speed?
    the [Lamport and Lean proof standard](../CONTRIBUTING.md#mathematical-changes).
 3. **One recorded baseline.** Repeat the [verification commands](#verification)
    on the candidate revision. Compare identical outputs against the
-   specialised paths, including producer time, certificate size, peak
-   memory and checker time. Record unresolved gaps alongside the results.
+   specialised paths. Record work avoided, producer time, certificate
+   size, peak memory and checker time. Identify the strongest applicable
+   external baseline and report any gaps in coverage or performance.
 
 The scope of the stable release and acceptable performance changes
 remain open for discussion. The [algorithm roadmap](plan.md) gives the
@@ -65,9 +86,10 @@ loop, test the large-multiplicity prediction through 100 photons and
 seek a formula for arbitrary even multiplicity. Keep that sector
 distinct from the full scattering amplitude.
 
-The broader [symmetry programme](fusion.md) remains in view, including
-representation-valued coefficients, fusion multiplicities, module
-categories, SPT and SET phases and defects.
+Judge the result on two questions. What physics could we calculate that
+was previously out of reach? Which new reduction can another domain use
+with the same proof? The [test of generality](vision.md#the-test-of-generality)
+suggests one way to find out.
 
 ## What the library does
 

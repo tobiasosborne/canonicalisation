@@ -1,36 +1,41 @@
 # Canonicalisation
 
-Canonicalise tensors, generate Feynman diagrams and reduce identities under
-the symmetries of a problem. The Rust library keeps witnesses and symmetry
-groups for later calculations. Lean checks the results described in the
-[proof index](docs/proofs/README.md).
+**Our goal is to make the cost of a mathematical physics calculation scale
+with the amount of genuinely distinct mathematics it contains.**
 
-**Project direction.** First [stabilise the library](docs/handoff.md).
-Then [seek a closed-form three-loop generating function](docs/qed-programme.md)
-for low-energy photon scattering in massive QED. Today's [QED tools](docs/qed.md)
-generate and check diagrams. Evaluating amplitudes is future work.
+A Lagrangian can fit on one line. Its perturbative expansion can exhaust
+a computer's memory. How much of that expansion ever needs to exist?
 
-The handoff also summarises the [quartic atlas](docs/quartic-index.md),
-[curvature derivatives](docs/proofs/covariant.md), [primitive diagrams](docs/primitive.md)
-and [non-invertible symmetries](docs/fusion.md).
+We're building towards [a compiler for mathematical physics](docs/vision.md).
+Give it a physical model, its symmetries and an observable. It should find
+a way to compute directly with equivalence classes, reuse intermediate
+results and explain why every sign, multiplicity and cancellation is correct.
+We aim to match or beat the fastest specialist codes through a general
+interface that makes the answer easy to use and independently check.
+
+**Today** the Rust library canonicalises tensors, generates Feynman diagrams
+and reduces systems of identities. It keeps the maps and symmetry groups
+needed for later calculations. Lean independently checks the results
+listed in the [proof index](docs/proofs/README.md).
+
+**Next** we will [stabilise the library](docs/handoff.md), then tackle
+[three-loop photon scattering in massive QED](docs/qed-programme.md).
+We seek a closed-form generating function for any even number of photons.
+Our [QED tools](docs/qed.md) currently work at the diagram level.
 
 [Run the example](#three-wires-two-answers) · [Rust API](src/lib.rs) ·
 [Networks](docs/networks.md) · [Paired wirings](docs/paired.md) · [Groups](docs/groups.md) ·
 [Proof index](docs/proofs/README.md) · [File formats](docs/protocol.md) ·
 [Algorithm roadmap](docs/plan.md) · [Handoff and verification status](docs/handoff.md)
 
-Start with **signed words**. One move may permute positions, rename
-labels and change sign. A tensor network becomes a word by recording
-the partner of each port. For an important family of diagrams we can
-also **generate the classes directly**.
-
 ## From 20! wirings to 42 diagrams
 
 Take ten unordered pairs of ports on each side. Connect each left port
 to a distinct right port. Follow the alternating cycles and record their
 half-lengths. Every shape occurs exactly once among the partitions of ten.
-Making the left pairs antisymmetric leaves **seven** surviving classes.
-Only one of those is connected.
+The library generates **42 shapes directly** and recovers how many of
+the $20!$ labelled wirings each represents. Making the left pairs
+antisymmetric leaves **seven** surviving classes. Only one is connected.
 
 ```sh
 cargo run --release --example paired
@@ -41,7 +46,16 @@ and explains why all 42 orbit sizes add up to $20!$. Use the optional
 [reading edition](docs/reading.md) to browse the mathematics, search
 the proofs and jump to the Lean sources offline.
 
+The same question arises in the [quartic atlas](docs/quartic-index.md),
+[curvature identities](docs/proofs/covariant.md), [primitive diagrams](docs/primitive.md)
+and [non-invertible symmetries](docs/fusion.md). What can we compute once
+and safely reuse everywhere it occurs?
+
 ## Three wires, two answers
+
+Start with **signed words**. A move may permute positions, rename labels
+and change sign. A tensor network becomes a word by recording the
+partner of each port.
 
 Connect three ports on the left to three on the right. Encode a wiring by
 listing the right-hand partners in left-hand order. For example, `[2, 0, 1]`

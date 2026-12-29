@@ -23,12 +23,14 @@ READER = (
 )
 GUIDE = {
     "README.md": "Overview",
+    "docs/vision.md": "A compiler for mathematical physics",
     "docs/protocol.md": "Signed words and certificates",
     "docs/groups.md": "Stabilisers and symmetry",
     "docs/networks.md": "Port networks",
     "docs/paired.md": "Twenty ports, forty-two diagrams",
     "docs/plan.md": "Algorithm roadmap",
     "docs/handoff.md": "Handoff and verification status",
+    "docs/qed-programme.md": "Three-loop photon scattering",
     "CONTRIBUTING.md": "Reproducing the checks",
     "docs/reading.md": "Building the reading edition",
 }
