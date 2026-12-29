@@ -19,7 +19,8 @@ python3 tests/sparse_replay.py target/release/canon-sparse lean/.lake/build/bin/
 Append `--public` to the last command after fetching the [pinned
 archives](frontier.md). This checks the six additional hard examples
 under both slot characters in both notations. It does not run any
-external graph solver.
+external graph solver. See the [process measurements](measurements/sparse.md)
+for timings, memory, output sizes and Traces comparisons.
 
 ## Library
 
