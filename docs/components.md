@@ -110,11 +110,13 @@ trusting it.
 
 ```sh
 cargo build --locked --example components
+(cd lean && lake build canon-check canon-components-check)
 target/debug/examples/components input.network 100000 > proof.components
+lean/.lake/build/bin/canon-components-check input.network proof.components
 python3 tests/components_replay.py target/debug/examples/components lean/.lake/build/bin/canon-check
 ```
 
-The first command after the build reads a problem and writes the evidence. It
+The Rust example reads a problem and writes the evidence. It
 prints three lines to stderr: the sign and the number of components and classes,
 the number of symmetries, and the number that fix every leg. The Python checker
 makes 120 networks, rebuilds the action of every class, sends the coset

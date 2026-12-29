@@ -62,7 +62,9 @@ different random cubic graphs with four open legs in a balanced tree, two wires
 for each pair. *All* analyses the leaves and joins them. *Change* replaces one
 leaf and repeats the joins above it. *Whole* analyses the expanded network with
 its cuts marked, as an edit inside one large component would require. It gave the
-same order every time. Seven samples, medians in milliseconds.
+same order every time. Each of seven trials times a build and one change.
+The *Whole* column pools the fourteen analyses before and after the
+changes, excluding expansion. Times are medians in milliseconds.
 
 | Leaves | Vertices in each | Ports | All: leaves + joins | Change | Whole | Whole / change |
 |---:|---:|---:|---:|---:|---:|---:|

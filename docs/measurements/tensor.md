@@ -1,9 +1,9 @@
 # Tensor monomials, with SymPy for comparison
 
-`canon-tensor` and SymPy 1.12 gave the same answer in every case where both
-finished. Compare how the times grow, more than single ratios. One program is
-compiled Rust and the other interpreted Python, and the laptop was busy
-throughout.
+Of 491 completed timed calls to SymPy 1.12, 324 returned the same signed
+word as `canon-tensor` and 167 gave a common zero. Five further calls hit
+the time limit. Compare how the times grow more than single ratios. The
+timings compare compiled Rust with interpreted Python on a busy laptop.
 
 ## Is it the same problem?
 
@@ -133,7 +133,10 @@ reads the tensors, builds the action itself and accepted every certificate.
 
 Evidence is the expensive part. It took 32 s to replay
 [`chern_simons.tensor`](../../examples/chern_simons.tensor), whose answer
-takes 0.02 ms. Two larger certificates, for `riemann_24` and `hypercube_4`,
+takes 0.02 ms. For that file, the 200,000-node certificate budget failed.
+A budget of one million produced 380,676 bytes with 29,405 search records.
+Lean decoded the same factors as the fast solver.
+Two larger certificates, for `riemann_24` and `hypercube_4`,
 did not finish within 55 s and 100 s. No certificate for `riemann_48` was
 found with three million nodes.
 
