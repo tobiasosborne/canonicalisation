@@ -231,7 +231,7 @@ fn natural_arithmetic() {
     assert_eq!(factorial.to_string(), "265252859812191058636308480000000");
     assert_eq!(format!("{:>5}", Natural::from(12)), "   12");
 
-    let square = factorial.product(&factorial);
+    let square = &factorial * &factorial;
     let mut quotient = square.clone();
     for i in 1..=30 {
         assert_eq!(quotient.div_rem_small(i), 0);
@@ -242,7 +242,7 @@ fn natural_arithmetic() {
 
     let difference = square.checked_sub(&factorial).unwrap();
     let mut sum = difference.clone();
-    sum.add_assign(&factorial);
+    sum += &factorial;
     assert_eq!(sum, square);
     assert_eq!(factorial.checked_sub(&square), None);
     assert!(square.checked_sub(&square).unwrap().is_zero());

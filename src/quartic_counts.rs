@@ -35,7 +35,6 @@
 mod classes;
 mod elimination;
 mod modular;
-mod natural;
 #[cfg(test)]
 mod tests;
 mod vertex;
@@ -45,8 +44,9 @@ use std::num::NonZeroUsize;
 use std::sync::Mutex;
 use std::sync::atomic::{AtomicUsize, Ordering};
 
+/// The same exact natural number used for group orders and orbit sizes.
+pub use crate::order::Order as Natural;
 pub use classes::count_by_classes;
-pub use natural::Natural;
 pub use vertex::Vertex;
 
 use modular::{Field, PRIME_BITS, Reconstruction, primes};
@@ -191,7 +191,7 @@ fn upper_bound(vertex: &Vertex, max_degree: usize) -> Natural {
                 closed
             };
             if open > 0 && seen < max_degree {
-                value.add_assign(&codes[open + 2]);
+                value += &codes[open + 2];
             }
             current[open] = value;
         }
@@ -226,7 +226,7 @@ fn connected_counts(all: &[Natural]) -> Vec<Natural> {
     for n in 1..all.len() {
         let mut earlier = Natural::zero();
         for k in 1..n {
-            earlier.add_assign(&divisor_sums[k].product(&all[n - k]));
+            earlier += &(&divisor_sums[k] * &all[n - k]);
         }
         let mut sum = all[n].clone();
         sum.mul_add_small(n as u64, 0);
@@ -236,7 +236,7 @@ fn connected_counts(all: &[Natural]) -> Vec<Natural> {
         for d in (1..=n / 2).filter(|d| n % d == 0) {
             let mut term = connected[d].clone();
             term.mul_add_small(d as u64, 0);
-            smaller.add_assign(&term);
+            smaller += &term;
         }
         let mut count = sum.checked_sub(&smaller).expect("counts are nonnegative");
         assert_eq!(count.div_rem_small(n as u64), 0, "inexact connected count");

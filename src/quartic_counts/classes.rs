@@ -1,11 +1,11 @@
 //! Direct sum over the conjugacy classes of the vertex symmetry group.
 //!
-//! This shares no arithmetic or recurrence with the elimination engine. It
+//! This shares the output number type with the elimination engine. It
 //! visits every class of `S_4 wr S_n`, so its cost grows quickly with `n`.
 
 use std::collections::BTreeMap;
 
-use super::natural::Natural;
+use super::Natural;
 use super::vertex::Vertex;
 
 /// Slot cycle lengths and centraliser orders for the classes of `S_4`.
@@ -114,12 +114,12 @@ impl ClassSum<'_> {
             let mut fixed = term.clone();
             fixed.mul_add_small(weight.unsigned_abs(), 0);
             for (length, &count) in cycles.iter().enumerate().skip(1) {
-                fixed = fixed.product(&matchings(length, count));
+                fixed = &fixed * &matchings(length, count);
             }
             if negative ^ (weight < 0) {
-                self.negative.add_assign(&fixed);
+                self.negative += &fixed;
             } else {
-                self.positive.add_assign(&fixed);
+                self.positive += &fixed;
             }
         }
     }
@@ -179,7 +179,7 @@ fn matchings(length: usize, count: usize) -> Natural {
         let mut next = previous;
         next.mul_add_small(((cycles - 1) * length) as u64, 0);
         if length % 2 == 0 {
-            next.add_assign(&current);
+            next += &current;
         }
         previous = current;
         current = next;

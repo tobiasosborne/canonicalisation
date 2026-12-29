@@ -44,6 +44,7 @@ PROOFS = {
     "fixed.md": "Fixed words",
     "cyclic.md": "Actions with one generator",
     "composition.md": "Successive stabilisers",
+    "order.md": "Exact counts",
     "skeleton.md": "Transport between inputs",
     "gauge-descent.md": "Solve at one object per orbit",
     "schreier.md": "Schreier generators",

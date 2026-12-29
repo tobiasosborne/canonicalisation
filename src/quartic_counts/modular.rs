@@ -1,6 +1,6 @@
 //! Prime fields below `2^62` and reconstruction from their residues.
 
-use super::natural::Natural;
+use super::Natural;
 
 /// Primes stay below this value, so four products of residues fit `prime * 2^64`.
 const PRIME_LIMIT: u64 = 1 << 62;

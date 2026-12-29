@@ -1,16 +1,22 @@
-//! Exact nonnegative counts for finite groups and their orbits.
+//! Exact nonnegative counts for group actions, diagrams and coefficient spaces.
+//!
+//! The digit algorithms and intermediate bounds are formalised in
+//! `Canon.Order` and `Canon.OrderOps`. Zero has no digits.
 
-use std::fmt;
+use std::cmp::Ordering;
+use std::fmt::{self, Write};
 use std::iter::Product;
-use std::ops::{AddAssign, MulAssign};
+use std::ops::{AddAssign, Mul, MulAssign};
 
 const RADIX: u32 = 1_000_000_000;
 
-/// An exact count supporting addition and multiplication by `usize` factors.
-/// Its default value is zero.
-#[derive(Clone, Debug, Default, Eq, PartialEq)]
+/// An arbitrary-size natural number. Its default value is zero.
+///
+/// Used for orders of groups, sizes of orbits and dimensions of spaces.
+/// [`Display`](fmt::Display) uses decimal notation.
+#[derive(Clone, Debug, Default, Eq, Hash, PartialEq)]
 pub struct Order {
-    // Least significant first, with no leading zero limbs. Zero is empty.
+    // Least significant first, with no leading zero limbs.
     limbs: Vec<u32>,
 }
 
@@ -25,24 +31,146 @@ impl Order {
         Self { limbs: vec![1] }
     }
 
-    pub(crate) fn div_exact_assign(&mut self, divisor: usize) {
-        assert_ne!(divisor, 0, "an order cannot be divided by zero");
-        if divisor == 1 {
-            return;
-        }
+    /// Returns whether the value is zero.
+    pub fn is_zero(&self) -> bool {
+        self.limbs.is_empty()
+    }
 
-        let divisor = divisor as u128;
-        let radix = u128::from(RADIX);
-        let mut remainder = 0;
-        for limb in self.limbs.iter_mut().rev() {
-            let dividend = remainder * radix + u128::from(*limb);
-            *limb = (dividend / divisor) as u32;
-            remainder = dividend % divisor;
+    /// Returns the value if it fits in a `u128`.
+    pub fn to_u128(&self) -> Option<u128> {
+        self.limbs.iter().rev().try_fold(0_u128, |value, &limb| {
+            value
+                .checked_mul(u128::from(RADIX))?
+                .checked_add(u128::from(limb))
+        })
+    }
+
+    /// Returns `self - rhs`, or `None` for a negative result.
+    pub fn checked_sub(&self, rhs: &Self) -> Option<Self> {
+        if self < rhs {
+            return None;
         }
-        assert_eq!(remainder, 0, "the factor must divide the order exactly");
+        let mut result = self.clone();
+        let mut borrow = 0;
+        for (index, limb) in result.limbs.iter_mut().enumerate() {
+            let taken = rhs.limbs.get(index).copied().unwrap_or(0) + borrow;
+            borrow = u32::from(*limb < taken);
+            *limb = *limb + borrow * RADIX - taken;
+        }
+        debug_assert_eq!(borrow, 0);
+        result.trim();
+        Some(result)
+    }
+
+    fn trim(&mut self) {
         while self.limbs.last() == Some(&0) {
             self.limbs.pop();
         }
+    }
+
+    /// Replace the value by `self * factor + addend`, for two full-width words.
+    pub(crate) fn mul_add_small(&mut self, factor: u64, addend: u64) {
+        if factor == 0 {
+            self.limbs.clear();
+        } else if factor == 1 && addend == 0 {
+            return;
+        }
+        let radix = u128::from(RADIX);
+        let mut carry = u128::from(addend);
+        for limb in &mut self.limbs {
+            let product = u128::from(*limb) * u128::from(factor) + carry;
+            *limb = (product % radix) as u32;
+            carry = product / radix;
+        }
+        while carry != 0 {
+            self.limbs.push((carry % radix) as u32);
+            carry /= radix;
+        }
+    }
+
+    /// Divide in place by a positive word and return the remainder.
+    pub(crate) fn div_rem_small(&mut self, divisor: u64) -> u64 {
+        assert_ne!(divisor, 0, "an order cannot be divided by zero");
+        if divisor == 1 {
+            return 0;
+        }
+        let divisor = u128::from(divisor);
+        let mut remainder = 0;
+        for limb in self.limbs.iter_mut().rev() {
+            let dividend = remainder * u128::from(RADIX) + u128::from(*limb);
+            *limb = (dividend / divisor) as u32;
+            remainder = dividend % divisor;
+        }
+        self.trim();
+        remainder as u64
+    }
+
+    pub(crate) fn div_exact_assign(&mut self, divisor: usize) {
+        assert_eq!(
+            self.div_rem_small(divisor as u64),
+            0,
+            "the factor must divide the order exactly"
+        );
+    }
+
+    fn write_decimal(&self, out: &mut impl Write) -> fmt::Result {
+        let Some((head, rest)) = self.limbs.split_last() else {
+            return out.write_str("0");
+        };
+        write!(out, "{head}")?;
+        for limb in rest.iter().rev() {
+            write!(out, "{limb:09}")?;
+        }
+        Ok(())
+    }
+}
+
+impl From<u64> for Order {
+    fn from(value: u64) -> Self {
+        let mut out = Self::zero();
+        out.mul_add_small(0, value);
+        out
+    }
+}
+
+impl Ord for Order {
+    fn cmp(&self, other: &Self) -> Ordering {
+        self.limbs
+            .len()
+            .cmp(&other.limbs.len())
+            .then_with(|| self.limbs.iter().rev().cmp(other.limbs.iter().rev()))
+    }
+}
+
+impl PartialOrd for Order {
+    fn partial_cmp(&self, other: &Self) -> Option<Ordering> {
+        Some(self.cmp(other))
+    }
+}
+
+impl Mul for &Order {
+    type Output = Order;
+
+    fn mul(self, rhs: Self) -> Order {
+        if self.is_zero() || rhs.is_zero() {
+            return Order::zero();
+        }
+        // Each row finalises one more low digit. A limb product plus an
+        // old digit and carry is bounded by RADIX² - 1, which fits u64.
+        let mut limbs = vec![0_u32; self.limbs.len() + rhs.limbs.len()];
+        let radix = u64::from(RADIX);
+        for (shift, &factor) in rhs.limbs.iter().enumerate() {
+            let mut carry = 0;
+            for (dst, &x) in limbs[shift..].iter_mut().zip(&self.limbs) {
+                let t = u64::from(x) * u64::from(factor) + u64::from(*dst) + carry;
+                *dst = (t % radix) as u32;
+                carry = t / radix;
+            }
+            limbs[shift + self.limbs.len()] = carry as u32;
+        }
+        let mut out = Order { limbs };
+        out.trim();
+        out
     }
 }
 
@@ -63,24 +191,7 @@ impl AddAssign<&Self> for Order {
 
 impl MulAssign<usize> for Order {
     fn mul_assign(&mut self, factor: usize) {
-        match factor {
-            0 => self.limbs.clear(),
-            1 => (),
-            _ => {
-                let factor = factor as u128;
-                let radix = u128::from(RADIX);
-                let mut carry = 0;
-                for limb in &mut self.limbs {
-                    let product = u128::from(*limb) * factor + carry;
-                    *limb = (product % radix) as u32;
-                    carry = product / radix;
-                }
-                while carry != 0 {
-                    self.limbs.push((carry % radix) as u32);
-                    carry /= radix;
-                }
-            }
-        }
+        self.mul_add_small(factor as u64, 0);
     }
 }
 
@@ -96,14 +207,12 @@ impl Product<usize> for Order {
 
 impl fmt::Display for Order {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
-        let Some((head, rest)) = self.limbs.split_last() else {
-            return f.write_str("0");
-        };
-        write!(f, "{head}")?;
-        for limb in rest.iter().rev() {
-            write!(f, "{limb:09}")?;
+        if f.width().is_none() && !f.sign_plus() {
+            return self.write_decimal(f);
         }
-        Ok(())
+        let mut digits = String::new();
+        self.write_decimal(&mut digits)?;
+        f.pad_integral(true, "", &digits)
     }
 }
 
@@ -168,5 +277,84 @@ mod tests {
     #[should_panic(expected = "the factor must divide the order exactly")]
     fn exact_division_rejects_remainders() {
         Order::one().div_exact_assign(2);
+    }
+
+    fn agrees(value: &Order, oracle: u128) {
+        assert_eq!(value.to_u128(), Some(oracle));
+        assert_eq!(value.to_string(), oracle.to_string());
+        assert_eq!(value.is_zero(), oracle == 0);
+        assert!(value.limbs.iter().all(|&d| d < RADIX));
+        assert_ne!(value.limbs.last(), Some(&0));
+    }
+
+    #[test]
+    fn word_boundaries_against_u128() {
+        let r = u64::from(RADIX);
+        let edge = [
+            0,
+            1,
+            2,
+            r - 1,
+            r,
+            r + 1,
+            r * r - 1,
+            r * r,
+            r * r + 1,
+            u64::MAX - 1,
+            u64::MAX,
+        ];
+        for a in edge {
+            let x = Order::from(a);
+            agrees(&x, a.into());
+            for b in edge {
+                let y = Order::from(b);
+                assert_eq!(x.cmp(&y), a.cmp(&b));
+                assert_eq!(x.checked_sub(&y), a.checked_sub(b).map(Order::from));
+                let product = &x * &y;
+                let ab = u128::from(a) * u128::from(b);
+                agrees(&product, ab);
+                for c in edge {
+                    let mut z = x.clone();
+                    z.mul_add_small(b, c);
+                    let abc = ab + u128::from(c);
+                    agrees(&z, abc);
+                    let divisor = c.max(1);
+                    assert_eq!(
+                        u128::from(z.div_rem_small(divisor)),
+                        abc % u128::from(divisor)
+                    );
+                    agrees(&z, abc / u128::from(divisor));
+                }
+            }
+        }
+        assert_eq!(format!("{:+05}", Order::from(12)), "+0012");
+        assert_eq!(format!("{:>5}", Order::zero()), "    0");
+    }
+
+    #[test]
+    fn exact_boundary_and_long_borrows() {
+        let max = Order::from(u64::MAX);
+        let mut largest = &max * &max;
+        largest += &max;
+        largest += &max;
+        agrees(&largest, u128::MAX);
+        largest += &Order::one();
+        assert_eq!(largest.to_u128(), None);
+        agrees(&largest.checked_sub(&Order::one()).unwrap(), u128::MAX);
+
+        // (B^s - 1)^2 = (B^s - 2)B^s + 1, even for long carry chains.
+        for s in [1, 2, 3, 10, 123] {
+            let all = Order {
+                limbs: vec![RADIX - 1; s],
+            };
+            let mut power = all.clone();
+            power += &Order::one();
+            assert_eq!(power.checked_sub(&Order::one()), Some(all.clone()));
+            let mut expected = vec![0; 2 * s];
+            expected[0] = 1;
+            expected[s] = RADIX - 2;
+            expected[s + 1..].fill(RADIX - 1);
+            assert_eq!((&all * &all).limbs, expected);
+        }
     }
 }

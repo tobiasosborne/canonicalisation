@@ -50,12 +50,7 @@ proofs were unfinished at the checkpoint.
 | Ising classification after gauge fixing | [Reduced table](ising.md#deriving-the-table-from-the-pentagon) | [IsingClass](../../lean/Canon/IsingClass.lean) · `Ising.Reduced.classification` |
 | Exact Ising pentagons, gauges and defect powers | [Ising](ising.md) | [Ising](../../lean/Canon/Ising.lean) · `Ising.pentagon`, `corruption`, `indicator_invariant`, `million`, `no_dimension` |
 | Quartic graphs, rational curvature bases and ordinary reductions | [Quartic atlas](quartic.md) | [Quartic](../../lean/Canon/Quartic.lean) · `Quartic.extensions_exact`, `Quartic.Tensor.tensor_inverse`, `Quartic.normal_form`, `Quartic.reduction_exact`, `Quartic.verifyBasis_iff`, `Quartic.Ordinary.verify_exact`, `Quartic.Certificate.accepted` |
-
-## Additional checked Lean results
-
-| Result | Lean module and entry points |
-|---|---|
-| Limb arithmetic and bounds on intermediate values | [Order](../../lean/Canon/Order.lean) · `Order.add_spec`, `mulWord_spec`, `product_spec`, `div_fits` |
+| Exact counts, intermediate bounds and checked conversion | [Digit arithmetic](order.md) | [Order](../../lean/Canon/Order.lean) · `add_spec`, `product_spec`, `div_fits` · [OrderOps](../../lean/Canon/OrderOps.lean) · `fused_loop_spec`, `divRem_spec`, `multiply_spec`, `less_iff`, `checkedSub_spec`, `narrow_spec` |
 
 See the [handoff](../handoff.md) for the limits of these results.
 
