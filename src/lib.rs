@@ -14,6 +14,7 @@ pub mod paired;
 pub mod power;
 pub mod protocol;
 pub mod tensor;
+pub mod vector;
 
 use std::cmp::Ordering;
 use std::collections::{HashSet, VecDeque};

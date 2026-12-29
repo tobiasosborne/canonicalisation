@@ -37,5 +37,6 @@ import Canon.Successor
 import Canon.TensorProtocol
 import Canon.ThreeLines
 import Canon.ValidateChain
+import Canon.VectorProtocol
 import Canon.Wiring
 import Canon.WiringOrbit
