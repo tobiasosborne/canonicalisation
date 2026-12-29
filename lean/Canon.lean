@@ -9,6 +9,7 @@ import Canon.Chain
 import Canon.ChainProof
 import Canon.ComponentCheck
 import Canon.ComponentConnectivity
+import Canon.ComponentLegs
 import Canon.ComponentReplay
 import Canon.Composition
 import Canon.Connected
