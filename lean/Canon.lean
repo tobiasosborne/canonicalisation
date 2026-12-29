@@ -7,6 +7,7 @@ import Canon.BuildChain
 import Canon.Category
 import Canon.Chain
 import Canon.ChainProof
+import Canon.Coefficients
 import Canon.ComponentCheck
 import Canon.ComponentConnectivity
 import Canon.ComponentLegs
