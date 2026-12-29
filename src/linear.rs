@@ -51,6 +51,7 @@ mod integer_tests;
 mod limbs;
 #[cfg(test)]
 mod noise;
+mod protocol;
 mod prover;
 mod quotient;
 mod rational;
@@ -61,6 +62,10 @@ mod vector;
 pub use check::{Certificate, Checker, Comparison, Rejection, Rule, verify};
 pub use family::Family;
 pub use integer::{Integer, ParseError};
+pub use protocol::{
+    check_system, read_answers, read_certificate, read_system, read_vectors, write_answers,
+    write_certificate, write_system, write_vectors,
+};
 pub use prover::Prover;
 pub use quotient::Quotient;
 pub use rational::Rational;
