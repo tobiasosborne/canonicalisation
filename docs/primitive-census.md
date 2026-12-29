@@ -88,8 +88,10 @@ integers for every $n$ through 17.
 | Schnetz, [Quantum periods](https://arxiv.org/abs/0801.2856), Table 1 | Primitive and irreducible counts through $L=14$ |
 | Balduf, [Feynman periods in φ⁴ theory](https://doi.org/10.5683/SP3/NLEDGH) | Every graph through $L=13$, with its group order, number of decompletions and whether it is a product |
 
-The data set contains samples beyond thirteen loops. All of their graphs pass the primitive test,
-are pairwise not isomorphic and have the published group orders and numbers of decompletions.
+Beyond thirteen loops the data set contains samples. We checked the entire fourteen-loop
+sample and only the prefixes listed below at higher orders. Every graph checked passed
+the primitive test and matched the published group order and number of decompletions.
+No two graphs in a checked sample were isomorphic.
 
 | $L$ | Graphs compared | Extent |
 |---:|---:|---|
