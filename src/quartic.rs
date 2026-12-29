@@ -24,11 +24,13 @@
 mod character;
 mod curvature;
 mod graph;
+mod index;
 mod monomial;
 
 pub use curvature::{BasisElement, CurvatureBasis, Expansion, Reduction, reduce};
 
 pub use graph::{Topology, canonicalise, visit};
+pub use index::{Atlas, AtlasReader, Key, Position, sample_rank};
 pub use monomial::{Fraction, MAX_MONOMIAL_DEGREE, MonomialBasis, MonomialError};
 
 use std::fmt;
@@ -52,6 +54,8 @@ pub enum Error {
     Valence { vertex: usize, actual: usize },
     /// The triangle is valid but its labelling differs from the atlas.
     NoncanonicalTriangle,
+    /// The packed endpoints do not describe a sorted quartic graph.
+    InvalidKey,
 }
 
 impl fmt::Display for Error {
@@ -66,6 +70,7 @@ impl fmt::Display for Error {
             Self::Valence { vertex, actual } => {
                 write!(f, "vertex {vertex} has valence {actual}, expected four")
             }
+            Self::InvalidKey => write!(f, "invalid packed quartic key"),
             Self::NoncanonicalTriangle => {
                 write!(f, "triangle is outside the canonical atlas order")
             }
