@@ -3,6 +3,28 @@
 use super::{Graph, Labelling};
 use std::io::{self, Write};
 
+impl Graph {
+    /// Write a DIMACS file accepted by [`parse_dimacs`].
+    /// Vertex numbers are one-based. Colour zero is implicit.
+    ///
+    /// # Errors
+    ///
+    /// Propagates errors from the writer.
+    pub fn write_dimacs(&self, out: &mut impl Write) -> io::Result<()> {
+        let edges = self.adjacency().iter().map(Vec::len).sum::<usize>() / 2;
+        writeln!(out, "p edge {} {edges}", self.len())?;
+        for (i, &colour) in self.colours().iter().enumerate() {
+            if colour != 0 {
+                writeln!(out, "n {} {colour}", i + 1)?;
+            }
+        }
+        for (u, v) in self.edges() {
+            writeln!(out, "e {} {}", u + 1, v + 1)?;
+        }
+        Ok(())
+    }
+}
+
 fn number(token: &str) -> Result<usize, String> {
     token
         .bytes()

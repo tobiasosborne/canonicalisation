@@ -6,6 +6,7 @@
 
 mod cfi;
 mod dimacs;
+mod flags;
 mod ir;
 mod plane;
 mod product;
@@ -13,6 +14,7 @@ mod tensor;
 
 use crate::order::Order;
 pub use dimacs::{parse_dimacs, write_labelling};
+pub use flags::{Flag, FlagError};
 use std::fmt;
 
 /// Invalid sparse graph or vertex map.
