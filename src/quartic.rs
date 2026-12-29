@@ -4,7 +4,10 @@
 //! involution on those flags. Topologies forget the order at each vertex and
 //! the vertex labels. The empty graph is a single topology with order one.
 
+mod curvature;
 mod graph;
+
+pub use curvature::{BasisElement, CurvatureBasis, Expansion, Reduction, reduce};
 
 pub use graph::{Topology, canonicalise, visit};
 
