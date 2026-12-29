@@ -12,17 +12,25 @@
 //! input slot is at this position". Two states with the same word and the same
 //! decisions are equal, which is why the symmetries form a chain.
 //!
+//! If all slots of a tensor can be exchanged, its permutations are not listed.
+//! Its names, its contractions with itself and parallel lines between two such
+//! tensors keep a fixed order. Their exchanges are known symmetries.
+//!
 //! [Proof](../../../docs/proofs/tensor-model.md)
 
 use std::cmp::Ordering;
+use std::collections::HashMap;
 use std::rc::Rc;
 
 use super::compile::{Arranged, sorts_oddly};
-use super::group::{Elements, SlotGroup, members};
+use super::group::{Elements, Listed, SlotGroup, members};
 use super::{Declarations, Grade, Metric, Space, Symmetry};
 use crate::coset::CosetError;
 
 const NONE: usize = usize::MAX;
+
+/// The largest number of choices for one tensor whose slots are not listed.
+const MAX_CHOICES: usize = 1 << 10;
 
 /// The image of a position under a symmetry.
 fn image(fixer: &Symmetry, slot: usize) -> usize {
@@ -33,10 +41,37 @@ fn image(fixer: &Symmetry, slot: usize) -> usize {
 }
 
 /// Where each factor of the input goes, and by which slot permutation.
-#[derive(Clone, Debug)]
-pub(super) struct Arrangement {
-    pub(super) places: Vec<usize>,
-    pub(super) elements: Vec<usize>,
+#[derive(Clone, Debug, Default)]
+struct Arrangement {
+    places: Vec<usize>,
+    /// The new slot of each input slot, counted within its factor.
+    slots: Vec<usize>,
+    /// The sign of each slot permutation.
+    negative: Vec<bool>,
+}
+
+/// The slots of a factor that can all be exchanged.
+struct Full {
+    /// Whether an exchange changes the sign.
+    negative: bool,
+    /// The slots with names, sorted by name and then by slot.
+    names: Vec<usize>,
+    /// The two ends of each contraction within the factor.
+    loops: Vec<[usize; 2]>,
+    /// The slots contracted with other factors.
+    lines: Vec<usize>,
+}
+
+/// What is left open about the slots of a factor.
+#[derive(Clone, Copy, Debug)]
+enum Slots {
+    /// One of these permutations applies.
+    Listed(Elements),
+    /// The slots of a [`Full`] factor in the order names, decided second ends,
+    /// loops from the first position on, and first ends. `next` has the first
+    /// undecided position among the first ends. Without a metric the upper
+    /// ends come before the lower ones.
+    Full { loops: usize, next: [usize; 2] },
 }
 
 /// The least word with an arrangement that attains it and all symmetries.
@@ -57,6 +92,11 @@ struct Input<'a> {
     space: &'a Space,
     arranged: &'a Arranged,
     groups: Vec<&'a SlotGroup>,
+    /// The slots of each factor whose permutations are not listed.
+    full: Vec<Option<Full>>,
+    /// The line before each line in a bundle of parallel lines between two
+    /// such factors. A line stands for its slot in either factor.
+    previous: Vec<usize>,
     /// The factor at each position.
     owner: Vec<usize>,
     /// The position with the other end of the same pair.
@@ -68,7 +108,7 @@ struct Input<'a> {
     /// The rank of each factor's least pattern among those of its kind.
     patterns: Vec<usize>,
     /// The slot permutations that give this pattern.
-    relaxed: Vec<Elements>,
+    relaxed: Vec<Slots>,
     /// The index of the root cell that each place belongs to. Later cells are
     /// split off, so this one keeps the factors for the remaining places.
     root_cells: Vec<usize>,
@@ -92,19 +132,51 @@ struct State {
     cells: Vec<Cell>,
     cell_of: Vec<usize>,
     places: Vec<usize>,
-    /// The slot permutations left for each factor with a decided place.
-    elements: Vec<Elements>,
+    /// What is left open for each factor with a decided place.
+    slots: Vec<Slots>,
+    /// The new slot of each decided line of a [`Full`] factor. This is empty if
+    /// there is no such factor.
+    lines: Vec<usize>,
 }
 
 /// One way to continue a state at its next place.
 #[derive(Clone, Debug)]
 struct Choice {
     factor: usize,
-    elements: Elements,
-    /// The input slots put at the second ends of pairs, which decides them.
+    slots: Slots,
+    ends: Ends,
+}
+
+/// The second ends of a block whose partners are in other factors.
+#[derive(Clone, Debug, Default)]
+struct Ends {
+    /// The input slots at these ends, which determines everything else.
     decisions: Vec<usize>,
-    /// Earlier factors that this decides, with their places and elements.
-    decided: Vec<(usize, usize, Elements)>,
+    /// The new slot of the partner of each, counted within its factor.
+    firsts: Vec<usize>,
+    /// The factors of the partners, with their places and what is left open.
+    decided: Vec<(usize, usize, Slots)>,
+}
+
+/// The place where a partner is put, and what that leaves open.
+struct First {
+    label: usize,
+    factor: usize,
+    place: usize,
+    slot: usize,
+    slots: Slots,
+}
+
+impl Ends {
+    fn push(&mut self, slot: usize, first: &First) {
+        self.decisions.push(slot);
+        self.firsts.push(first.slot);
+        let new = (first.factor, first.place, first.slots);
+        match self.decided.iter_mut().find(|old| old.0 == first.factor) {
+            Some(old) => *old = new,
+            None => self.decided.push(new),
+        }
+    }
 }
 
 /// The least labels for the next place and all ways to attain them. There is
@@ -138,8 +210,38 @@ enum Probe {
 struct Trial {
     block: Vec<usize>,
     next: Vec<usize>,
-    decisions: Vec<usize>,
-    decided: Vec<(usize, usize, Elements)>,
+    ends: Ends,
+}
+
+/// The least block of a [`Full`] factor with all ways to get it.
+struct FullBlock {
+    block: Vec<usize>,
+    slots: Slots,
+    ends: Vec<Ends>,
+}
+
+/// A bound that a block is compared with while it is read.
+struct Bound<'a> {
+    labels: Option<&'a [usize]>,
+    order: Ordering,
+}
+
+impl<'a> Bound<'a> {
+    /// Without labels everything is less.
+    fn new(labels: Option<&'a [usize]>) -> Self {
+        let order = labels.map_or(Ordering::Less, |_| Ordering::Equal);
+        Self { labels, order }
+    }
+
+    /// Adds a label to a block. Returns false if the block is now too large.
+    #[inline]
+    fn push(&mut self, block: &mut Vec<usize>, label: usize) -> bool {
+        if let (Ordering::Equal, Some(labels)) = (self.order, self.labels) {
+            self.order = label.cmp(&labels[block.len()]);
+        }
+        block.push(label);
+        self.order != Ordering::Greater
+    }
 }
 
 impl<'a> Input<'a> {
@@ -187,16 +289,77 @@ impl<'a> Input<'a> {
                 .collect(),
             bases,
             patterns: vec![0; frame.len()],
-            relaxed: vec![0; frame.len()],
+            relaxed: vec![Slots::Listed(0); frame.len()],
             root_cells: Vec::with_capacity(frame.len()),
+            full: Vec::with_capacity(frame.len()),
+            previous: vec![NONE; word.len()],
         };
         let mut cell = 0;
         for place in 0..frame.len() {
             cell += usize::from(place > 0 && !arranged.exchangeable(space, place - 1));
             input.root_cells.push(cell);
         }
+        for factor in 0..frame.len() {
+            let full = match input.groups[factor] {
+                SlotGroup::Listed(_) => None,
+                SlotGroup::Full { negative, .. } => Some(input.sort_slots(factor, *negative)),
+            };
+            input.full.push(full);
+        }
+        input.bundle_lines();
         input.compare_patterns();
         Some(input)
+    }
+
+    fn sort_slots(&self, factor: usize, negative: bool) -> Full {
+        let mut full = Full {
+            negative,
+            names: Vec::new(),
+            loops: Vec::new(),
+            lines: Vec::new(),
+        };
+        for slot in self.arranged.layout.slots(factor) {
+            let partner = self.partner[slot];
+            if partner == NONE {
+                full.names.push(slot);
+            } else if self.owner[partner] != factor {
+                full.lines.push(slot);
+            } else if slot < partner {
+                let ends = [slot, partner];
+                let upper = self.direction(slot);
+                full.loops.push([ends[upper], ends[1 - upper]]);
+            }
+        }
+        let word = &self.arranged.word;
+        full.names.sort_by_key(|&slot| word[slot]);
+        full
+    }
+
+    /// Orders parallel lines by their slots in the factor that comes first.
+    fn bundle_lines(&mut self) {
+        let mut last: HashMap<(usize, usize, usize), usize> = HashMap::new();
+        for (factor, full) in self.full.iter().enumerate() {
+            for &slot in full.iter().flat_map(|full| &full.lines) {
+                let partner = self.partner[slot];
+                let other = self.owner[partner];
+                if factor < other && self.full[other].is_some() {
+                    let bundle = (factor, other, self.direction(slot));
+                    if let Some(before) = last.insert(bundle, slot) {
+                        self.previous[slot] = before;
+                        self.previous[partner] = self.partner[before];
+                    }
+                }
+            }
+        }
+    }
+
+    /// Without a metric this is 0 for an upper end and 1 for a lower one.
+    fn direction(&self, slot: usize) -> usize {
+        if self.space.declarations.types[self.types[slot]] == Metric::None {
+            (self.arranged.word[slot] - self.arranged.names) % 2
+        } else {
+            0
+        }
     }
 
     /// Finds the least block of each factor with all outside ends unmatched.
@@ -207,20 +370,36 @@ impl<'a> Input<'a> {
             cells: vec![Cell::default()],
             cell_of: vec![0; self.groups.len()],
             places: vec![NONE; self.groups.len()],
-            elements: Vec::new(),
+            slots: Vec::new(),
+            lines: Vec::new(),
         };
         let mut blocks: Vec<Vec<usize>> = Vec::with_capacity(self.groups.len());
         let mut trial = Trial::default();
         for factor in 0..self.groups.len() {
             let mut best: Option<Vec<usize>> = None;
-            for element in 0..self.groups[factor].order {
-                let order = self.try_place(&empty, factor, element, best.as_deref(), &mut trial);
-                if order == Ordering::Less {
-                    best = Some(trial.block.clone());
-                    self.relaxed[factor] = 0;
+            match self.groups[factor] {
+                SlotGroup::Listed(group) => {
+                    let mut elements: Elements = 0;
+                    for element in 0..group.order {
+                        let bound = Bound::new(best.as_deref());
+                        let order =
+                            self.try_place(&empty, factor, group, element, bound, &mut trial);
+                        if order == Ordering::Less {
+                            best = Some(trial.block.clone());
+                            elements = 0;
+                        }
+                        if order != Ordering::Greater {
+                            elements |= 1 << element;
+                        }
+                    }
+                    self.relaxed[factor] = Slots::Listed(elements);
                 }
-                if order != Ordering::Greater {
-                    self.relaxed[factor] |= 1 << element;
+                SlotGroup::Full { .. } => {
+                    let full = self.full[factor].as_ref().expect("its slots are sorted");
+                    if let Ok(Some((read, _))) = self.place_full(&empty, full, Bound::new(None)) {
+                        best = Some(read.block);
+                        self.relaxed[factor] = read.slots;
+                    }
                 }
             }
             blocks.push(best.expect("a group has an identity"));
@@ -239,27 +418,23 @@ impl<'a> Input<'a> {
     }
 
     /// Reads the labels that a factor gets at the next place, each as small as
-    /// the state allows, and compares them with a bound. The result is `Less`
-    /// without a bound, and the trial is complete unless it is `Greater`.
+    /// the state allows, and compares them with a bound. The trial is complete
+    /// unless the result is `Greater`.
     fn try_place(
         &self,
         state: &State,
         factor: usize,
+        group: &Listed,
         element: usize,
-        bound: Option<&[usize]>,
+        mut bound: Bound,
         trial: &mut Trial,
     ) -> Ordering {
-        let group = self.groups[factor];
         let start = self.arranged.layout.starts[factor];
-        let mut order = if bound.is_some() {
-            Ordering::Equal
-        } else {
-            Ordering::Less
-        };
         trial.block.clear();
         trial.next.clone_from(&state.next);
-        trial.decisions.clear();
-        trial.decided.clear();
+        trial.ends.decisions.clear();
+        trial.ends.firsts.clear();
+        trial.ends.decided.clear();
         for slot in 0..group.rank() {
             let source = start + group.source(element, slot);
             let partner = self.partner[source];
@@ -271,50 +446,143 @@ impl<'a> Input<'a> {
                     let place = group.target(element, partner - start);
                     (place < slot).then(|| trial.block[place])
                 } else {
-                    self.find_first(state, partner, trial)
+                    let first = self.find_first(state, partner, &trial.ends.decided);
+                    first.map(|first| {
+                        trial.ends.push(source, &first);
+                        first.label
+                    })
                 };
                 if let Some(first) = first {
-                    if self.owner[partner] != factor {
-                        trial.decisions.push(source);
-                    }
                     self.other_end(first, index_type)
                 } else {
-                    let label = trial.next[index_type];
                     trial.next[index_type] += 2;
-                    if self.space.declarations.types[index_type] == Metric::None {
-                        label + (self.arranged.word[source] - self.arranged.names) % 2
-                    } else {
-                        label
-                    }
+                    trial.next[index_type] - 2 + self.direction(source)
                 }
             };
-            if let (Ordering::Equal, Some(bound)) = (order, bound) {
-                order = label.cmp(&bound[slot]);
-                if order == Ordering::Greater {
-                    return order;
-                }
+            if !bound.push(&mut trial.block, label) {
+                break;
             }
-            trial.block.push(label);
         }
-        order
+        bound.order
     }
 
-    /// Puts an input slot as early as possible among the finished places.
-    /// Returns its label, or nothing if its factor has to come later.
-    fn find_first(&self, state: &State, slot: usize, trial: &mut Trial) -> Option<usize> {
+    /// Reads the least labels of a factor whose slots can all be exchanged.
+    /// Returns nothing if they exceed the bound, and an error if there are too
+    /// many ways to get them.
+    fn place_full(
+        &self,
+        state: &State,
+        full: &Full,
+        mut bound: Bound,
+    ) -> Result<Option<(FullBlock, Ordering)>, TooManyChoices> {
+        let mut block = Vec::new();
+        for &slot in &full.names {
+            if !bound.push(&mut block, self.arranged.word[slot]) {
+                return Ok(None);
+            }
+        }
+
+        // All second ends come before new pairs. Keep every way to get the
+        // least label, one slot after the other.
+        let mut ways = vec![Ends::default()];
+        loop {
+            let mut least = NONE;
+            let mut longer: Vec<Ends> = Vec::new();
+            for ends in &ways {
+                for &slot in &full.lines {
+                    let previous = self.previous[slot];
+                    if ends.decisions.contains(&slot)
+                        || (previous != NONE && !ends.decisions.contains(&previous))
+                    {
+                        continue;
+                    }
+                    let Some(first) = self.find_first(state, self.partner[slot], &ends.decided)
+                    else {
+                        continue;
+                    };
+                    let label = self.other_end(first.label, self.types[slot]);
+                    if label > least {
+                        continue;
+                    }
+                    if label < least {
+                        least = label;
+                        longer.clear();
+                    }
+                    if longer.len() == MAX_CHOICES {
+                        return Err(TooManyChoices);
+                    }
+                    let mut ends = ends.clone();
+                    ends.push(slot, &first);
+                    longer.push(ends);
+                }
+            }
+            if longer.is_empty() {
+                break;
+            }
+            if !bound.push(&mut block, least) {
+                return Ok(None);
+            }
+            ways = longer;
+        }
+
+        // The directions of the decided ends agree since their labels do.
+        let loops = block.len();
+        let mut count = [0; 2];
+        for &slot in &full.lines {
+            if !ways[0].decisions.contains(&slot) {
+                count[self.direction(slot)] += 1;
+            }
+        }
+        if let Some(&slot) = full
+            .lines
+            .first()
+            .or(full.loops.first().map(|ends| &ends[0]))
+        {
+            let mut next = state.next[self.types[slot]];
+            let ends = std::iter::repeat_n([0, 1].as_slice(), full.loops.len())
+                .chain(std::iter::repeat_n([0].as_slice(), count[0]))
+                .chain(std::iter::repeat_n([1].as_slice(), count[1]));
+            for pair in ends {
+                for end in pair {
+                    if !bound.push(&mut block, next + end) {
+                        return Ok(None);
+                    }
+                }
+                next += 2;
+            }
+        }
+        let first = loops + 2 * full.loops.len();
+        let read = FullBlock {
+            block,
+            slots: Slots::Full {
+                loops,
+                next: [first, first + count[0]],
+            },
+            ends: ways,
+        };
+        Ok(Some((read, bound.order)))
+    }
+
+    /// Puts an input slot as early as possible among the finished places, if
+    /// some other factors are decided already. Returns nothing if its factor
+    /// has to come later.
+    fn find_first(
+        &self,
+        state: &State,
+        slot: usize,
+        decided: &[(usize, usize, Slots)],
+    ) -> Option<First> {
         let factor = self.owner[slot];
         let starts = &self.arranged.layout.starts;
-        let group = self.groups[factor];
-        let known = trial.decided.iter().position(|decided| decided.0 == factor);
-        let (place, elements) = if let Some(index) = known {
-            (trial.decided[index].1, trial.decided[index].2)
+        let known = decided.iter().find(|decided| decided.0 == factor);
+        let (place, mut slots) = if let Some(&(_, place, slots)) = known {
+            (place, slots)
         } else if state.places[factor] != NONE {
-            (state.places[factor], state.elements[factor])
+            (state.places[factor], state.slots[factor])
         } else {
             let cell = &state.cells[state.cell_of[factor]];
-            // Factors decided in this trial have taken the first places.
-            let taken = trial
-                .decided
+            // Factors decided for this block have taken the first places.
+            let taken = decided
                 .iter()
                 .filter(|decided| {
                     state.places[decided.0] == NONE
@@ -327,13 +595,28 @@ impl<'a> Input<'a> {
             }
             (place, self.relaxed[factor])
         };
-        let (target, elements) = group.least_target(elements, slot - starts[factor]);
-        if let Some(index) = known {
-            trial.decided[index].2 = elements;
-        } else {
-            trial.decided.push((factor, place, elements));
-        }
-        Some(state.word[starts[place] + target])
+        let target = match (&mut slots, self.groups[factor]) {
+            (Slots::Listed(elements), SlotGroup::Listed(group)) => {
+                let (target, least) = group.least_target(*elements, slot - starts[factor]);
+                *elements = least;
+                target
+            }
+            (Slots::Full { next, .. }, _) => {
+                let next = &mut next[self.direction(slot)];
+                *next += 1;
+                *next - 1
+            }
+            (Slots::Listed(_), SlotGroup::Full { .. }) => {
+                unreachable!("these slots are not listed")
+            }
+        };
+        Some(First {
+            label: state.word[starts[place] + target],
+            factor,
+            place,
+            slot: target,
+            slots,
+        })
     }
 
     fn root(&self) -> State {
@@ -351,12 +634,17 @@ impl<'a> Input<'a> {
             cells,
             cell_of: self.root_cells.clone(),
             places: vec![NONE; count],
-            elements: vec![0; count],
+            slots: vec![Slots::Listed(0); count],
+            lines: if self.full.iter().any(Option::is_some) {
+                vec![NONE; self.owner.len()]
+            } else {
+                Vec::new()
+            },
         }
     }
 
     /// Finds the least labels for the next place.
-    fn step(&self, state: &State, place: usize, trial: &mut Trial) -> Step {
+    fn step(&self, state: &State, place: usize, trial: &mut Trial) -> Result<Step, TooManyChoices> {
         let cell = &state.cells[self.root_cells[place]];
         let mut best: Option<Vec<usize>> = None;
         let mut choices: Vec<Choice> = Vec::new();
@@ -369,17 +657,46 @@ impl<'a> Input<'a> {
                 continue;
             }
             // Without a link to the word so far, the first pattern is least.
-            let elements = if link.is_some() {
-                self.groups[factor].all()
-            } else if index == 0 {
-                1 << self.relaxed[factor].trailing_zeros()
-            } else {
+            if link.is_none() && index > 0 {
                 continue;
+            }
+            let group = match self.groups[factor] {
+                SlotGroup::Listed(group) => group,
+                SlotGroup::Full { .. } => {
+                    let full = self.full[factor].as_ref().expect("its slots are sorted");
+                    let limit = Bound::new(best.as_deref());
+                    let Some((read, order)) = self.place_full(state, full, limit)? else {
+                        continue;
+                    };
+                    if order == Ordering::Less {
+                        best = Some(read.block);
+                        choices.clear();
+                        bound = (full.names.is_empty())
+                            .then(|| read.ends[0].decided.first())
+                            .flatten()
+                            .map(|first| first.1);
+                    }
+                    let slots = read.slots;
+                    let ways = read.ends.into_iter();
+                    choices.extend(ways.filter(|ends| !ends.decisions.is_empty()).map(|ends| {
+                        Choice {
+                            factor,
+                            slots,
+                            ends,
+                        }
+                    }));
+                    continue;
+                }
+            };
+            let elements = match self.relaxed[factor] {
+                Slots::Listed(relaxed) if link.is_none() => 1 << relaxed.trailing_zeros(),
+                _ => group.all(),
             };
             // Only choices of the same factor can have the same decisions.
             let mut own = choices.len();
             for element in members(elements) {
-                match self.try_place(state, factor, element, best.as_deref(), trial) {
+                let limit = Bound::new(best.as_deref());
+                match self.try_place(state, factor, group, element, limit, trial) {
                     Ordering::Greater => continue,
                     Ordering::Equal => {}
                     Ordering::Less => {
@@ -387,34 +704,37 @@ impl<'a> Input<'a> {
                         choices.clear();
                         own = 0;
                         let first = self.arranged.layout.starts[factor];
-                        bound = (self.groups[factor].rank() > 0)
-                            .then(|| first + self.groups[factor].source(element, 0))
-                            .filter(|slot| trial.decisions.first() == Some(slot))
-                            .map(|_| trial.decided[0].1);
+                        bound = (group.rank() > 0)
+                            .then(|| first + group.source(element, 0))
+                            .filter(|slot| trial.ends.decisions.first() == Some(slot))
+                            .map(|_| trial.ends.decided[0].1);
                     }
                 }
-                if trial.decisions.is_empty() {
+                if trial.ends.decisions.is_empty() {
                     continue;
                 }
                 let known = choices[own..]
                     .iter_mut()
-                    .find(|choice| choice.decisions == trial.decisions);
-                if let Some(choice) = known {
-                    choice.elements |= 1 << element;
+                    .find(|choice| choice.ends.decisions == trial.ends.decisions);
+                if let Some(Choice {
+                    slots: Slots::Listed(elements),
+                    ..
+                }) = known
+                {
+                    *elements |= 1 << element;
                 } else {
                     choices.push(Choice {
                         factor,
-                        elements: 1 << element,
-                        decisions: trial.decisions.clone(),
-                        decided: trial.decided.clone(),
+                        slots: Slots::Listed(1 << element),
+                        ends: trial.ends.clone(),
                     });
                 }
             }
         }
-        Step {
+        Ok(Step {
             block: best.expect("each remaining place has a factor"),
             choices,
-        }
+        })
     }
 
     /// The first finished place that a contraction of this factor can lead to,
@@ -453,10 +773,24 @@ impl<'a> Input<'a> {
         }
         state.word.extend(block);
         let current = self.root_cells[place];
-        if let Some(choice) = choice {
-            let own = (choice.factor, place, choice.elements);
-            for &(factor, place, elements) in choice.decided.iter().chain([&own]) {
-                state.elements[factor] = elements;
+        if let Some(Choice {
+            factor,
+            slots,
+            ends,
+        }) = choice
+        {
+            if let Some(full) = &self.full[*factor] {
+                for (index, &slot) in ends.decisions.iter().enumerate() {
+                    state.lines[slot] = full.names.len() + index;
+                }
+            }
+            for (&slot, &first) in ends.decisions.iter().zip(&ends.firsts) {
+                if let Some(line) = state.lines.get_mut(self.partner[slot]) {
+                    *line = first;
+                }
+            }
+            for &(factor, place, slots) in ends.decided.iter().chain([&(*factor, place, *slots)]) {
+                state.slots[factor] = slots;
                 if state.places[factor] == NONE {
                     state.places[factor] = place;
                     let cell = &mut state.cells[state.cell_of[factor]];
@@ -518,31 +852,144 @@ impl<'a> Input<'a> {
         state
     }
 
-    fn arrangement(&self, state: &State) -> Arrangement {
-        let mut arrangement = Arrangement {
-            places: state.places.clone(),
-            elements: state
-                .elements
-                .iter()
-                .map(|elements| elements.trailing_zeros() as usize)
-                .collect(),
-        };
+    /// Picks an arrangement of a state. Factors without a place, and lines of
+    /// [`Full`] factors that are not decided, follow another arrangement. This
+    /// fails if such a line would then be at another position.
+    fn arrangement(&self, state: &State, like: &Arrangement) -> Option<Arrangement> {
+        let mut places = state.places.clone();
         for cell in &state.cells {
             for (&place, &factor) in cell.places.iter().zip(&cell.factors) {
-                arrangement.places[factor] = place;
-                arrangement.elements[factor] = self.relaxed[factor].trailing_zeros() as usize;
+                places[factor] = place;
             }
         }
-        arrangement
+        let mut arrangement = Arrangement {
+            slots: vec![NONE; self.owner.len()],
+            negative: vec![false; places.len()],
+            places,
+        };
+        for factor in 0..self.groups.len() {
+            let range = self.arranged.layout.slots(factor);
+            if arrangement.places[factor] == NONE {
+                arrangement.places[factor] = like.places[factor];
+                arrangement.slots[range.clone()].copy_from_slice(&like.slots[range]);
+                arrangement.negative[factor] = like.negative[factor];
+                continue;
+            }
+            let slots = if state.places[factor] == NONE {
+                self.relaxed[factor]
+            } else {
+                state.slots[factor]
+            };
+            match (slots, self.groups[factor], &self.full[factor]) {
+                (Slots::Full { loops, .. }, _, Some(full)) => {
+                    for (index, &slot) in full.names.iter().enumerate() {
+                        arrangement.slots[slot] = index;
+                    }
+                    for (index, &slot) in full.loops.iter().flatten().enumerate() {
+                        arrangement.slots[slot] = loops + index;
+                    }
+                    for &slot in &full.lines {
+                        arrangement.slots[slot] = if state.lines[slot] != NONE {
+                            state.lines[slot]
+                        } else if like.places.get(factor) == Some(&arrangement.places[factor]) {
+                            like.slots[slot]
+                        } else {
+                            return None;
+                        };
+                    }
+                    arrangement.negative[factor] =
+                        full.negative && sorts_oddly(&arrangement.slots[range]);
+                }
+                (Slots::Listed(elements), SlotGroup::Listed(group), _) => {
+                    let element = elements.trailing_zeros() as usize;
+                    self.set_element(&mut arrangement, factor, group, element);
+                }
+                _ => unreachable!("these slots are not listed"),
+            }
+        }
+        Some(arrangement)
+    }
+
+    fn set_element(
+        &self,
+        arrangement: &mut Arrangement,
+        factor: usize,
+        group: &Listed,
+        element: usize,
+    ) {
+        for (index, slot) in self.arranged.layout.slots(factor).enumerate() {
+            arrangement.slots[slot] = group.target(element, index);
+        }
+        arrangement.negative[factor] = group.is_odd(element);
     }
 
     /// The position to which an arrangement takes an input slot.
     fn target(&self, arrangement: &Arrangement, slot: usize) -> usize {
-        let factor = self.owner[slot];
-        let starts = &self.arranged.layout.starts;
-        let element = arrangement.elements[factor];
-        starts[arrangement.places[factor]]
-            + self.groups[factor].target(element, slot - starts[factor])
+        let place = arrangement.places[self.owner[slot]];
+        self.arranged.layout.starts[place] + arrangement.slots[slot]
+    }
+
+    /// The symmetries that the fixed order of names, loops and parallel lines
+    /// hides, and factors of their number.
+    fn hidden_symmetries(&self, arrangement: &Arrangement) -> (Vec<Symmetry>, Vec<usize>) {
+        let mut symmetries = Vec::new();
+        let mut factors = Vec::new();
+        let mut other = arrangement.clone();
+        // Exchange pairs of slots, each within one factor.
+        let mut exchange = |pairs: &[[usize; 2]]| {
+            let mut owners: Vec<_> = pairs.iter().map(|pair| self.owner[pair[0]]).collect();
+            let swap = |other: &mut Arrangement| {
+                for (pair, &owner) in pairs.iter().zip(&owners) {
+                    other.slots.swap(pair[0], pair[1]);
+                    let full = self.full[owner].as_ref();
+                    other.negative[owner] ^= full.is_some_and(|full| full.negative);
+                }
+            };
+            swap(&mut other);
+            let mut changed = owners.clone();
+            changed.sort_unstable();
+            changed.dedup();
+            symmetries.push(self.fixer(arrangement, &other, &changed));
+            swap(&mut other);
+            owners.clear();
+        };
+        for full in self.full.iter().flatten() {
+            let mut run = 1;
+            for pair in full.names.windows(2) {
+                if self.arranged.word[pair[0]] == self.arranged.word[pair[1]] {
+                    run += 1;
+                    factors.push(run);
+                    exchange(&[[pair[0], pair[1]]]);
+                } else {
+                    run = 1;
+                }
+            }
+            for (index, ends) in full.loops.iter().enumerate() {
+                if self.space.declarations.types[self.types[ends[0]]] != Metric::None {
+                    factors.push(2);
+                    exchange(&[*ends]);
+                }
+                if let Some(before) = index.checked_sub(1).map(|before| full.loops[before]) {
+                    factors.push(index + 1);
+                    exchange(&[[before[0], ends[0]], [before[1], ends[1]]]);
+                }
+            }
+            for &slot in &full.lines {
+                let partner = self.partner[slot];
+                if slot < partner && self.previous[slot] != NONE {
+                    let mut size = 1;
+                    let mut line = slot;
+                    while self.previous[line] != NONE {
+                        line = self.previous[line];
+                        size += 1;
+                    }
+                    factors.push(size);
+                    let before = self.previous[slot];
+                    exchange(&[[before, slot], [self.partner[before], partner]]);
+                }
+            }
+        }
+        (symmetries, factors)
     }
 
     /// The symmetry that takes one arrangement of the least word to another.
@@ -569,14 +1016,11 @@ impl<'a> Input<'a> {
             if kinds[frame[factor]].grade == Grade::Odd {
                 odd_images.push(image);
             }
-            let group = self.groups[factor];
-            let elements = [from.elements[factor], to.elements[image]];
-            fixer.negative ^=
-                group.is_odd(from.elements[factor]) ^ group.is_odd(to.elements[factor]);
-            for slot in 0..group.rank() {
-                let source = layout.starts[factor] + slot;
-                let target = layout.starts[image]
-                    + group.source(elements[1], group.target(elements[0], slot));
+            fixer.negative ^= from.negative[factor] ^ to.negative[factor];
+            let images = layout.slots(image);
+            for source in layout.slots(factor) {
+                let same = |&slot: &usize| to.slots[slot] == from.slots[source];
+                let target = (images.clone().find(same)).expect("a factor fills its block");
                 if source != target {
                     fixer.slots.push((source, target));
                 }
@@ -603,8 +1047,8 @@ impl<'a> Input<'a> {
             .map(|factor| arrangement.places[factor])
             .collect();
         let mut odd = sorts_oddly(&odd_places);
-        for (group, &element) in self.groups.iter().zip(&arrangement.elements) {
-            odd ^= group.is_odd(element);
+        for negative in &arrangement.negative {
+            odd ^= negative;
         }
         for (slot, &partner) in self.partner.iter().enumerate() {
             // The upper end has the even number.
@@ -618,6 +1062,10 @@ impl<'a> Input<'a> {
         odd
     }
 }
+
+/// Exchangeable slots lead to more choices than are worth listing.
+#[derive(Debug)]
+struct TooManyChoices;
 
 struct Search<'a> {
     input: Input<'a>,
@@ -635,8 +1083,8 @@ struct Search<'a> {
     trial: Trial,
 }
 
-/// Finds the least word of a monomial. Returns nothing if the elements of one
-/// of its slot groups are not listed.
+/// Finds the least word of a monomial. Returns nothing if one of its slot
+/// groups is neither full nor listed.
 pub(super) fn solve(
     space: &Space,
     arranged: &Arranged,
@@ -649,7 +1097,7 @@ pub(super) fn solve(
         path: Vec::new(),
         level_of: vec![NONE; input.owner.len()],
         leaf: root.clone(),
-        arrangement: input.arrangement(&root),
+        arrangement: Arrangement::default(),
         fixers: Vec::new(),
         visited: 0,
         budget,
@@ -674,13 +1122,15 @@ impl Search<'_> {
     }
 
     fn step(&mut self, state: &State, place: usize) -> Result<Step, CosetError> {
+        let exceeded = CosetError::NodeBudgetExceeded {
+            node_budget: self.budget,
+        };
         if self.visited == self.budget {
-            return Err(CosetError::NodeBudgetExceeded {
-                node_budget: self.budget,
-            });
+            return Err(exceeded);
         }
         self.visited += 1;
-        Ok(self.input.step(state, place, &mut self.trial))
+        let step = self.input.step(state, place, &mut self.trial);
+        step.map_err(|TooManyChoices| exceeded)
     }
 
     /// Follows the least labels to a complete word, which becomes the best.
@@ -693,12 +1143,14 @@ impl Search<'_> {
             self.path.extend(next);
         }
         self.best.clone_from(&state.word);
-        self.arrangement = self.input.arrangement(&state);
+        self.arrangement = (self.input)
+            .arrangement(&state, &Arrangement::default())
+            .expect("a complete word decides all lines");
         self.leaf = state;
 
         self.level_of.fill(NONE);
         for (index, level) in self.path.iter().enumerate() {
-            for &slot in &level.choices[level.chosen].decisions {
+            for &slot in &level.choices[level.chosen].ends.decisions {
                 self.level_of[slot] = index;
             }
         }
@@ -730,11 +1182,17 @@ impl Search<'_> {
             }
         }
         for (factor, group) in self.input.groups.iter().enumerate() {
-            for element in group.coset_generators(self.free_elements(factor)) {
-                other.elements[factor] = element;
+            let (SlotGroup::Listed(group), Slots::Listed(elements)) =
+                (group, self.free_slots(factor))
+            else {
+                continue;
+            };
+            for element in group.coset_generators(elements) {
+                self.input.set_element(&mut other, factor, group, element);
                 free.push(self.input.fixer(&self.arrangement, &other, &[factor]));
             }
-            other.elements[factor] = self.arrangement.elements[factor];
+            let first = elements.trailing_zeros() as usize;
+            self.input.set_element(&mut other, factor, group, first);
         }
         for fixer in free {
             self.retain(fixer);
@@ -742,11 +1200,11 @@ impl Search<'_> {
     }
 
     /// The slot permutations of a factor that all give the least word.
-    fn free_elements(&self, factor: usize) -> Elements {
+    fn free_slots(&self, factor: usize) -> Slots {
         if self.leaf.places[factor] == NONE {
             self.input.relaxed[factor]
         } else {
-            self.leaf.elements[factor]
+            self.leaf.slots[factor]
         }
     }
 
@@ -795,9 +1253,9 @@ impl Search<'_> {
     /// with a given choice at a level of the path.
     fn next_choice(&self, depth: usize, other: usize, branch: &[Level]) -> Option<usize> {
         let (last, before) = branch.split_last()?;
-        let mut decided = self.path[depth].choices[other].decisions.clone();
+        let mut decided = self.path[depth].choices[other].ends.decisions.clone();
         for level in before {
-            decided.extend(&level.choices[level.chosen].decisions);
+            decided.extend(&level.choices[level.chosen].ends.decisions);
         }
         self.classes(&last.choices, depth, &decided).unsettled(last)
     }
@@ -839,7 +1297,10 @@ impl Search<'_> {
                 },
             }
         }
-        Ok(Probe::Equal(self.input.arrangement(&state)))
+        let arrangement = self.input.arrangement(&state, &self.arrangement);
+        Ok(Probe::Equal(
+            arrangement.expect("a complete word decides all lines"),
+        ))
     }
 
     /// Completes a state by the best arrangement, if it has used the same
@@ -853,11 +1314,7 @@ impl Search<'_> {
         if (0..count).any(|factor| used(factor) != (self.arrangement.places[factor] < place)) {
             return None;
         }
-        let mut arrangement = self.input.arrangement(state);
-        for factor in (0..count).filter(|&factor| !used(factor)) {
-            arrangement.places[factor] = self.arrangement.places[factor];
-            arrangement.elements[factor] = self.arrangement.elements[factor];
-        }
+        let arrangement = self.input.arrangement(state, &self.arrangement)?;
         let is_alike = |(slot, &partner): (usize, &usize)| {
             partner == NONE
                 || used(self.input.owner[slot]) == used(self.input.owner[partner])
@@ -876,7 +1333,9 @@ impl Search<'_> {
             stabiliser_factors.extend(2..=cell.factors.len());
         }
         for factor in 0..self.input.groups.len() {
-            stabiliser_factors.push(self.free_elements(factor).count_ones() as usize);
+            if let Slots::Listed(elements) = self.free_slots(factor) {
+                stabiliser_factors.push(elements.count_ones() as usize);
+            }
         }
         let mut needed: Vec<bool> = self
             .fixers
@@ -899,6 +1358,8 @@ impl Search<'_> {
             let alike = (0..level.choices.len()).filter(|&choice| classes.root(choice) == chosen);
             stabiliser_factors.push(alike.count());
         }
+        let (hidden, hidden_factors) = self.input.hidden_symmetries(&self.arrangement);
+        stabiliser_factors.extend(hidden_factors);
         stabiliser_factors.retain(|&factor| factor > 1);
 
         let negative = self.input.is_odd(&self.arrangement);
@@ -916,6 +1377,7 @@ impl Search<'_> {
                 .into_iter()
                 .map(|(fixer, _)| fixer)
                 .filter(|_| keep.next() == Some(true))
+                .chain(hidden)
                 .collect(),
             stabiliser_factors,
             visited: self.visited,
@@ -936,11 +1398,13 @@ struct Classes<'a> {
 impl<'a> Classes<'a> {
     fn new(choices: &'a [Choice]) -> Self {
         let mut sorted: Vec<_> = (0..choices.len()).collect();
-        sorted.sort_unstable_by_key(|&index| &choices[index].decisions);
+        sorted.sort_unstable_by_key(|&index| &choices[index].ends.decisions);
         let mut by_slot: Vec<_> = choices
             .iter()
             .enumerate()
-            .flat_map(|(index, choice)| choice.decisions.iter().map(move |&slot| (slot, index)))
+            .flat_map(|(index, choice)| {
+                choice.ends.decisions.iter().map(move |&slot| (slot, index))
+            })
             .collect();
         by_slot.sort_unstable();
         Self {
@@ -980,12 +1444,17 @@ impl<'a> Classes<'a> {
                 if slot != moved {
                     break;
                 }
-                let decisions = &self.choices[choice].decisions;
+                let decisions = &self.choices[choice].ends.decisions;
                 let place = self
                     .sorted
                     .binary_search_by(|&other| {
                         let images = decisions.iter().map(|&slot| image(fixer, slot));
-                        self.choices[other].decisions.iter().copied().cmp(images)
+                        self.choices[other]
+                            .ends
+                            .decisions
+                            .iter()
+                            .copied()
+                            .cmp(images)
                     })
                     .expect("a symmetry of the state permutes its choices");
                 let roots = [self.root(choice), self.root(self.sorted[place])];

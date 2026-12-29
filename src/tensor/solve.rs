@@ -1,6 +1,7 @@
 //! Choice of a method and the common form of its result.
 
 use super::compile::Arranged;
+use super::group::SlotGroup;
 use super::search;
 use super::{Compiled, Factor, Grade, Layout, Metric, Monomial, Space, TensorError};
 use crate::blocks::{self, BlockError, Shape};
@@ -253,7 +254,8 @@ impl Space {
     /// The budget limits the number of nodes of each search that is tried. A
     /// first search arranges slots and names dummies greedily. The general
     /// coset search follows if that one exceeds its budget. It is also used
-    /// if a tensor in a contraction has more than 128 slot permutations.
+    /// if a tensor in a contraction has more than 128 slot permutations, but
+    /// not all permutations of its slots.
     ///
     /// # Errors
     ///
@@ -342,9 +344,14 @@ impl Space {
         for (place, &kind) in arranged.frame.iter().enumerate() {
             let group = self.groups[kind]
                 .as_ref()
-                .expect("the search lists all slot groups");
-            group_factors.push(group.order);
-            odd_identity |= group.odd_identity;
+                .expect("the search knows all slot groups");
+            match group {
+                SlotGroup::Listed(group) => group_factors.push(group.order),
+                SlotGroup::Full { .. } => {
+                    group_factors.extend(2..=self.declarations.kinds[kind].slots.len());
+                }
+            }
+            odd_identity |= group.has_odd_identity();
             if arranged.exchangeable(self, place) {
                 copies += 1;
                 group_factors.push(copies);

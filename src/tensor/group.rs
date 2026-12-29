@@ -1,15 +1,92 @@
-//! Slot groups with all their elements listed.
+//! Slot groups, either with all their elements listed or known to be full.
 
 use std::collections::HashMap;
 
+use super::compile::sorts_oddly;
 use super::{MAX_LISTED, TensorKind};
+use crate::blocks::SlotMove;
+
+/// The slot permutations of a tensor.
+#[derive(Clone, Debug)]
+pub(super) enum SlotGroup {
+    Listed(Listed),
+    /// All permutations. An exchange of two slots has the sign `negative`, or
+    /// either sign if there is an odd identity.
+    Full {
+        negative: bool,
+        odd_identity: bool,
+    },
+}
+
+impl SlotGroup {
+    /// Describes the group, unless it is neither full nor small.
+    pub(super) fn new(kind: &TensorKind) -> Option<Self> {
+        Self::full(kind).or_else(|| Listed::new(kind).map(Self::Listed))
+    }
+
+    /// Whether some product of moves changes just the sign.
+    pub(super) fn has_odd_identity(&self) -> bool {
+        match self {
+            Self::Listed(group) => group.odd_identity,
+            Self::Full { odd_identity, .. } => *odd_identity,
+        }
+    }
+
+    /// Recognises all permutations of at least three slots, if one of the
+    /// moves is an exchange.
+    fn full(kind: &TensorKind) -> Option<Self> {
+        let rank = kind.slots.len();
+        let mut exchanges = Vec::new();
+        for slot_move in &kind.moves {
+            let mut moved = (0..rank).filter(|&slot| slot_move.positions[slot] != slot);
+            if let (Some(first), Some(second), None) = (moved.next(), moved.next(), moved.next()) {
+                exchanges.push((slot_move.negative, [first, second]));
+            }
+        }
+        let negative = exchanges.first()?.0;
+        if rank < 3 {
+            return None;
+        }
+
+        // Moves take exchanges to exchanges. If these connect all slots, they
+        // generate all permutations.
+        let mut root: Vec<usize> = (0..rank).collect();
+        let mut parts = rank;
+        let mut open: Vec<_> = exchanges.into_iter().map(|(_, pair)| pair).collect();
+        while let Some(pair) = open.pop() {
+            let [first, second] = pair.map(|mut slot| {
+                while root[slot] != slot {
+                    slot = root[slot];
+                }
+                slot
+            });
+            if first != second {
+                root[first] = second;
+                parts -= 1;
+                let images = kind
+                    .moves
+                    .iter()
+                    .map(|m| pair.map(|slot| m.positions[slot]));
+                open.extend(images);
+            }
+        }
+        // Signs without a contradiction are constant or follow the parity.
+        let agrees = |slot_move: &SlotMove| {
+            slot_move.negative == (negative && sorts_oddly(&slot_move.positions))
+        };
+        (parts == 1).then(|| Self::Full {
+            negative,
+            odd_identity: !kind.moves.iter().all(agrees),
+        })
+    }
+}
 
 /// A set of elements of one slot group, as bits.
 pub(super) type Elements = u128;
 
 /// The distinct slot permutations of a tensor, starting with the identity.
 #[derive(Clone, Debug)]
-pub(super) struct SlotGroup {
+pub(super) struct Listed {
     rank: usize,
     /// The old slot at each new slot, for one element after the other.
     sources: Vec<u32>,
@@ -18,13 +95,13 @@ pub(super) struct SlotGroup {
     /// One sign for each permutation. The others differ by `odd_identity`.
     negative: Elements,
     /// Whether some product of moves changes just the sign.
-    pub(super) odd_identity: bool,
+    odd_identity: bool,
     pub(super) order: usize,
 }
 
-impl SlotGroup {
+impl Listed {
     /// Lists the group unless it has more than [`MAX_LISTED`] permutations.
-    pub(super) fn new(kind: &TensorKind) -> Option<Self> {
+    fn new(kind: &TensorKind) -> Option<Self> {
         let rank = kind.slots.len();
         let identity: Vec<u32> = (0..rank as u32).collect();
         let mut group = Self {

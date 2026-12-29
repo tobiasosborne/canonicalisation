@@ -71,16 +71,16 @@ compared from left to right. Names come before dummies.
 `canonicalise` picks a method. All give the same word, sign and orders.
 
 - **Slots.** This search names dummies in order of appearance and decides
-  only what the next label depends on. It handles most products.
-- **Blocks.** Products without contractions, if some tensor has more than
-  128 slot permutations. This is [sorting](blocks.md).
+  only what the next label depends on. A tensor may be symmetric or
+  antisymmetric in all its slots, with any rank. Otherwise it may have up to
+  128 slot permutations. That covers most products.
+- **Blocks.** Products without contractions, if some other tensor has more
+  slot permutations. This is [sorting](blocks.md).
 - **Cosets.** The [general search](coset.md). It is used for contractions
-  of such large tensors, and if the first search exceeds its budget.
+  of these other tensors, and if the first search exceeds its budget.
 
 The budget limits the nodes of each search. None is polynomial in all
-cases. A budget that is too small gives an error and no answer. An
-antisymmetric tensor of rank five has 120 slot permutations, one of rank
-six has 720.
+cases. A budget that is too small gives an error and no answer.
 
 `certify` always uses the coset search. Its evidence can be checked without
 trusting any of this code. It can need far more nodes, and it refuses a
