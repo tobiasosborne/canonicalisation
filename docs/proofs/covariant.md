@@ -8,10 +8,12 @@ supplied system, and checks its quotient. It can also read a query
 in raw tensor indices and check a single witness without solving
 the system.
 
-There are two distinct conclusions. The comparison is exact in the
+The formal and geometric conclusions have different assumptions. The comparison is exact in the
 formal presentation on words defined below. It is sound for every
 interpretation satisfying the stated tensor laws. A separating
 assignment for the formal presentation need not be a metric.
+A separately checked evaluation matrix gives a converse on a class
+of metrics when the evaluations are known to come from that class.
 
 ## Try a commutator
 
@@ -248,6 +250,90 @@ Theorem 1. The proof assumes the primitive tensor laws, and makes
 no claim about constructing a Levi-Civita connection from a metric.
 The converse of Theorem 1 concerns formal models only.
 
+## Certifying a geometric lower bound
+
+A sample can do more than refute one guessed identity. Use the actual
+free columns to choose a square matrix of evaluations. A successful
+full-rank test gives a result for **all** expressions that project to
+the dictionary, conditional on the supplied geometric evaluations.
+This route requires no count of irreducibles.
+
+```sh
+dir=target/sampled
+target/release/examples/invar_replay 0,1,3 "$dir" --metrics
+lean/.lake/build/bin/canon-invar-check \
+  "$dir/sources" "$dir/equations" "$dir/proof" "$dir/samples"
+```
+
+The last line reports the sample rank and modulus. In this example
+the matrix has 152 rows and columns. `--metrics` includes the same
+stages as `--four` and additionally evaluates the free words on
+polynomial metric jets at the origin. The [native evaluator](../../src/invar/geometry.rs)
+uses four variables, the identity as the constant term of the metric,
+and pseudorandom integral coefficients through degree two more than
+the largest derivative order. It retains residues modulo $2^{61}-1$.
+This calculation is separate from finding relations.
+
+**H5.** Let $A$ be a class of assignments satisfying H2, for example
+interpretations as in H4. For each supplied sample row $v$, assume
+that some $f\in A$ attains those values on the listed free words
+modulo $m$. Precisely, there is an integer $d$ invertible modulo
+$m$ such that $z_i=d f(w_i)$ is integral for every free word and
+$z_i\equiv d v_i\bmod m$. These are `Evaluates` and the hypothesis
+`samples` of `sample_separator`. The native metric formulas involve
+only dyadic denominators, whose common denominator is invertible
+for odd $m$. The semantics of that evaluator are outside Lean's
+proof. A bare matrix with invented entries would not establish H5.
+
+**Theorem 3** (`geometric_iff`, `sample_separator`).
+Assume H1–3, H5 and acceptance of the supplied matrix by `Samples.test`.
+Equality of the two normal forms is equivalent to equality on all
+of $A$. In case of inequality at least one of the supplied sample
+rows has an interpretation in $A$ separating the expressions.
+
+⟨1⟩1. By H5 multiply each $z$ by the chosen inverse of $d$ modulo
+$m$. This gives an integral vector congruent to $v$ and a common
+rational multiple of the corresponding evaluations. It suffices
+to work with these scaled vectors (`explains`).
+
+⟨1⟩2. Suppose a rational coefficient vector $c$ is orthogonal to
+all these scaled vectors. Eliminate the residue rows in the given
+order, using the same sparse modular operations as the linear
+checker. Maintain at each stored row an integral lift perpendicular
+to $c$. Addition and integer multiples preserve this invariant, so
+the operations need no knowledge of the chosen lifts. Check the
+leading one and all earlier zeros after every elimination. A failed
+pivot proposal gives no certificate. On acceptance there are as
+many triangular rows as coordinates. Apply
+`Quartic.Ordinary.triangular_free` to the **transpose** of their
+integral lifts. It follows that $c=0$ over the rationals. This is
+[Samples.independent](../../lean/Canon/Linear/Samples.lean).
+
+⟨1⟩3. Put $c$ equal to the difference of the two lists of
+coefficients of the normal forms on the free columns. On any formal
+model the query values equal the sums of these coefficients times
+the free word values, by the table's fixed point property and
+`expansions`. If the queries agree on $A$, ⟨1⟩2 applies.
+They therefore agree on every formal model. Apply Theorem 1.
+The converse uses $A$ contained in the formal models.
+
+⟨1⟩4. **QED.** The same proof applies to the subclass consisting of
+interpretations accounting for at least one of the supplied rows.
+Taking the contrapositive gives the last assertion. See
+[Geometry](../../lean/Canon/Covariant/Geometry.lean).
+A modular residue of a query can vanish merely because its numerator
+contains $m$. The conclusion here is about the rational lifts and
+does not rely on testing individual query residues.
+
+The optional file begins with `evaluations-v1`, the modulus and
+the dimension $d$. Next come `columns` and exactly the $d$ free
+indices in increasing order. For $j=0,\ldots,d-1$, a `sample`
+record contains seed $100+j$ and $d$ nonnegative residues below
+the modulus. The checker recomputes the basis from the equations
+and compares the column list before testing rank. The Python test
+also recomputes rank by dense elimination with row swaps and checks
+rejections including a repeated row with a different seed.
+
 ## Full replay and scope
 
 The [paper's Table 1](https://arxiv.org/pdf/0802.1274#page=8)
@@ -291,7 +377,9 @@ rows. Regeneration catches a missing term in a supplied identity.
 Omitting a whole source consistently from the statement, equations
 and certificate changes the problem. A proof of generating
 completeness or an independent lower bound on geometric models is
-needed to go beyond this statement. Text decoding, printing and
+needed to go beyond this statement. Theorem 3 gives the second
+route precisely for the class supplying the evaluations.
+Text decoding, printing and
 execution of the compiled programs are outside the typed Lean proof.
 
 ### Using the CLI or library
