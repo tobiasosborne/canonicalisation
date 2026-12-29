@@ -62,11 +62,12 @@ def element {cs : List Claim} (M : Fin cs.length → Matching n) (p : Index cs) 
 theorem element_linear {cs : List Claim} (M : Fin cs.length → Matching n) (p : Index cs) :
     Linear (element M p) := on_linear _ _
 
-/-- What the command line program establishes about its input. -/
-theorem complete_sound {cs : List Claim} {es : List Entry} (h : checkRows n cs = some es)
-    (ok : complete n es = true) : ∃ M, Complete (n := n) cs M := by
+/-- Distinct fingerprints and the right total make accepted claims complete. -/
+theorem complete_of_entries {cs : List Claim} {es : List Entry} (h : checkRows n cs = some es)
+    (total : mass n es = oddProduct (2 * n)) (nd : (es.map (·.print)).Nodup) :
+    ∃ M, Complete (n := n) cs M := by
   obtain ⟨graphs, bases⟩ := checkRows_sound h
-  obtain ⟨⟨M', atlas⟩, _⟩ := QuarticCheck.complete_sound graphs ok
+  obtain ⟨M', atlas⟩ := entries_sound graphs total nd
   have rows (i : Fin cs.length) := bases cs[i] (List.getElem_mem _)
   let M (i : Fin cs.length) : Matching n := Classical.choose (rows i)
   have holds (i : Fin cs.length) : cs[i].Holds (M i) := Classical.choose_spec (rows i)
@@ -83,6 +84,12 @@ theorem complete_sound {cs : List Claim} {es : List Entry} (h : checkRows n cs =
   have := only (j.cast len.symm) ((same j).trans hj)
   rw [← this]
   rfl
+
+/-- What the command line program establishes about its input. -/
+theorem complete_sound {cs : List Claim} {es : List Entry} (h : checkRows n cs = some es)
+    (ok : complete n es = true) : ∃ M, Complete (n := n) cs M := by
+  rw [complete, Bool.and_eq_true, beq_iff_eq] at ok
+  exact complete_of_entries h ok.1 (distinct_sound ok.2)
 
 /-- The accepted elements are a basis. Their values may be prescribed, and
 determine a functional that respects the curvature relations. -/

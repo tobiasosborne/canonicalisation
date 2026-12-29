@@ -66,3 +66,34 @@ to this model are separate obligations or tests. [The Rust
 tests](../../tests/quartic_sparse.rs) include every basis expansion
 through degree six in release mode, both extremes of signed arithmetic,
 a forged witness and failure late in a multi-key update.
+
+## On the signed space of actual mate words
+
+**Assume** `Compact.Complete cs M`, obtained for example by
+[packed replay](quartic-index.md#independent-packed-file-replay). A
+position in the following theorem is a row of `cs` together with an
+in-range element of that row. **Prove** that comparing sparse sums
+at these positions is sound and complete for the four signed curvature
+relations of `Compact.Curved`.
+
+⟨1⟩1. By `Compact.Complete.basis` the values of the basis on a rational
+functional satisfying those relations can be prescribed arbitrarily.
+Prescribe one at position `p` and zero elsewhere. The resulting probe
+evaluates every sparse combination to its coefficient at `p`, since
+`Compact.indices` contains `p` exactly once by `indices_nodup` and
+`mem_indices`. This is `dual_probe`.
+
+⟨1⟩2. By ⟨1⟩1 and `witness` a discrepancy returns a probe taking precisely
+the claimed different values on the two expressions, by `separates`.
+Conversely if no discrepancy is found, the coefficients agree everywhere
+by `identity` and every evaluation agrees term by term. This gives
+`equal_iff`.
+
+⟨1⟩3. Every finite rational sum of raw mate words acts linearly by
+evaluation. Apply `Coordinates.expand` on this complete basis to obtain
+a unique vector in `raw_expansion`. Consequently ⟨1⟩2 tests equality
+also for these sums once expressed in the basis. QED.
+
+[Probes.lean](../../lean/Canon/Quartic/Probes.lean) checks this argument.
+The existence of a unique expansion does not itself verify the vector
+printed by the Rust implementation for a given input.

@@ -1,4 +1,4 @@
-import Canon.Quartic.Compact
+import Canon.Quartic.Complete
 
 /-!
 # Streaming replay of compact basis files
@@ -6,7 +6,11 @@ import Canon.Quartic.Compact
 Each line holds the degree, the upper triangle, the symmetry order, the
 dimension and one quadruple `root a b half` per element. Fields are decimal
 integers separated by single spaces. Batches of lines are parsed and checked
-by separate tasks. Only the entries needed for coverage are kept.
+by separate tasks. Only the entries needed for coverage are kept. `stream` is
+the same loop for any row format.
+
+`accepted` is the statement about the lines of a file. The loop that reads
+them and joins the batches is not covered by a theorem.
 -/
 
 namespace Canon.Quartic.Compact
@@ -53,9 +57,92 @@ def parse (n : Nat) (line : String) : Option Claim := do
   let basis ← readElements xs (k + 3) dim []
   return ⟨⟨degree, edges, order, dim⟩, basis⟩
 
-/-- Parse and check one batch of lines. -/
-def checkLines (n : Nat) (lines : List String) : Option (List Entry) :=
-  lines.mapM (parse n) >>= checkRows n
+/-- Parse and check one line. -/
+def checkLine (n : Nat) (line : String) : Except String Entry :=
+  match parse n line with
+  | none => .error "malformed basis row"
+  | some c =>
+    match checkRow n c with
+    | none => .error "invalid basis row"
+    | some e => .ok e
+
+/-- Check a batch of lines, and number the first one that fails. -/
+def checkLines (check : String → Except String Entry) : Nat → List String →
+    Except String (List Entry)
+  | _, [] => .ok []
+  | k, line :: lines =>
+    match check line with
+    | .error reason => .error s!"{reason} {k}"
+    | .ok e =>
+      match checkLines check (k + 1) lines with
+      | .error reason => .error reason
+      | .ok es => .ok (e :: es)
+
+/-- Batches can be checked separately. -/
+theorem checkLines_append {check : String → Except String Entry} {lines more : List String}
+    {es fs : List Entry} {k m : Nat} (h : checkLines check k lines = .ok es)
+    (h' : checkLines check m more = .ok fs) :
+    checkLines check k (lines ++ more) = .ok (es ++ fs) := by
+  have number (xs : List String) : ∀ {gs : List Entry} (i j : Nat),
+      checkLines check i xs = .ok gs → checkLines check j xs = .ok gs := by
+    induction xs with
+    | nil => exact fun _ _ h => h
+    | cons x xs ih =>
+      intro gs i j h
+      rw [checkLines] at h ⊢
+      split at h
+      · cases h
+      · split at h
+        · cases h
+        · rename_i e hx _ hs he
+          cases h
+          simp only [ih _ (j + 1) he]
+  induction lines generalizing es k with
+  | nil => cases h; exact number _ _ _ h'
+  | cons line lines ih =>
+    rw [checkLines] at h
+    rw [List.cons_append, checkLines]
+    split at h
+    · cases h
+    · split at h
+      · cases h
+      · rename_i e hx _ hs he
+        cases h
+        simp only [ih he]
+        rfl
+
+theorem checkLines_sound {n k : Nat} {lines : List String} {es : List Entry}
+    (h : checkLines (checkLine n) k lines = .ok es) :
+    ∃ cs, lines.mapM (parse n) = some cs ∧ checkRows n cs = some es := by
+  induction lines generalizing es k with
+  | nil => cases h; exact ⟨[], rfl, rfl⟩
+  | cons line lines ih =>
+    rw [checkLines] at h
+    split at h
+    · cases h
+    · rename_i e hx
+      split at h
+      · cases h
+      · rename_i es' hs
+        cases h
+        obtain ⟨cs, hc, ok⟩ := ih hs
+        rw [checkLine] at hx
+        split at hx
+        · cases hx
+        · rename_i c hp
+          split at hx
+          · cases hx
+          · rename_i e' he
+            cases hx
+            exact ⟨c :: cs, by simp [List.mapM_cons, hp, hc], by simp only [checkRows, he, ok]⟩
+
+/-- If every line passes and the entries are complete, then the parsed claims
+give a basis of all curvature contractions of degree `n`. -/
+theorem accepted {n k : Nat} {lines : List String} {es : List Entry}
+    (h : checkLines (checkLine n) k lines = .ok es) (ok : complete n es = true) :
+    ∃ cs, lines.mapM (parse n) = some cs ∧ ∃ M, Complete (n := n) cs M := by
+  obtain ⟨cs, hc, rows⟩ := checkLines_sound h
+  exact ⟨cs, hc, complete_sound rows ok⟩
 
 private partial def readBatch (input : IO.FS.Stream) : Nat → List String → IO (List String × Bool)
   | 0, lines => return (lines.reverse, true)
@@ -65,45 +152,33 @@ private partial def readBatch (input : IO.FS.Stream) : Nat → List String → I
     let body := if text.endsWith "\n" then (text.dropEnd 1).toString else text
     readBatch input size (body :: lines)
 
-private structure Batch where
-  first : Nat
-  lines : List String
-  task : Task (Option (List Entry))
-
-private def failure (n : Nat) (b : Batch) : String := Id.run do
-  let mut line := b.first
-  for text in b.lines do
-    match parse n text with
-    | none => return s!"malformed basis row {line}"
-    | some c => if (checkRow n c).isNone then return s!"invalid basis row {line}"
-    line := line + 1
-  return s!"invalid batch at row {b.first}"
-
-private partial def loop (input : IO.FS.Stream) (n line : Nat) (more : Bool)
-    (queue : Std.Queue Batch) (busy : Nat) (done : List (List Entry)) : IO (List (List Entry)) := do
+private partial def loop (input : IO.FS.Stream) (check : String → Except String Entry) (line : Nat)
+    (more : Bool) (queue : Std.Queue (Task (Except String (List Entry)))) (busy : Nat)
+    (done : List (List Entry)) : IO (List (List Entry)) := do
   if more && busy < 8 then
     let (lines, more) ← readBatch input 64 []
-    let task := Task.spawn fun _ => checkLines n lines
-    loop input n (line + lines.length) more (queue.enqueue { first := line, lines, task })
-      (busy + 1) done
+    let task := Task.spawn fun _ => checkLines check line lines
+    loop input check (line + lines.length) more (queue.enqueue task) (busy + 1) done
   else
     match queue.dequeue? with
     | none => return done
-    | some (b, queue) =>
-      match b.task.get with
-      | none => throw (IO.userError (failure n b))
-      | some es => loop input n line more queue (busy - 1) (es :: done)
+    | some (task, queue) =>
+      match task.get with
+      | .error reason => throw (IO.userError reason)
+      | .ok es => loop input check line more queue (busy - 1) (es :: done)
 
-/-- Check a file or standard input, then test coverage of all graphs. -/
-def replay (args : List String) : IO UInt32 := do
+/-- Check the rows of a file or of standard input, then test coverage of all
+graphs. The arguments are the degree and an optional path. -/
+def stream (name : String) (check : Nat → String → Except String Entry) (args : List String) :
+    IO UInt32 := do
   try
     let (degree, input) ← match args with
       | [degree] => pure (degree, ← IO.getStdin)
       | [degree, file] => pure (degree, IO.FS.Stream.ofHandle (← IO.FS.Handle.mk file .read))
-      | _ => throw (IO.userError "usage: quartic-compact <degree> [rows]")
+      | _ => throw (IO.userError s!"usage: {name} <degree> [rows]")
     let some n := degree.toNat? | throw (IO.userError "expected a decimal degree")
     if n > 12 then throw (IO.userError "degree exceeds 12")
-    let entries := (← loop input n 1 true ∅ 0 []).reverse.flatten
+    let entries := (← loop input (check n) 1 true ∅ 0 []).reverse.flatten
     unless mass n entries == oddProduct (2 * n) do
       throw (IO.userError s!"orbit sizes add to {mass n entries}, expected {oddProduct (2 * n)}")
     unless complete n entries do
@@ -112,7 +187,9 @@ def replay (args : List String) : IO UInt32 := do
     IO.println s!"verified degree {n}: {entries.length} diagrams, {dim} basis elements"
     return 0
   catch error =>
-    IO.eprintln s!"quartic-compact: {error}"
+    IO.eprintln s!"{name}: {error}"
     return 1
+
+def replay (args : List String) : IO UInt32 := stream "quartic-compact" checkLine args
 
 end Canon.Quartic.Compact

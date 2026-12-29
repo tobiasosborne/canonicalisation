@@ -44,3 +44,11 @@ root = "DefectReplay"
 [[lean_exe]]
 name = "quartic-compact"
 root = "QuarticCompact"
+
+[[lean_exe]]
+name = "quartic-index"
+root = "QuarticIndex"
+
+[[lean_exe]]
+name = "quartic-ordinary"
+root = "QuarticOrdinary"

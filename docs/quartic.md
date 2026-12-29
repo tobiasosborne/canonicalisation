@@ -18,6 +18,11 @@ counts](quartic-counts.md). For an independent check of every graph,
 symmetry order, block dimension and completeness of the atlas, see the
 [atlas checker](proofs/quartic-check.md).
 
+For sorted scalar and basis ranks, exact sampling and sparse identities,
+see [querying the quartic atlas](quartic-index.md). A compact directory
+at degree twelve fits in 46,358,921 bytes. A single query needs only the
+relevant diagram and its local basis.
+
 ## Start with a contraction
 
 ```sh
@@ -49,6 +54,39 @@ expansion into binary pairing masks on the canonical matching. In Rust,
 returns ordinary basis masks and signed fractions through degree 9.
 `Topology::monomial` converts each mask to a mate word. At a set bit the
 slots are read as $acdb$ instead of $abcd$. Vertex zero is the low bit.
+
+## Fast basis replay
+
+The two new checkers reconstruct the basis of **actual mate words** modulo
+factor exchange, antisymmetry, pair exchange and algebraic Bianchi.
+Both validate global graph coverage and local rank. A selector distinguishes
+their different inputs.
+
+```sh
+export CARGO_BUILD_JOBS=2 LEAN_NUM_THREADS=2
+cargo build --release --example quartic --locked
+(cd lean && lake build quartic-compact quartic-ordinary)
+target/release/examples/quartic basis 7 > target/compact7.basis
+target/release/examples/quartic ordinary-basis 7 > target/ordinary7.basis
+lean/.lake/build/bin/quartic-compact 7 target/compact7.basis
+lean/.lake/build/bin/quartic-ordinary 7 target/ordinary7.basis
+```
+
+The compact file contains the same rational descriptors as the reference
+checker below. The fast ordinary file contains selected binary masks with
+an odd determinant. These give a rational basis. The selection takes the
+first independent columns modulo two. For instance, on four parallel
+edges it picks the crossed term, while the rational lexicographic algorithm
+picks the square. A rational basis can therefore fail the new parity test.
+Use the checker matching the chosen selection algorithm.
+
+In Rust, `CurvatureBasis::ordinary_masks` just selects masks.
+`CurvatureBasis::ordinary_basis` additionally prepares a reusable integer
+system and `Reduction::ordinary` returns the masks and exact fractions for
+the input. The system uses binary lifting and checks reconstructed fractions
+by exact substitution. Its coefficient recovery can return an arithmetic
+error independently of the mask selection. These interfaces accept all
+explicit degrees through twelve.
 
 ## Enumerate and replay
 
@@ -156,9 +194,11 @@ labelled count divided by $24^n n!$.
   verifier as `quartic-check`. Both commands check for missing and repeated
   topologies before reporting success. No Rust traversal
   order, graph label or pivot choice is required by the row checker.
-  The combined harness succeeded through degree 8. Separate compiled
-  replays checked topology and dimension exports through degree 10,
-  compact basis rows through degree 9 and ordinary masks through degree 8.
+  The combined reference harness succeeded through degree 8. Separate
+  compiled replays checked topology and dimension exports through degree
+  11, and the fast compact checker accepted every element through degree
+  10. The packed checker also reconstructed all degree-ten compact bases
+  and their rank intervals.
   The producer also emitted all 150,728 ordinary masks at degree 9.
 * The [Rust tests](../tests/quartic.rs) include labelled totals, flag
   generator closure, transport, pair signs, Bianchi, seeded relabellings,

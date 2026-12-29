@@ -88,3 +88,57 @@ analytic or tested. [The independent small tests](../../tests/quartic_index.rs)
 sort uncompressed triangles, solve every local basis explicitly and
 check both in-memory and seekable inverses. They also exhaust all two-byte
 keys and mutate the small file.
+
+## Independent packed-file replay
+
+**Assumptions.** The binary parser supplies the degree and a list of cells,
+each with `2n` endpoint digits and an exclusive stop. Use the mathematical
+meaning of the signed relations in `Compact.Curved`. They are factor
+exchange, antisymmetry of the first pair, exchange of pairs and algebraic
+Bianchi. This statement concerns the typed checker in
+[Directory.lean](../../lean/Canon/Quartic/Directory.lean).
+
+**Claim.** An accepted directory gives a basis of this space in sorted
+key order. Every in-range rank specifies an element of the corresponding
+basis. This certificate checks a chosen labelling of each graph. Equality
+with the producer's precise canonical labelling is an additional property
+checked by `Atlas::verify`.
+
+⟨1⟩1. A successful `step` infers the upper triangle, wires a matching,
+computes its exact stabiliser and constructs the basis from the labels
+of its actual generators. It checks consistency, the number of live
+roots and the length of the produced list against the difference of
+successive stops. Thus the generated claim passes `Compact.checkRow`
+by `deriveRow_sound`. Regenerating the endpoint digits tests the inferred
+triangle against the input. The offset cannot decrease by `step_sound`.
+This argument uses no trusted inference of a missing stabiliser order.
+
+⟨1⟩2. By induction on the cells, each row starts at the preceding end
+and all key comparisons are strict. Consequently the whole input is the
+`layout` of the generated graph rows, and all their generated descriptors
+pass `Compact.checkRows` by `scan_sound`. At a batch boundary the state is
+the key and stop in the immediately preceding cell of the same immutable
+file. Reusing these two values and concatenating in file order gives the
+same transitions as the single scan. The first state uses no key and
+offset zero.
+
+⟨1⟩3. Global coverage is checked by [the atlas argument](quartic-check.md).
+By ⟨1⟩2 and `Compact.complete_sound` the diagrams classify all mate words,
+and `Compact.Complete.basis` gives independent, spanning elements on
+the actual matchings. Hence the typed acceptance theorem `certified`
+gives rational coordinates for the whole space and its dimension.
+
+⟨1⟩4. By `layout_at` the stop at row `i` is the sum of widths through
+that row. Applying `Index.inverse` to the in-range rank and then the
+basis length equality of ⟨1⟩1 yields an element at the recovered local
+index. `resolve` binds its graph, stop, actual wiring and basis together.
+QED by ⟨1⟩1–3.
+
+A fingerprint collision can reject a true directory, exactly as with
+the graph checker. The acceptance theorem concerns the typed scan.
+[Binary parsing and batching](../../lean/QuarticIndex.lean), native code
+and the Rust correspondence are outside the theorem. The
+[cross-check](../../tests/quartic_index.py) independently packs the
+sorted uncompressed graph records, compares Rust and Lean rank outputs,
+and rejects omissions, repetitions, stale offsets, malformed endpoints
+and permutations of individually valid records.
