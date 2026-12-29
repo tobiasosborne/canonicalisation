@@ -7,6 +7,7 @@ import Canon.Composition
 import Canon.Coset
 import Canon.Crossed
 import Canon.CrossedGauge
+import Canon.CrossedGauging
 import Canon.CycleSymmetry
 import Canon.Cyclic
 import Canon.Elimination
@@ -22,6 +23,7 @@ import Canon.Order
 import Canon.PairCheck
 import Canon.Paired
 import Canon.Partitions
+import Canon.PhaseCheck
 import Canon.Pointed
 import Canon.Protocol
 import Canon.Schreier
