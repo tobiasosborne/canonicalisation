@@ -1,8 +1,40 @@
 # Handoff · 29 December 2026
 
-**Library stabilisation is under way.** The current pass connects the
-public result, a calculation on glued quartic vertices and independent
-checks of sparse search. The interrupted sixteen-loop census stays paused.
+**Paused at the user's request on 29 December 2026.** All workers stopped.
+The last integrated code checkpoint on `main` is `0f8cc02`. It includes
+the common result, the glued-quartic calculation, sparse coverage and
+flag checkers, the signed-word checker, and the rooted QED circle theorem
+and independent chord oracle. The sixteen-loop census remains paused.
+
+### Where to resume
+
+The following branches on `origin` preserve unfinished work. Inspect them
+individually before integrating. The last column identifies the first
+unfinished item or known failure.
+
+| Branch under `wip/2026-12-29/` | Saved tip | Resume here |
+|---|---|---|
+| `answer` | `9c19695` | Additional transport tests passed locally. The guide, structured proof and catalogue links remain open. |
+| `glued` | `2f5e678` | Rebuild the executable and parser theorem together. Finish the curvature composition proof, mutation checks and documentation. |
+| `sparse` | `f527a2d` | Check the new fixtures and Makefile integration. The draft links refer to unwritten proof pages. The tensor extension is pending. |
+| `incidence` | `793c1e0` | Resolve the `prefixFrame` cast in `FlagIncidence/Glued.lean`. The bridge is outside the umbrella imports. |
+| `qed-adapter` | `6fae374` | The single-cycle selector (`86569bf`) and Rust adapter (`5849c2a`) have focused checks. The Lean multiplicity proof has two elaboration errors. |
+| `qed-chords` | `2469509` | The matching encoder is outside the umbrella imports. Finish its inverse, coverage count, two-chord split and replay tests. |
+
+**Physics boundary.** The [independent oracle](../tests/qed_chord_oracle.py)
+matched all 630 four-photon and 45,360 six-photon three-loop words in the
+one-electron-loop sector. On `main` the even-cycle filter alone still
+admits two-cycle substitutions. The sector selector is on the adapter
+branch. No amplitude, counterterm or loop integral was computed.
+
+**Checks before the stop.** During integration, `make deep-check` and
+`make replay` passed. The packaged Rust snapshot passed 507 tests on
+1.85 with eight ignored. The subsequent signed-answer replay passed
+92 independent group cases and 22 claim and scope checks. The Lean
+audit then covered 23,407 declarations across 309 modules. These runs
+span successive checkpoints. Repeat the full verification on a fixed
+revision before release. The final measurements and the end-to-end
+glued example replay remain open.
 
 **The goal is a [compiler for mathematical physics](vision.md).** We want
 the cost of a calculation to follow the amount of genuinely distinct
