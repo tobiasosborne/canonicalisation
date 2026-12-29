@@ -7,6 +7,7 @@
 //! caller.
 
 pub mod boundary;
+pub mod components;
 pub mod glue;
 mod moves;
 pub mod open;

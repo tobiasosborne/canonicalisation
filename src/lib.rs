@@ -22,7 +22,9 @@ pub mod power;
 pub mod protocol;
 pub mod quartic;
 pub mod quartic_counts;
+pub mod tensor;
 pub mod transport;
+pub mod vector;
 
 use std::cmp::Ordering;
 use std::collections::{HashSet, VecDeque};

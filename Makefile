@@ -10,10 +10,14 @@ REFERENCE := lean/.lake/build/bin/canon-reference
 BLOCK_REFERENCE := lean/.lake/build/bin/canon-block-reference
 GLUING_CHECKER := lean/.lake/build/bin/canon-gluing-check
 POWER_CHECKER := lean/.lake/build/bin/canon-power-check
+TENSOR_CHECKER := lean/.lake/build/bin/canon-tensor-check
+VECTOR_CHECKER := lean/.lake/build/bin/canon-vector-check
+TENSOR_PRODUCER := $(CARGO_TARGET_DIR)/debug/canon-tensor
+VECTOR_PRODUCER := $(CARGO_TARGET_DIR)/debug/canon-vector
 
-.PHONY: check build rust lean rust-test audit replay roundtrip coset-check block-check paired-check power-check open-check network-check fusion-check pointed-check defect-check quartic-check atlas-check tables-check deep-check demo book
+.PHONY: check build rust lean rust-test audit replay roundtrip coset-check block-check paired-check power-check tensor-check vector-check open-check network-check fusion-check pointed-check defect-check quartic-check atlas-check tables-check deep-check demo book
 
-check: rust-test audit roundtrip coset-check block-check paired-check power-check open-check network-check fusion-check pointed-check defect-check quartic-check
+check: rust-test audit roundtrip coset-check block-check paired-check power-check tensor-check vector-check open-check network-check fusion-check pointed-check defect-check quartic-check
 
 build: rust lean
 
@@ -21,7 +25,7 @@ book:
 	python3 tools/book.py
 
 rust:
-	cargo build --locked --bin canon --bin canon-coset --bin canon-blocks --bin canon-paired
+	cargo build --locked --bins
 
 lean:
 	cd lean && lake build
@@ -98,6 +102,12 @@ open-check: build
 power-check: build
 	cargo build --locked --example power
 	python3 tests/power_replay.py "$(CARGO_TARGET_DIR)/debug/examples/power" "$(POWER_CHECKER)"
+
+tensor-check: build
+	python3 tests/tensor_replay.py "$(COSET_PRODUCER)" "$(TENSOR_CHECKER)" "$(TENSOR_PRODUCER)"
+
+vector-check: build
+	python3 tests/vector_replay.py "$(VECTOR_PRODUCER)" "$(VECTOR_CHECKER)" "$(TENSOR_PRODUCER)" "$(TENSOR_CHECKER)"
 
 network-check: build
 	@mkdir -p "$(CARGO_TARGET_DIR)/demo"
