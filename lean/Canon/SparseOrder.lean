@@ -30,7 +30,7 @@ variable {gs hs : List Gen} {g : Gen} {n x k : Nat} {f t : Nat → Nat}
 private theorem one (gs : List Gen) : AtLeast gs 1 :=
   ⟨fun _ => id,fun _ => .one,fun i j _ => Fin.ext (by omega)⟩
 
-private theorem inj {a b : Nat} (perm : g.toList.Perm (List.range n))
+theorem act_injective {a b : Nat} (perm : g.toList.Perm (List.range n))
     (eq : act g a = act g b) : a = b := by
   have len : g.toList.length = n := by simpa using perm.length_eq
   have nd := perm.nodup_iff.mpr List.nodup_range
@@ -61,9 +61,9 @@ private theorem Generated.injective (h : Generated gs f) (good : Good gs n)
     (a b : Nat) (eq : f a = f b) : a = b := by
   induction h with
   | one => exact eq
-  | step _ mem ih => exact ih (inj (good _ mem) eq)
+  | step _ mem ih => exact ih (act_injective (good _ mem) eq)
 
-private theorem Generated.mul (h : Generated gs f) (u : Generated gs t) :
+theorem Generated.mul (h : Generated gs f) (u : Generated gs t) :
     Generated gs (t ∘ f) := by
   induction u with
   | one => exact h

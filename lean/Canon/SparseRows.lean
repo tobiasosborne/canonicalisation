@@ -66,9 +66,35 @@ theorem row_written {x y : Factor} {steps : List Nat}
       obtain ⟨c, hc, rfl⟩ := Option.map_eq_some_iff.mp ok
       exact .trans (.localMove (localAt (List.mem_of_getElem? hit) pre post)) (ih hc)
 
-/-- The proposal assumes the common adjacent-transposition presentation.
-A different generating set can make it fail safely. -/
-private def proposal (x y : Factor) : List Nat := Id.run do
+/-- Graph.tensor uses a transposition and a left rotation to avoid
+quadratic declarations. Move desired entries rightwards. Keep the
+rotation offset between swaps so consecutive swaps cost just one turn.
+Restore the origin once at the end. -/
+private def cyclic (x y : Factor) : List Nat := Id.run do
+  let mut row := x.labels.toArray
+  let mut path := #[]
+  let mut offset := 0
+  for label in y.labels.reverse, t in [0:y.labels.length] do
+    let i := y.labels.length-t-1
+    let mut j := 0
+    for k in [0:i+1] do
+      if row[k]? == some label then break
+      j := j+1
+    if j > i then return []
+    for pos in [j:i] do
+      row := row.swapIfInBounds pos (pos+1)
+      for _ in [0:(pos+row.size-offset)%row.size] do path := path.push 1
+      path := path.push 0
+      offset := pos
+  if offset > 0 then
+    for _ in [offset:row.size] do path := path.push 1
+  return path.toList
+
+/-- Try adjacent transpositions or the compact rotation presentation.
+Only the actual declared pulls, replayed by runRow, justify the path. -/
+private def proposal (d : Context) (x y : Factor) : List Nat := Id.run do
+  if let [_,g] := (d.kind x.kind).moves then
+    if g.pull.head? == some 1 then return cyclic x y
   let mut row := x.labels.toArray
   let mut path := #[]
   for label in y.labels, i in [0:y.labels.length] do
@@ -86,7 +112,7 @@ private def proposal (x y : Factor) : List Nat := Id.run do
 def rows (d : Context) : List Factor → List Factor → Option Bool
   | [], [] => some false
   | x::as, y::bs =>
-    match runRow d y (proposal x y) x with
+    match runRow d y (proposal d x y) x with
     | none => none
     | some s => (rows d as bs).map (fun t => s ^^ t)
   | _, _ => none

@@ -226,6 +226,70 @@ fn incidence_graph_and_broken_design() {
     assert_ne!(broken.canonicalise().order, fano.canonicalise().order);
 }
 
+#[test]
+fn regular_graphs_beyond_the_special_reductions() {
+    // Rook and Shrikhande have the same size, degree, and numbers of
+    // common neighbours for both adjacent and nonadjacent pairs.
+    let make = |rook| {
+        let mut edges = Vec::new();
+        for u in 0..16 {
+            for v in 0..u {
+                let i = (4 + u / 4 - v / 4) % 4;
+                let j = (4 + u % 4 - v % 4) % 4;
+                let adjacent = if rook {
+                    i == 0 || j == 0
+                } else {
+                    matches!((i, j), (0, 1 | 3) | (1 | 3, 0) | (1, 1) | (3, 3))
+                };
+                if adjacent {
+                    edges.push((v, u));
+                }
+            }
+        }
+        Graph::new(vec![0; 16], &edges).unwrap()
+    };
+    let (a, b) = (make(true), make(false));
+    for (g, expected) in [(&a, 1152), (&b, 192)] {
+        assert_eq!(count_automorphisms(g), expected);
+        assert_eq!(g.canonicalise().order.to_u128(), Some(expected as u128));
+    }
+    assert_ne!(check(&a, 27), check(&b, 71));
+    // Distinct component types remain separate even with identical
+    // refinement parameters. Exactly two of these three copies permute.
+    let edges: Vec<_> = a
+        .edges()
+        .chain(b.edges().map(|(i, j)| (i + 16, j + 16)))
+        .chain(a.edges().map(|(i, j)| (i + 32, j + 32)))
+        .collect();
+    let sum = Graph::new(vec![0; 48], &edges).unwrap();
+    check(&sum, 129);
+    assert_eq!(
+        sum.canonicalise().order.to_u128(),
+        Some(2 * 1152 * 1152 * 192)
+    );
+
+    // All ways to add a simple bipartite matching across the two
+    // consecutive halves of a ten-cycle. No individualising colours.
+    let mut seed = 0;
+    permutations(&mut [5, 6, 7, 8, 9], 0, &mut |p| {
+        if p[0] == 9 || p[4] == 5 {
+            return;
+        }
+        let edges: Vec<_> = (0..10)
+            .map(|i| (i, (i + 1) % 10))
+            .chain(p.iter().copied().enumerate())
+            .collect();
+        let g = Graph::new(vec![0; 10], &edges).unwrap();
+        seed += 1;
+        check(&g, seed);
+        assert_eq!(
+            g.canonicalise().order.to_u128(),
+            Some(count_automorphisms(&g) as u128)
+        );
+    });
+    assert_eq!(seed, 78);
+}
+
 // Enumerate bijections directly, extending along a previously mapped edge
 // when possible. This also covers graphs with overlapping tetrahedra where
 // assuming a distinguished decomposition would give a wrong order.

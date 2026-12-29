@@ -98,6 +98,33 @@ size. Composing with an inverse orbit representative leaves an element
 of the first child's stabiliser. This proves generation by induction and
 the order by multiplication of the orbit sizes. QED.
 
+**Lean scope.** [`SparseSearch`](../../lean/Canon/SparseSearch.lean)
+formalises the global coverage argument independently of the search
+data structures. Number the leaves of the complete tree in traversal
+order. A `Reason` for one leaf is one of the local facts below.
+
+- A visit respects the final incumbent, and a tie with the first leaf
+  was recorded or has the same vertex list.
+- A cut has a prefix strictly greater than the trace of some earlier
+  leaf. This prefix fails the prefix test against the first trace.
+- A symmetry relates the leaf to an earlier one with the same key and
+  a word in the recorded permutations mapping the vertex lists.
+  In a finite permutation group inverse edges of a path can be
+  replaced by positive powers.
+
+`Run.cover` uses strong induction on the leaf number. Even the earlier
+leaf justifying a cut can itself be covered indirectly. The result gives
+both the global minimum and words accounting for every tie with the
+first leaf. `minimum` proves that runs with the same set of full-tree
+keys return identical minimum keys despite different pruning choices.
+`full` uses equivariance at just the first leaf. Its vertex list contains
+every vertex, so equality of mapped lists gives equality of the maps on
+the graph. With valid generators this proves exact generation of the
+factor incidence group. These are conditional theorems. The local
+reasons, equivariance of refinement, order multiplication and connection
+to the concrete traversal use the paper arguments. A compact signed
+witness does not include this full-tree coverage evidence.
+
 ## Two decompositions
 
 **⟨1⟩1. Components.** Isomorphisms preserve paths in both directions.

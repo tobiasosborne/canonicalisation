@@ -12,6 +12,7 @@ import tempfile
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / "benches"))
 from frontier import emit, public, synthetic  # noqa: E402
+from tensor_cases import Tensor  # noqa: E402
 
 # The move group of a pinned large contraction has tens of thousands of digits.
 if hasattr(sys, "set_int_max_str_digits"):
@@ -83,8 +84,45 @@ def solve(program, checker, file, degree, alternating):
     result = subprocess.check_output([checker, file, proof], text=True, timeout=120)
     assertion = "zero" if sign == "0" else "transport " + sign
     assert result.startswith(f"verified {assertion}, ")
-    assert result.rstrip().endswith(f"at least {answer[2]} vertex maps"), result
+    noun = "map" if answer[2] == 1 else "maps"
+    assert result.rstrip().endswith(f"at least {answer[2]} vertex {noun}"), result
     return answer
+
+
+def compact(graph, d, alt):
+    """The two-generator presentation of Graph::tensor for ranks at least three."""
+    assert d >= 3
+    transposition = (1, 0, *range(2, d))
+    rotation = (*range(1, d), 0)
+    return graph.tensor(Tensor(d, ((alt, transposition), (alt and d % 2 == 0, rotation))))
+
+
+def vectors(program, checker, out):
+    """The small worked example in docs/sparse.md has one positive vertex map."""
+    file = out / "vectors.tensor"
+    file.write_text("""tensor-v1
+types 1
++ 1
+kinds 2
+commuting + 1 0 0
+commuting + 1 0 0
+names 0
+factors 2
+0 1
+1 0
+""")
+    solve(program, checker, file, 1, False)
+    proof = file.with_suffix(".witness")
+    original = proof.read_text()
+    assert original == """sparse-tensor-v1
+sign +
+word 2 0 1
+image 2 + 0 1
+generators 0
+"""
+    proof.write_text(original.replace("+", "-"))
+    bad = subprocess.run([checker, file, proof], text=True, capture_output=True, timeout=10)
+    assert bad.returncode == 1 and not bad.stdout
 
 
 def mutations(checker, file):
@@ -102,6 +140,13 @@ def mutations(checker, file):
     def toggle(s):
         return "+" if s == "-" else "-"
 
+    def exchange(i, j):
+        copy = list(lines)
+        row = copy[i].split()
+        row[j], row[j+1] = row[j+1], row[j]
+        copy[i] = " ".join(row)
+        return copy
+
     corruptions = [
         lines + ["trailing"],
         lines[:-1],
@@ -111,6 +156,13 @@ def mutations(checker, file):
         change(3, 3, lambda _: lines[3].split()[4]),
         change(5, 1, toggle),
         change(5, 2, lambda _: "99"),
+        # Keep the word a permutation, but introduce an unreported odd
+        # local transposition. A zero still needs the claimed route sign.
+        exchange(2, 2),
+        # Valid permutations in both map encodings. Petersen has no twin
+        # vertices, so a lone transposition cannot preserve adjacency.
+        exchange(3, 3),
+        lines[:5] + ["move + 2 0 1 1 0"] + lines[6:],
         lines[:4] + ["generators 0"],
         lines[:5] + ["move - 2 0 1 0 2"] + lines[6:],
         lines[:5] + ["move - 2 0 0 1 0"] + lines[6:],
@@ -157,15 +209,19 @@ def main():
                 alt = mode == "alternating"
                 a, b = [solve(args.producer, args.checker, out / f"{key}{suffix}.tensor", d, alt)
                         for suffix in ("", "-moved")]
+                file = out / f"{key}-compact.tensor"
+                file.write_text(compact(g, d, alt).document())
+                assert solve(args.producer, args.checker, file, d, alt) == a, key
                 assert a[1:] == b[1:], key
                 assert a[1] == expected_order and a[2] == int(row["order"]), key
                 assert (a[0] == "0") == (alt and row["alternating_zero"] == "1"), key
                 assert b[0] == ({"+": "-", "-": "+", "0": "0"}[a[0]] if alt else "+"), key
-            print(f"{g.name} passed both slot characters and both presentations", flush=True)
+            print(f"{g.name} passed both slot characters and three presentations", flush=True)
         riemann = out / "curvature-13-riemann.tensor"
         bad = subprocess.run([args.producer, "--answer", riemann], capture_output=True, timeout=10)
         assert bad.returncode == 1 and not bad.stdout
-        count = mutations(args.checker, out / "petersen-alternating.tensor")
+        vectors(args.producer, args.checker, out)
+        count = mutations(args.checker, out / "petersen-alternating.tensor") + 1
         # Dropping valid generators need not destroy a checked path. It
         # must destroy the full lower bound on this nontrivial group.
         file = out / "tetrahedron-alternating.tensor"
@@ -174,7 +230,7 @@ def main():
         proof.write_text("\n".join(rows) + "\n")
         partial = subprocess.check_output([args.checker, file, proof], text=True, timeout=10)
         assert partial.rstrip().endswith("at least 1 vertex map")
-        print(f"Checked {4*len(graphs)} signed results and rejected {count} corruptions.")
+        print(f"Checked {6*len(graphs)+1} signed results and rejected {count} corruptions.")
 
 
 if __name__ == "__main__":
