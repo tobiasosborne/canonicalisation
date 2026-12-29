@@ -83,9 +83,37 @@ def runs (xs : List Word) : List Run := Id.run do
 
 def expand (rs : List Run) := rs.flatMap fun r => List.replicate r.copies r.key
 
+/-- Test distinct group keys by adjacent comparisons after sorting.
+Pinned singleton components may all have the same representative but
+different names, making a pairwise duplicate test quadratic. -/
+private def increasing : List Word → Bool
+  | x::y::xs => if x < y then increasing (y::xs) else false
+  | _ => true
+
+private theorem increasing_strict {xs : List Word} (h : increasing xs = true) :
+    xs.Pairwise (· < ·) := by
+  induction xs with
+  | nil => exact .nil
+  | cons x xs ih =>
+    cases xs with
+    | nil => simp
+    | cons y ys =>
+      rw [increasing] at h
+      split at h
+      · rename_i xy
+        have tail := ih h
+        have small := (List.pairwise_cons.mp tail).1
+        exact List.pairwise_cons.mpr ⟨List.forall_mem_cons.mpr
+          ⟨xy,fun z hz => List.lt_trans xy (small _ hz)⟩,tail⟩
+      · contradiction
+
+private theorem unique_keys {xs : List Word} (h : increasing xs.mergeSort = true) : xs.Nodup :=
+  (List.mergeSort_perm xs (fun a b => decide (a ≤ b))).nodup_iff.mp
+    ((increasing_strict h).imp (fun lt => Std.ne_of_lt lt))
+
 def checkRuns (xs : List Word) (rs : List Run) : Bool :=
   rs.all (fun r => decide (0 < r.copies)) &&
-  decide (rs.map Run.key).Nodup &&
+  increasing (rs.map Run.key).mergeSort &&
   decide (xs.mergeSort = (expand rs).mergeSort)
 
 structure Grouping (xs : List Word) (rs : List Run) : Prop where
@@ -97,7 +125,7 @@ theorem checkRuns_sound {xs : List Word} {rs : List Run} (ok : checkRuns xs rs =
     Grouping xs rs := by
   simp only [checkRuns,Bool.and_eq_true,decide_eq_true_eq,List.all_eq_true] at ok
   obtain ⟨⟨pos,nd⟩,eq⟩ := ok
-  refine ⟨pos,nd,?_⟩
+  refine ⟨pos,unique_keys nd,?_⟩
   exact (List.mergeSort_perm xs (fun a b => decide (a ≤ b))).symm.trans
     ((List.Perm.of_eq eq).trans (List.mergeSort_perm _ _))
 
