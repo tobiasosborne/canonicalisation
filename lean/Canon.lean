@@ -3,6 +3,7 @@ import Canon.BuildChain
 import Canon.Chain
 import Canon.Composition
 import Canon.Coset
+import Canon.CosetBound
 import Canon.CycleSymmetry
 import Canon.Cyclic
 import Canon.Embedding
@@ -18,5 +19,6 @@ import Canon.Schreier
 import Canon.Solve
 import Canon.Successor
 import Canon.ThreeLines
+import Canon.ValidateChain
 import Canon.Wiring
 import Canon.WiringOrbit
