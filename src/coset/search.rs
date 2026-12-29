@@ -766,7 +766,7 @@ impl Search {
     }
 }
 
-fn root(roots: &mut [u32], mut point: u32) -> u32 {
+pub(super) fn root(roots: &mut [u32], mut point: u32) -> u32 {
     while roots[point as usize] != point {
         roots[point as usize] = roots[roots[point as usize] as usize];
         point = roots[point as usize];
@@ -775,7 +775,7 @@ fn root(roots: &mut [u32], mut point: u32) -> u32 {
 }
 
 /// Joins two classes, keeping the smaller root.
-fn join(roots: &mut [u32], a: u32, b: u32) {
+pub(super) fn join(roots: &mut [u32], a: u32, b: u32) {
     let a = root(roots, a);
     let b = root(roots, b);
     roots[a.max(b) as usize] = a.min(b);

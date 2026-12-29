@@ -8,6 +8,7 @@ PAIRED_PRODUCER := $(CARGO_TARGET_DIR)/debug/canon-paired
 CHECKER := lean/.lake/build/bin/canon-check
 REFERENCE := lean/.lake/build/bin/canon-reference
 BLOCK_REFERENCE := lean/.lake/build/bin/canon-block-reference
+GLUING_CHECKER := lean/.lake/build/bin/canon-gluing-check
 
 .PHONY: check build rust lean rust-test audit replay roundtrip coset-check block-check paired-check open-check network-check fusion-check pointed-check quartic-check atlas-check demo book
 
@@ -73,7 +74,7 @@ atlas-check:
 
 open-check: build
 	cargo build --locked --example gluing
-	python3 tests/open_replay.py "$(CARGO_TARGET_DIR)/debug/examples/gluing" "$(COSET_PRODUCER)" "$(CHECKER)"
+	python3 tests/open_replay.py "$(CARGO_TARGET_DIR)/debug/examples/gluing" "$(COSET_PRODUCER)" "$(CHECKER)" "$(GLUING_CHECKER)"
 
 network-check: build
 	@mkdir -p "$(CARGO_TARGET_DIR)/demo"

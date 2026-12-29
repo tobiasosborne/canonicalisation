@@ -29,8 +29,10 @@ import Canon.Network
 import Canon.OpenBoundary
 import Canon.OpenCheck
 import Canon.OpenClasses
+import Canon.OpenCount
 import Canon.OpenCut
 import Canon.OpenGlue
+import Canon.OpenProtocol
 import Canon.OrbitColors
 import Canon.Order
 import Canon.PairCheck
