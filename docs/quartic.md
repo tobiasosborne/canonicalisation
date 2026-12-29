@@ -226,8 +226,9 @@ labelled count divided by $24^n n!$.
   The combined reference harness succeeded through degree 8. Separate
   compiled replays checked topology and dimension exports through degree
   12. Both fast text checkers accepted every supplied element through
-  degree 11, including 21,538,402 ordinary contractions there. The ordinary
-  checker also accepted all 309,771,466 individual contractions at degree 12.
+  degree 12. The [compact file](measurements/atlas-join.md#checking-the-explicit-compact-file)
+  and the [ordinary file](measurements/atlas-join.md#a-second-basis-of-ordinary-contractions)
+  each supply 309,771,466 elements at that degree.
 * The [packed checker](../lean/Canon/Quartic/Directory.lean) regenerated
   all compact bases and their rank intervals at degrees 10 and 12.
   Its typed theorem gives a basis modulo the four signed relations on

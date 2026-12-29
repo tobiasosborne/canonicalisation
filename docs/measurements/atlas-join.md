@@ -114,6 +114,7 @@ solver's subsequent coefficient arithmetic will fit its machine types.
 | Compact, degree 11 | 417,065 | 21,538,402 | 264,719,551 | Accepted |
 | Ordinary, degree 11 | 417,065 | 21,538,402 | 155,460,810 | Accepted |
 | Ordinary, degree 12 | 2,897,432 | 309,771,466 | 1,956,428,164 | Accepted |
+| Compact, degree 12 | 2,897,432 | 309,771,466 | 3,551,418,256 | Accepted |
 
 The degree-12 ordinary file came from `601759e`. Its SHA-256 was
 `0e21ac49740f2f4c15b0369d82ef66fbc1eeaca276c318096314ed0f018c0e68`.
@@ -136,3 +137,31 @@ LEAN_NUM_THREADS=4 lean/.lake/build/bin/quartic-ordinary 12 "$out"
 
 A compact coordinate and an ordinary mask are different choices of
 basis. A rank in the packed index always refers to a compact coordinate.
+
+## Checking the explicit compact file
+
+The packed directory contains no list of coefficients. To check the
+producer's choice of **every compact element**, we also streamed its
+full text export to [`quartic-compact`](../proofs/quartic-compact.md).
+Lean reconstructed the local symmetries and frequency labels, compared
+the descriptors and checked orbit mass and uniqueness over the whole file.
+This run checks the compact descriptors. It does not expand all of them
+into literal sums or check every operation of the Rust reduction API.
+
+Both binaries were built from `071a804`. Lean accepted 2,897,432 diagrams
+and 309,771,466 elements. The file's SHA-256 was
+`e456f451ae96f783bce088d8b13432fd75f9740ba1bfd4f3d0387b5b1650965c`.
+With four Lean threads, the checker took 26 min 4 s and reached
+293,692 KiB peak resident memory. The producer and checker ran together
+under concurrent load. Their elapsed times overlap.
+
+```sh
+set -euo pipefail
+cargo build --release --locked --example quartic
+(cd lean && lake build quartic-compact)
+out=target/compact12.basis
+target/release/examples/quartic basis 12 | tee "$out" |
+  LEAN_NUM_THREADS=4 lean/.lake/build/bin/quartic-compact 12
+wc -lc "$out"
+sha256sum "$out"
+```

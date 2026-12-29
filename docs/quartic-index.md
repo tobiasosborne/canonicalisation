@@ -207,7 +207,9 @@ connect the typed checks to a complete basis on literal mate words and to
 the selected position. Acceptance covers the compact elements regenerated
 by Lean. The packed file carries no external descriptor list. This run
 therefore does not compare all Rust descriptors or their expanded mate
-words against Lean. The complete graph and dimension checks, kernel
+words against Lean. A [separate text replay](measurements/atlas-join.md#checking-the-explicit-compact-file)
+checked every descriptor supplied by Rust at degree twelve.
+The complete graph and dimension checks, kernel
 examples and tests of the two implementations have distinct scopes,
 as detailed in the [proof](proofs/quartic-index.md#independent-packed-file-replay).
 

@@ -29,8 +29,9 @@ with the relevant Lean statements and their assumptions.
 
 **Quartic diagrams.** The [degree-12 atlas](quartic-index.md) has
 2,897,432 topologies and 309,771,466 curvature basis elements in stable
-dimension. Compiled Lean independently rebuilt the packed basis. It also
-accepted an [ordinary basis of individual contractions](measurements/atlas-join.md#a-second-basis-of-ordinary-contractions)
+dimension. Compiled Lean independently rebuilt the packed basis, checked
+[every compact descriptor](measurements/atlas-join.md#checking-the-explicit-compact-file)
+supplied by Rust and accepted an [ordinary basis of individual contractions](measurements/atlas-join.md#a-second-basis-of-ordinary-contractions)
 of the same dimension. The [degree-100 tables](quartic-counts.md) count
 without constructing that catalogue. Their independent residue checks
 have a different scope from the small kernel evaluations.
@@ -76,7 +77,8 @@ measurements distinguish finding an answer from checking it.
 The integrated Rust suite passed 480 tests, including 37 documentation
 tests, on both the default toolchain and Rust 1.85. Eight opt-in tests
 were skipped in each default run. The Lean audit covered 20,861 declarations
-across 266 modules. The full derivative replay checked seven hierarchies,
+across 266 modules. The fresh kernel replay passed. The full derivative
+replay checked seven hierarchies,
 six commutator queries and fifteen rejection cases.
 
 Run the following commands from the repository root.
