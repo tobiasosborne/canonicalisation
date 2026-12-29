@@ -221,9 +221,9 @@ labelled count divided by $24^n n!$.
   order, graph label or pivot choice is required by the row checker.
   The combined reference harness succeeded through degree 8. Separate
   compiled replays checked topology and dimension exports through degree
-  11, and both the fast compact checker and fast ordinary checker
-  accepted every element through degree 10. The packed checker also reconstructed all degree-ten compact bases
-  and their rank intervals.
+  12, and both the fast compact checker and fast ordinary checker
+  accepted every element through degree 10. The packed checker also
+  reconstructed all degree-ten compact bases and their rank intervals.
   The producer also emitted all 150,728 ordinary masks at degree 9.
 * The [Rust tests](../tests/quartic.rs) include labelled totals, flag
   generator closure, transport, pair signs, Bianchi, seeded relabellings,
