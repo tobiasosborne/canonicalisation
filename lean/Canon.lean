@@ -39,6 +39,7 @@ import Canon.FibonacciField
 import Canon.FibonacciModular
 import Canon.FibonacciProjective
 import Canon.Fixed
+import Canon.FlagIncidence
 import Canon.FusionBudget
 import Canon.FusionGauge
 import Canon.FusionSpace
