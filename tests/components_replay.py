@@ -256,7 +256,8 @@ def verify(network, text, checker, folder):
             starts.append(starts[-1] + arity)
         ports = starts[-1]
         word = read.numbers(ports)
-        ends = read.numbers(ports) if read.number(2) else []
+        marked = read.number(2) == 1
+        ends = read.numbers(ports) if marked else []
         require(frames[0] == 0, "frames do not start at zero")
         for a in range(size - 1):
             require(kinds[a] <= kinds[a + 1], "kinds are not sorted")
@@ -296,7 +297,7 @@ def verify(network, text, checker, folder):
         odd_kernel, _, kernel = answers[-1]
         classes.append({
             "kinds": kinds, "frames": frames, "word": word, "ends": ends, "starts": starts,
-            "open": bool(legs), "bare": bare, "odd": odd, "odd_kernel": odd_kernel,
+            "marked": marked, "open": bool(legs), "bare": bare, "odd": odd, "odd_kernel": odd_kernel,
             "order": order // (1 + bare), "kernel": kernel // (1 + bare),
             "exchange": sum(network.kinds[kind][1] == "-" for kind in kinds) % 2 == 1,
             "key": (tuple(kinds), tuple(frames), len(set(legs)), len(set(ends)), least),
@@ -347,18 +348,21 @@ def verify(network, text, checker, folder):
             leg_names = []
         mark_list = [mark_names[rank] for rank in sorted(mark_names)]
         require(all(a < b for a, b in zip(mark_list, mark_list[1:])), "marks are not ordered")
+        # Two notations for no marks would split a class.
+        require(entry["marked"] == any(mark_list), "marks are claimed without need")
         if not any(identity or mark for identity, mark in names):
             names = []
         key = (number, tuple(names), tuple(leg_names), tuple(mark_list))
         groups[key] = groups.get(key, 0) + 1
     read.end()
     require(len(used) == len(network.factors), "a factor is missing")
+    require(len({key[0] for key in groups}) == class_count, "a class is not used")
 
     bare = any(classes[key[0]]["bare"] for key in groups)
     vanishing, alternating = bare, False
     symmetries = [str(1 + bare)]
     kernel = [str(1 + bare)]
-    for (number, *_), copies in sorted(groups.items(), key=lambda item: item[0][0]):
+    for (number, *_), copies in groups.items():
         entry = classes[number]
         exchange = entry["exchange"] and copies > 1
         vanishing |= entry["odd_kernel"] or (exchange and not entry["open"])
@@ -474,6 +478,13 @@ def mutations(problem, evidence):
             damaged = lines[:index] + [" ".join(swapped)] + lines[index + 1:]
             yield "factors swapped", problem, "\n".join(damaged)
             break
+    for index, line in enumerate(lines):
+        fields = line.split()
+        # A class of one factor without slots reads `class 1 kind 0 0`.
+        if len(fields) == 5 and fields[0] == "class":
+            damaged = [*lines[:index], " ".join([*fields[:4], "1"]), *lines[index + 1:]]
+            yield "marks without need", problem, "\n".join(damaged)
+            break
     words = problem.splitlines()
     mates = words[-1].split()[1:]
     ports, wires = len(mates), []
@@ -485,6 +496,32 @@ def mutations(problem, evidence):
         for x, y in ((a, d), (c, b)):
             mates[x], mates[y] = str(y), str(x)
         yield "rewired problem", "\n".join([*words[:-1], "word " + " ".join(mates)]), evidence
+
+
+def check_split_classes(checker, folder):
+    """Two equal factors must not be put into two classes with valid certificates."""
+
+    def proof(word, labels):
+        chain, places = "program 0 strong 0 levels 0", range(len(word))
+        result = " ".join(map(str, word))
+        identity = " ".join(map(str, [*places, *range(labels)]))
+        return (f"coset-v1 group {chain} fixers 0 stabiliser {chain} result + {result} "
+                f"transporter + {identity} search 1 leaf ")
+
+    network = Network("network-v1 1 2 2 free types 1 0 kind 1 + 0 0 factors 0 0 "
+                      "marks 0 ends 0 word 2 3")
+    plain = "class 1 0 0 1 0 " + proof([1], 3) * 2
+    # The same class with the marks of all ports listed, which are all zero.
+    marked = "class 1 0 0 1 1 0 " + proof([1, 3], 4) * 2
+    move = "move 0 0 "
+    honest = f"components-v1 1 1 2 {move}{plain}component 0 0 0 component 0 1 0"
+    assert verify(network, honest, checker, folder)[1] == "symmetries 1 * 1^2 * 2!"
+    for components in ("component 0 0 0 component 1 1 0", "component 0 0 0 component 0 1 0"):
+        try:
+            verify(network, f"components-v1 1 2 2 {move}{plain}{marked}{components}", checker, folder)
+        except Invalid:
+            continue
+        raise AssertionError("accepted a class written twice")
 
 
 def check_case(problem, checker, folder):
@@ -523,6 +560,7 @@ def main():
         folder = Path(work)
         subprocess.run([producer, "--cases", folder], check=True)
         problems = sorted(folder.glob("*.network"))
+        check_split_classes(checker, folder)
 
         def run(problem):
             place = folder / problem.stem

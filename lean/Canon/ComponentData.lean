@@ -122,8 +122,11 @@ def consecutive (xs : Word) : Bool :=
   xs.head? == some 0 &&
     (xs.zip xs.tail).all fun (i,j) => i == j || i+1 == j
 
+def Context.owners (d : Context) (kinds : Word) : Array Nat :=
+  (kinds.zipIdx.flatMap fun (k,i) => List.replicate (d.kind k).slots.length i).toArray
+
 def Form.edges (d : Context) (c : Form) : Edges :=
-  let owners := (c.kinds.zipIdx.flatMap fun (k,i) => List.replicate (d.kind k).slots.length i).toArray
+  let owners := d.owners c.kinds
   c.word.zipIdx.filterMap fun (j,i) => do return (← owners[i]?, ← owners[j]?)
 
 def Form.legs (c : Form) := external c.word.length c.word

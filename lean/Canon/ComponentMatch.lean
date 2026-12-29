@@ -12,11 +12,15 @@ rank order. Marks are checked at their actual values.
 
 namespace Canon.Component
 
+def Network.owners (x : Network) := x.ctx.owners x.kinds.toList
+
 structure Layout (x : Network) where
   starts : Array Nat
   exact : starts = x.ctx.starts x.kinds.toList
+  owners : Array Nat
+  owns : owners = x.owners
 
-def Network.layout (x : Network) : Layout x := ⟨_,rfl⟩
+def Network.layout (x : Network) : Layout x := ⟨_,rfl,_,rfl⟩
 
 structure Local (d : Context) where
   kind : Nat
@@ -88,12 +92,22 @@ def names (l : Layout x) (ps : List (Placement x)) : Word :=
   let qs := ports l ps
   ps.flatMap Placement.name ++ legNames x qs ++ endNames x qs
 
+/-- Check each ownership square directly. Both the global and local
+owner arrays are derived from kind ranks in their stated order. -/
+def ownership (l : Layout x) (c : Form) (ps : List (Placement x)) : Bool :=
+  let qs := ports l ps
+  let os := x.ctx.owners c.kinds
+  let ids := (ps.map Placement.source).toArray
+  os.size == qs.size && os.toList.zipIdx.all fun (v,i) =>
+    decide (v < ids.size) && (qs[i]?.bind (l.owners[·]?)) == ids[v]?
+
 structure Member (l : Layout x) (cs : Array (Class x.ctx)) where
   id : Nat
   rep : Class x.ctx
   found : cs[id]? = some rep
   rows : List (Placement x)
   framesOK : compatible rep.form rows = true
+  owns : ownership l rep.form rows = true
   wiresOK : wires x rep.form (ports l rows) = true
   marksOK : marks x rep.form (ports l rows) = true
 
@@ -101,6 +115,7 @@ namespace Member
 variable {l : Layout x} {cs : Array (Class x.ctx)}
 
 def factors (u : Member l cs) := u.rows.map Placement.source
+def globals (u : Member l cs) := (ports l u.rows).toList
 def key (u : Member l cs) : Word := u.id :: names l u.rows
 
 /-- No internal edge of a class may be detached from its specified

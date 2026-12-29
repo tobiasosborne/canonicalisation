@@ -1,10 +1,10 @@
-"""Seeded tensor monomials as tensor-v1 files and as SymPy arguments.
+"""Seeded tensor monomials as tensor-v1 files.
 
 A case is a list of (tensor, count) groups and a word of labels. Names come
 first, then pairs of labels for contractions. All indices have one type.
 """
 
-from dataclasses import dataclass, field
+from dataclasses import dataclass, replace
 import random
 
 
@@ -36,8 +36,6 @@ class Case:
     word: list
     names: int = 0
     metric: str = "+"
-    expect: str = ""  # "0" for a known zero
-    scrambles: list = field(default_factory=list)
 
     def rows(self, word=None) -> list:
         word, start, rows = word or self.word, 0, []
@@ -46,6 +44,31 @@ class Case:
                 rows.append((kind, word[start:start + tensor.rank]))
                 start += tensor.rank
         return rows
+
+    def rewrite(self, rng: random.Random) -> tuple:
+        """The same product with a random notation, and whether its sign changes."""
+        negative, labels = False, list(range(self.names))
+        pairs = [[p, p + 1] for p in range(self.names, len(self.word), 2)]
+        rng.shuffle(pairs)
+        for pair in pairs:
+            if self.metric != "0" and rng.random() < 0.5:
+                pair.reverse()
+                negative ^= self.metric == "-"
+            labels += pair
+        word, start = [], 0
+        for tensor, count in self.groups:
+            order = rng.sample(range(count), count)
+            if tensor.odd:
+                negative ^= sum(a > b for i, a in enumerate(order) for b in order[i + 1:]) % 2 == 1
+            for factor in order:
+                first = start + factor * tensor.rank
+                block = [labels[x] for x in self.word[first:first + tensor.rank]]
+                for sign, p in rng.choices(tensor.moves, k=20 * tensor.rank) if tensor.moves else []:
+                    block = [block[i] for i in p]
+                    negative ^= sign
+                word += block
+            start += tensor.rank * count
+        return replace(self, word=word), negative
 
     def document(self, word=None) -> str:
         """The tensor-v1 text."""
@@ -143,3 +166,26 @@ def shared(name: str, first: Tensor, second: Tensor, **options) -> Case:
     """Two tensors with all their slots contracted in order."""
     r = first.rank
     return wired(name, [(first, 1), (second, 1)], [(s, r + s) for s in range(r)], **options)
+
+
+def cases() -> list:
+    """The products of the measurements."""
+    a2, a3, s3 = full(2, True), full(3, True), full(3, False)
+    a6, s6, s8 = full(6, True), full(6, False), full(8, False)
+    spinor = Tensor(1, (), odd=True)
+    result = [matching(f"riemann_{n}", [(RIEMANN, n)], 1) for n in (2, 4, 8, 16, 24, 48, 100)]
+    result += [matching("riemann_free_8", [(RIEMANN, 8)], 1, names=4)]
+    result += [squares(f"riemann_squares_{n}", RIEMANN, n) for n in (2, 4, 8)]
+    result += [ring("riemann_ring_8", RIEMANN, 8)]
+    result += [squares(f"field_squares_{n}", a2, n) for n in (4, 8, 16)]
+    result += [ring(f"field_ring_{n}", a2, n) for n in (8, 9, 32, 33)]
+    result += [squares(f"spinors_{n}", spinor, n, metric="-") for n in (4, 16)]
+    result += [squares(f"spinors_zero_{n}", VECTOR, n, metric="-") for n in (4, 16)]
+    result += [graph("petersen_f", a3, petersen()), graph("petersen_d", s3, petersen())]
+    result += [graph("cube_f", a3, hypercube(3)), graph("prism_d_16", s3, prism(16))]
+    result += [graph("hypercube_4", full(4, False), hypercube(4))]
+    result += [star("vectors_6", s6), star("vectors_8", s8), star("vectors_zero_6", a6)]
+    result += [shared("epsilon_6", a6, a6), shared("epsilon_zero_6", a6, s6)]
+    result += [shared("epsilon_16", full(16, True), full(16, True))]
+    result += [matching(f"symmetric{r}_{n}", [(full(r, False), n)], 1) for r, n in ((4, 12), (6, 6), (8, 4), (8, 6))]
+    return result
