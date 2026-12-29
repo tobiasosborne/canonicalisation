@@ -4,6 +4,7 @@ import Canon.BlockProtocol
 import Canon.BuildChain
 import Canon.Chain
 import Canon.ChainProof
+import Canon.ComponentCheck
 import Canon.Composition
 import Canon.Coset
 import Canon.CosetBound
