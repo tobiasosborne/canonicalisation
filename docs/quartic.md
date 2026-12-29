@@ -102,8 +102,14 @@ cargo test --release --locked --test quartic -- --ignored
 
 These are explicit topology and Fourier-basis runs of `atlas N` for each
 $N$. The higher degrees require constructing billions of intermediate
-frequency states across many graphs. Use `quartic_counts` for exact series
+frequency states across many graphs. Use the independent
+[`quartic_counts` engine](../src/quartic_counts.rs) for exact series
 without constructing representatives.
+
+```sh
+cargo run --release --example quartic_counts --locked -- scalar 100 3
+cargo run --release --example quartic_counts --locked -- riemann 100 3
+```
 
 | Degree | Topologies | Connected | Curvature dimension | Connected curvature |
 |---:|---:|---:|---:|---:|
@@ -141,7 +147,7 @@ labelled count divided by $24^n n!$.
   verifier as `quartic-check`. Both commands check for missing and repeated
   topologies before reporting success. No Rust traversal
   order, graph label or pivot choice is required by the row checker.
-  The combined harness succeeded through degree 7. Separate compiled
+  The combined harness succeeded through degree 8. Separate compiled
   replays checked topology and dimension exports through degree 10,
   compact basis rows through degree 9 and ordinary masks through degree 8.
   The producer also emitted all 150,728 ordinary masks at degree 9.

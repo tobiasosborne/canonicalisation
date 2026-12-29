@@ -67,7 +67,8 @@ and dimension as the complete, irredundant graph atlas. -/
 theorem accepted {n : Nat} {cs : List Claim} {es : List QuarticCheck.Entry}
     (h : cs.mapM (row n) = some es) (ok : QuarticCheck.complete n es) :
     (∀ c ∈ cs, Consistent n c) ∧
-    ∃ M, QuarticCheck.Atlas n (cs.map Claim.graph) M := by
+    (∃ M, QuarticCheck.Atlas n (cs.map Claim.graph) M) ∧
+    QuarticCheck.HasDim (QuarticCheck.Invariant (F := Rat) n) (es.map (·.dim)).sum := by
   obtain ⟨basis, graphs⟩ := stream h
   exact ⟨basis, QuarticCheck.complete_sound graphs ok⟩
 

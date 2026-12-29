@@ -15,7 +15,7 @@ import Canon.Paired
 import Canon.Partitions
 import Canon.Protocol
 import Canon.Quartic
-import Canon.QuarticCheck.Atlas
+import Canon.QuarticCheck
 import Canon.QuarticCounts
 import Canon.Schreier
 import Canon.Solve

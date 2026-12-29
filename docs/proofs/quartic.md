@@ -373,7 +373,9 @@ independently checked dimension. It applies the corresponding
 By induction on streamed rows, `Certificate.stream` obtains both the
 individual checks and the exact list of graph entries. Applying
 `QuarticCheck.complete_sound` to the final coverage test gives
-`Certificate.accepted`. Missing or repeated orbits cannot be covered
+`Certificate.accepted`, including the dimension of the global rational
+invariant space via `QuarticCheck.Atlas.dimension`. Missing or repeated
+orbits cannot be covered
 by reporting correct dimensions for only the remaining rows.
 
 **⟨1⟩4. Bounds and QED.** The explicit solver accepts $n\le12$.
