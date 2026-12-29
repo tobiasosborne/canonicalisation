@@ -126,6 +126,12 @@ def cases():
     yield GRADED
     yield BARE
     yield 'tensor-v1 types 0 kinds 0 names 0 factors 0'
+    # Nonzero offsets for mixed dummy types, a nullary occurrence, and
+    # a type-preserving pullback behind an ordered grade crossing.
+    for sign in '+-':
+        yield (f'tensor-v1 types 2 - 1 + 2 kinds 3 commuting - 0 0 ordered - 1 0 0 '
+               f'commuting + 3 1 0 1 1 {sign} 2 1 0 names 2 fixed 0 free 0 '
+               'factors 5 0 2 7 3 6 1 1 2 5 2 4 1 0')
     yield 'tensor-v1 types 2 - 1 + 1 kinds 1 commuting + 2 0 1 0 names 0 factors 2 0 1 3 0 0 2'
     yield 'tensor-v1 types 1 + 0 kinds 1 ordered - 3 0 0 0 1 + 2 0 1 names 3 free 0 free 0 free 0 factors 1 0 2 1 0'
     yield 'tensor-v1 types 1 + 0 kinds 1 commuting + 2 0 0 1 - 1 0 names 2 fixed 0 fixed 0 factors 1 0 0 0'
@@ -189,6 +195,8 @@ def main():
             if text in (GRADED, BARE, AVV):
                 proofs[text] = evidence
             require(success(text, args.checker, inp, proof) == b'verified ' + answer, text)
+            decoded = success(text, args.checker, '--canonical', inp, proof)
+            require(read(decoded.decode()) == normal, f'{text}: decoded Lean product')
             if args.tensor:
                 require(success(text, args.tensor, '--action', inp) == raw, f'{text}: action')
                 require(success(text, args.tensor, inp, '10000') == evidence, f'{text}: proof')
@@ -222,6 +230,7 @@ def main():
             inp.write_text(text)
             proof.write_bytes(evidence)
             rejected(text, run(text, args.checker, inp, proof), b'canon-tensor-check:')
+            rejected(text, run(text, args.checker, '--canonical', inp, proof), b'canon-tensor-check:')
         print(f'tensor replay: {count} full written-product oracles, {bad} malformed inputs, '
               f'{len(mutations)} proof/input mutations, 1 signed reuse')
 
