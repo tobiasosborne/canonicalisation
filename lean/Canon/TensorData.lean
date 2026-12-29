@@ -92,9 +92,11 @@ private def checkSlot (slots : List Nat) (g : SlotMove) : Bool :=
 private def checkKind (count : Nat) (k : Kind) : Bool :=
   k.slots.all (fun t => decide (t < count)) && k.moves.all (checkSlot k.slots)
 
-private def checkFactor (d : Context) (f : Factor) : Bool :=
+-- Materialise the common type lookup once, after the size guard. Each
+-- sparse product can have thousands of factors sharing this alphabet.
+private def checkFactor (d : Context) (types : Array Nat) (f : Factor) : Bool :=
   decide (f.kind < d.kinds.length) &&
-    decide (f.labels.map (d.types[·]?) = (d.kind f.kind).slots.map some)
+    decide (f.labels.map (types[·]?) = (d.kind f.kind).slots.map some)
 
 private theorem sort_perm {u v : Word} : u.mergeSort = v.mergeSort ↔ u.Perm v := by
   have p := List.mergeSort_perm u (fun a b => decide (a ≤ b))
@@ -111,7 +113,7 @@ def validate (x : Term) : Bool :=
   decide (2 * x.ctx.pairCount ≤ x.labels.length) &&
   x.ctx.kinds.all (checkKind x.ctx.spaces.length) &&
   x.ctx.names.all (fun q => decide (q.typeId < x.ctx.spaces.length)) &&
-  x.factors.all (checkFactor x.ctx) &&
+  x.factors.all (checkFactor x.ctx x.ctx.types.toArray) &&
   decide ((x.labels.filter x.ctx.required).mergeSort = x.ctx.once.mergeSort)
 
 theorem required_ends (d : Context) : 2 * d.pairCount ≤ d.once.length := by
@@ -127,7 +129,7 @@ theorem required_ends (d : Context) : 2 * d.pairCount ≤ d.once.length := by
 
 theorem validate_iff {x : Term} : validate x = true ↔ Valid x := by
   simp only [validate, Bool.and_eq_true, List.all_eq_true, checkKind, checkSlot, checkFactor,
-    checkPerm_iff, decide_eq_true_eq, sort_perm]
+    checkPerm_iff, decide_eq_true_eq, sort_perm, List.getElem?_toArray]
   constructor
   · rintro ⟨⟨⟨⟨_,hk⟩,hn⟩,hf⟩,hu⟩
     exact ⟨hk,hn,hf,hu⟩

@@ -9,6 +9,7 @@ mod dimacs;
 mod ir;
 mod plane;
 mod product;
+mod tensor;
 
 use crate::order::Order;
 pub use dimacs::{parse_dimacs, write_labelling};

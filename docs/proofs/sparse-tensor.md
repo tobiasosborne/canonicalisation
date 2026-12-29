@@ -1,0 +1,162 @@
+# Signed graph order and written tensor replay
+
+**Given** one valid [tensor context](tensor-model.md) and a product.
+Every used kind must have the full unsigned symmetric group on its slots.
+Ranks, grades, local characters and index types can vary across kinds.
+Names, including repeated component labels, and ordered factors are allowed.
+Write $X$ for the normal layout and $b_X$ for its orientation.
+
+**Claim.** [The producer](../../src/tensor/sparse.rs) returns exactly one
+structural representative per unsigned orbit, all signed transports to
+it as one coset, the full signed stabiliser on the input frame, the
+two group orders, and the sign relative to the written input. The sign
+is zero exactly when a written negative loop exists. The representative
+may differ from the lexical minimum.
+
+## Reduction and lift
+
+**⟨1⟩1. Fix the frame.** By the [written model](tensor-model.md)
+and [layout argument](tensor-replay.md), keep ordered factors in order
+and group the others stably by kind. This operation contributes $b_X$.
+Frames agree on an orbit. Within this frame we may permute the copies
+of each commuting kind, independently permute slots within factors, and
+apply the typed dummy renamings and permitted flips.
+
+**⟨1⟩2. Check local actions.** The full-action test from the slot solver
+uses conjugates of transpositions. Connected transpositions generate
+the symmetric group by swaps along paths. Otherwise compare the order
+from listing, or a [stabiliser chain](chain.md) on the single rank, with
+the factorial. All slots of a used kind have one type by validity and
+transitivity. The only possible single-valued characters are trivial
+and parity, since all transpositions are conjugate and generate.
+Test the generators against the character fixed by an odd permutation.
+For ranks below two only the trivial character is possible. Any
+inconsistency means both signs occur over the identity, hence everywhere.
+Retain one extra negative identity in that case, even if several kinds
+are inconsistent. There is only one global sign bit.
+
+**⟨1⟩3. Construct the incidence graph.**
+
+> **⟨2⟩1.** Give the factor vertices the first colours in frame order,
+> with equality exactly for exchangeable copies. Ordered places have
+> private colours. In the general encoding, add one flag per slot,
+> joined to its factor. Join the two flags of each contraction. Flag
+> colours distinguish each fixed label, unrestricted pair ends, and
+> the two polarities for an index type with no metric. Owner kind
+> determines index type by ⟨1⟩2. A loop on a factor now joins two
+> distinct flags. Parallel contractions likewise remain distinguishable.
+>
+> **⟨2⟩2.** An unsigned transport between products on this frame gives a
+> colour-preserving graph isomorphism by acting on factors and flags.
+> Conversely the images of vertices of the first colours give the factor
+> map. Neighbourhoods give precisely the local slot bijections. Flag
+> colours force fixed labels and any required polarities. The other
+> edges force the entire image of each pair, including its orientation,
+> since every end is used once. Together these are legal by ⟨1⟩1–2 and
+> unique. In particular repeated occurrences of a component retain
+> separate slots. Nullary factors retain their hidden labels.
+>
+> **⟨2⟩3.** With no names, exchangeable ends and a simple factor graph,
+> suppress all flags. A flag is determined by the ordered adjacent pair
+> of factors, so every isomorphism still lifts uniquely. The conditions
+> of the shortcut are invariant under the admitted moves.
+
+**⟨1⟩4. Read the representative.** Apply [graph canonicalisation](sparse.md).
+List factors in canonical order and slots by canonical neighbour number
+in the simple case, by canonical flag number otherwise. Give pairs
+consecutive names within each index type in order of first use. Put
+the even end first where exchanges are permitted, otherwise preserve
+polarity. This reading uses only the canonical graph and the frame.
+The assigned slots, factors and labels give an actual transport by
+⟨1⟩1–3. Thus equivalent inputs have identical representatives.
+Conversely equality gives a transport by composing the first map with
+the inverse of the second, even for zero. Equal factors with no slots
+remain present in this comparison.
+
+**⟨1⟩5. Count.** The unsigned stabiliser is isomorphic to the graph
+automorphism group by ⟨1⟩3. Lift its generators. Multiply the order by
+two and add a negative identity precisely in the case of ⟨1⟩2. For the
+whole action take one rank factorial per occurrence, one multiplicity
+factorial per commuting kind, one pair-count factorial per type, and
+a factor of two per pair admitting end exchange. These choices give
+distinct moves because hidden factor labels, positions and visible labels
+determine each of them. Multiply by the same sign-kernel factor.
+
+**⟨1⟩6. Signs.** Multiply the parity of the permutation of odd factors,
+the local parities on alternating rows, and minus for each reversed
+antisymmetric pair. These contributions compose by the declared move
+rules. For a route to the representative include $b_X$. At contradictory
+local signs either choice is legal by ⟨1⟩2.
+
+> **⟨2⟩1.** For a simple graph and uniform slot character $a$ (one for
+> alternating), a stabiliser sign can be obtained without listing slot
+> images. Count the sign on incidences twice. In vertex order an exchange
+> of blocks of sizes $r,s$ contributes $rs$ inversions, so the block sign
+> is the permutation sign on odd-rank vertices. In edge order whole pairs
+> exchange evenly. The sign is the parity of the reversed edges. These
+> are signs of conjugate permutations. Thus the product of all local
+> signs is the XOR of these two bits when $a=1$, and zero when $a=0$.
+>
+> **⟨2⟩2.** Orienting edges by increasing vertex number is legitimate for
+> an automorphism. Reorienting any subset changes reversal bits on that
+> subset and its preimage, with even total effect. This applies also
+> on the invariant subset with antisymmetric metrics. Combine ⟨2⟩1 with
+> grade and metric by symmetric differences of invariant subsets.
+> Rank-zero and rank-one rows can use either character. For mixed
+> characters, general flags and transports to a new word, use the direct
+> rule of ⟨1⟩6.
+
+**⟨1⟩7.** All transports to the representative consist of one route
+after an input stabiliser. Therefore both signs occur exactly if a
+stabiliser generator is negative. By the signed [written equivalence](tensor-replay.md)
+this is precisely the negative-loop criterion. The usual [cancellation
+conclusion](signed.md) assumes no two-torsion in the interpretation. QED.
+
+## What the Lean executable proves
+
+**Given** the actual caller's `tensor-v1` file and a `sparse-tensor-v1`
+witness. Replay targets commuting even kinds, no names and a common
+symmetric dummy type. Reconstruction is designed for simple graphs and
+adjacent transpositions in generator order. Other presentations may
+be refused. The checker uses the shared syntax and validity test and
+never constructs the compiled action. The existing dense checker retains
+its size guard.
+
+**Claim** ([`Sparse.sound`](../../lean/Canon/SparseReplay.lean)).
+On acceptance the input and the decoded representative are well typed,
+the latter has exactly the displayed word, the reported transport sign
+has a written derivation, and each loop sign has a written derivation
+back to the input. A zero result proves both signed paths to the same
+product. A surviving sign gives a path of that sign. Absence of the
+other path, the choice of canonical representative and fullness of the
+group use the paper arguments above.
+
+**⟨1⟩1.** Propose the dummy substitution. For the pair with ends
+$2i,2i+1$ find their owners $u,v$ and the label $y$ on the target factor
+$p(u)$ paired to $p(v)$. Propose $i\mapsto\lfloor y/2\rfloor$ with
+orientation $y\bmod2$. The proposal can fail. Every table is checked
+before use.
+
+**⟨1⟩2.** [`rename_written`](../../lean/Canon/SparseNames.lean) starts
+with the identity table. An exchange of adjacent two-entry blocks
+precomposes its lookup with the corresponding written pair swap.
+Exchanging two entries of a block likewise precomposes with a metric
+flip. Induct on the permutation of pair numbers and then on the list
+of orientations. Therefore checking the pair permutation suffices to
+admit the complete substitution as a positive written path.
+
+**⟨1⟩3.** [`accepts_written`](../../lean/Canon/SparseRows.lean) checks
+the vertex permutation, then compares each renamed factor with its
+target. The proposed sequence of local indices is replayed with the
+actual declared signed pulls. Induction lifts a path on one row under
+any prefix and suffix. Induction on rows accumulates the signs. The
+permutation of the target factors is undone by legal interchanges of
+commuting even factors. No generator-presentation assumption enters
+soundness.
+
+**⟨1⟩4.** Apply ⟨1⟩3 to the transport and to every stabiliser record.
+Prepend and, for loops, append the normal-order permutations, which are
+positive here. Check decoding by flattening the actual factor list.
+Validity follows by preservation along written paths. If a checked loop
+is negative, prepend it to the checked transport to obtain the opposite
+sign. This is [`Verified.both`](../../lean/Canon/SparseReplay.lean). QED.

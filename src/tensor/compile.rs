@@ -54,6 +54,7 @@ pub struct Compiled {
 }
 
 /// A checked monomial in normal order, without its generators.
+#[derive(Debug)]
 pub(super) struct Arranged {
     pub(super) layout: Layout,
     /// The kind at each place of the normal order.

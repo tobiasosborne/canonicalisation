@@ -68,3 +68,7 @@ root = "ComponentMain"
 [[lean_exe]]
 name = "canon-qed-check"
 root = "QEDMain"
+
+[[lean_exe]]
+name = "canon-sparse-check"
+root = "SparseMain"
