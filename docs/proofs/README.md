@@ -27,6 +27,9 @@ proofs were unfinished at the checkpoint.
 | Stabiliser generators for arbitrary right actions | [Schreier](schreier.md) | [Schreier](../../lean/Canon/Schreier.lean) · `Schreier.schreier_generates`, `fromTree_exact` |
 | Exact membership and order for a valid chain | [Stabiliser chains](chain.md) | [Chain](../../lean/Canon/Chain.lean) · `Chain.sift_sound`, `chain_exact` |
 | Executable chain construction and generator compression | [Building a chain](build-chain.md) | [BuildChain](../../lean/Canon/BuildChain.lean) · `BuildChain.build_exact`, `build_complete`, `compress_exact` |
+| Faithful position, label and sign encoding | [Embedding](embedding.md) | [Embedding](../../lean/Canon/Embedding.lean) · `Embedding.faithful`, `step_eq`, `signed_orbit_iff`, `odd_stabiliser_iff` |
+| Minimum and entire stabiliser from a covering trace | [Coset search](coset.md) | [Coset](../../lean/Canon/Coset.lean) · `Coset.verify_exact`, `Exact.signs`, `Exact.zero_iff` |
+| Concrete bound, chain verification, certified replay and explicit reference production | [Replay](coset-replay.md) | [CompactCoset](../../lean/Canon/CompactCoset.lean) · `CompactCoset.check_verified`, [CosetCheck](../../lean/Canon/CosetCheck.lean) · `CosetCheck.solve_complete`, `Verified.agree` |
 | Two matchings, their cycles and connectivity | [Alternating cycles](alternating.md) | [Alternating](../../lean/Canon/Alternating.lean) · `Alternating.decompose_spec`, `profile_eq_iff`, `connected_iff_profile_length` |
 | Bijection between wiring classes and partitions | [Wirings](wiring.md) | [Wiring](../../lean/Canon/Wiring.lean) · `Wiring.signature_eq_iff`, `signature_range`, `stabiliserBij`, `classes_ten` |
 | Order and sign for a family of alternating cycles | [Cycle symmetries](cycle-symmetry.md) | [CycleSymmetry](../../lean/Canon/CycleSymmetry.lean) · `CycleSymmetry.family_order`, `family_parity`, `transported_odd_iff` |
@@ -38,8 +41,6 @@ proofs were unfinished at the checkpoint.
 
 | Result | Lean module and entry points |
 |---|---|
-| Faithful position, label and sign encoding | [Embedding](../../lean/Canon/Embedding.lean) · `Embedding.faithful`, `step_eq`, `signed_orbit_iff`, `odd_stabiliser_iff` |
-| Coset certificate soundness given a valid chain and a sound bound checker | [Coset](../../lean/Canon/Coset.lean) · `Coset.verify_exact`, `Exact.signs`, `Exact.zero_iff` |
 | Paired orbit sizes, exact division and the factorial sum for all pair counts | [WiringOrbit](../../lean/Canon/WiringOrbit.lean) · `Wiring.orbit_size`, `Partitions.orbitCount_mul_div`, `Partitions.orbitCount_sum` |
 | Streaming partitions without omissions or repetitions | [Successor](../../lean/Canon/Successor.lean) · `Successor.no_between`, `signatures_nodup`, `signatures_perm` |
 | Port table decoding, representative entries and possible signs | [PairCheck](../../lean/Canon/PairCheck.lean) · `PairCheck.readRaw_iff`, `readBoundary_iff`, `representative_get`, `reaches_iff` |

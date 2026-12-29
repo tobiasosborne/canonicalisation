@@ -1,6 +1,6 @@
 # The Ising pentagon in the kernel
 
-[Canon.Ising](../../lean/Canon/Ising.lean) · [Rust fusion engine](fusion.md)
+[Canon.Ising](../../lean/Canon/Ising.lean) · [Crossed coherence](../../src/crossed.rs)
 
 **Assume** a skeletal multiplicity-free unitary fusion presentation with
 strict unit $1$, $\psi^2=1$, $\psi\sigma=\sigma\psi=\sigma$ and

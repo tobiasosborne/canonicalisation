@@ -132,3 +132,151 @@ fn every_small_mate_word_has_one_class_with_the_predicted_size() {
         assert!(actual.is_empty());
     }
 }
+
+#[test]
+fn pointed_internal_homs_are_the_full_transporter_sets_in_written_order() {
+    use canonicalisation::pointed::{Basis, Group, Phase};
+
+    // S3 on three binary slots. Some stabilisers are noncommutative, the
+    // action on a repeated word can be trivial, and some Hom spaces vanish.
+    let perms = [
+        [0, 1, 2],
+        [1, 0, 2],
+        [0, 2, 1],
+        [1, 2, 0],
+        [2, 0, 1],
+        [2, 1, 0],
+    ];
+    let moves: Vec<_> = perms
+        .iter()
+        .map(|p| Generator {
+            positions: p.to_vec(),
+            labels: vec![0, 1],
+            negative: false,
+        })
+        .collect();
+    let group = Group::new(
+        perms
+            .iter()
+            .map(|p| {
+                perms
+                    .iter()
+                    .map(|q| {
+                        let pq = q.map(|i| p[i]);
+                        perms.iter().position(|v| *v == pq).unwrap()
+                    })
+                    .collect()
+            })
+            .collect(),
+    )
+    .unwrap();
+    let words: Vec<_> = (0usize..8)
+        .map(|k| [k & 1, (k >> 1) & 1, (k >> 2) & 1])
+        .collect();
+    let action = group
+        .action(
+            words
+                .iter()
+                .map(|x| {
+                    moves
+                        .iter()
+                        .map(|p| {
+                            let y = relabel(x, p);
+                            words.iter().position(|w| y == w).unwrap()
+                        })
+                        .collect()
+                })
+                .collect(),
+        )
+        .unwrap();
+    let module = action
+        .module(&group.untwisted().unwrap(), vec![Phase::ZERO; 8 * 6 * 6])
+        .unwrap();
+    let forms: Vec<_> = words
+        .iter()
+        .map(|x| coset::canonicalise(x, 2, &moves[1..3], 32).unwrap())
+        .collect();
+    for (x, src) in forms.iter().enumerate() {
+        for (y, dst) in forms.iter().enumerate() {
+            let basis = action.internal_hom(x, y).unwrap();
+            let Some(arrows) = src.transporters_to(dst).unwrap() else {
+                assert!(basis.is_empty());
+                continue;
+            };
+            assert_eq!(basis.len().to_string(), arrows.order_decimal());
+            for g in basis {
+                assert!(arrows.contains(&moves[g]).unwrap());
+                for h in 0..group.order() {
+                    let (product, coefficient) = module
+                        .compose(
+                            Basis {
+                                source: x,
+                                degree: g,
+                            },
+                            Basis {
+                                source: y,
+                                degree: h,
+                            },
+                        )
+                        .unwrap();
+                    let z = action.target(y, h).unwrap();
+                    assert_eq!(coefficient, Phase::ZERO);
+                    assert_eq!(product.source, x);
+                    assert!(
+                        src.transporters_to(&forms[z])
+                            .unwrap()
+                            .unwrap()
+                            .contains(&moves[product.degree])
+                            .unwrap()
+                    );
+                }
+            }
+        }
+    }
+}
+
+#[test]
+fn a_projective_minus_distinguishes_products_with_the_same_positive_stabiliser() {
+    use canonicalisation::pointed::{Certificate, Group, Phase};
+    // The full Klein four group stabilises aabb. The two independent
+    // exchanges commute on positions. Their lifts need not commute.
+    let moves = (0..4)
+        .map(|g| Generator {
+            positions: (0..4).map(|i| i ^ ((g >> (i / 2)) & 1)).collect(),
+            labels: vec![0, 1],
+            negative: false,
+        })
+        .collect::<Vec<_>>();
+    let form = coset::canonicalise(&[0, 0, 1, 1], 2, &moves[1..3], 16).unwrap();
+    let end = form.transporters_to(&form).unwrap().unwrap();
+    assert_eq!(end.sign(), Sign::Positive);
+    assert_eq!(end.order_decimal(), "4");
+    let group = Group::new((0..4).map(|g| (0..4).map(|h| g ^ h).collect()).collect()).unwrap();
+    let ordinary = group.projective(vec![Phase::ZERO; 16]).unwrap();
+    let twisted = group
+        .projective(
+            (0..16)
+                .map(|i| {
+                    if (i / 4) & 1 == 1 && (i % 4) & 2 == 2 {
+                        Phase::HALF
+                    } else {
+                        Phase::ZERO
+                    }
+                })
+                .collect(),
+        )
+        .unwrap();
+    for model in [&ordinary, &twisted] {
+        let basis = model.action().internal_hom(0, 0).unwrap();
+        assert_eq!(basis.len().to_string(), end.order_decimal());
+        for g in basis {
+            assert!(end.contains(&moves[g]).unwrap());
+        }
+    }
+    assert_eq!(ordinary.commutator(0, 1, 2).unwrap(), Phase::ZERO);
+    assert_eq!(twisted.commutator(0, 1, 2).unwrap(), Phase::HALF);
+    let proof = ordinary.compare(&twisted).unwrap();
+    assert!(matches!(proof, Certificate::Obstruction(_)));
+    assert!(ordinary.verify(&twisted, &proof).unwrap());
+    assert!(!ordinary.verify(&ordinary, &proof).unwrap());
+}

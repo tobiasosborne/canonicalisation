@@ -1,5 +1,4 @@
 use canonicalisation::crossed::models::*;
-use canonicalisation::crossed::*;
 
 #[test]
 fn all_choices() {

@@ -228,7 +228,7 @@ impl Action {
         self.act.get(x)?.get(g).copied()
     }
 
-    /// Homogeneous basis of [x,y], one vector per transporter g.
+    /// Homogeneous basis of `[x,y]`, one vector per transporter g.
     pub fn internal_hom(&self, x: usize, y: usize) -> Result<Vec<usize>> {
         if y >= self.objects() {
             return Err(Error::Index);
@@ -313,7 +313,7 @@ impl Module {
     }
 
     /// Multiply basis vectors in application order, returning the product
-    /// vector and its coefficient. On [x,x] this is twisted stabiliser multiplication.
+    /// vector and its coefficient. On `[x,x]` this is twisted stabiliser multiplication.
     pub fn compose(&self, first: Basis, second: Basis) -> Result<(Basis, Phase)> {
         let y = self
             .action
