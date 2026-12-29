@@ -23,6 +23,12 @@ antisymmetric four-slot blocks with 12 images each, so it only runs the
 witness check. Each repeated label in a block supplies an odd swap that
 fixes the word, giving stabiliser order `2^6` and sign zero.
 
+The wide-alphabet case fixes a constant 32-slot word over 24,000 labels.
+A transposition and the long cycle generate all slot permutations, so
+there is one image and the stabiliser order is `32!`. The label tables
+still need validation. Carrying all their fixed entries through a dense
+stabiliser chain would dominate this request.
+
 Fixture construction and cross-checks run before timing. Each method uses
 discarded calibration batches followed by 21 recorded batches. Each CSV
 row gives the raw elapsed nanoseconds and call count, the batch mean in

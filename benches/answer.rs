@@ -36,9 +36,13 @@ fn generator(positions: &[usize], labels: &[usize], negative: bool) -> Generator
     }
 }
 
-fn fixtures() -> [Fixture; 4] {
+fn fixtures() -> [Fixture; 5] {
     const BLOCKS: usize = 6;
     let shape = Shape::Row(vec![Shape::slots(4, true); BLOCKS]);
+    let labels: Vec<_> = (0..24_000).collect();
+    let mut swap: Vec<_> = (0..32).collect();
+    swap.swap(0, 1);
+    let cycle: Vec<_> = (1..32).chain([0]).collect();
     [
         Fixture {
             name: "fixed_with_kernel",
@@ -87,6 +91,22 @@ fn fixtures() -> [Fixture; 4] {
             sign: Sign::Zero,
             stabiliser_order: 1 << BLOCKS,
             images: 12_usize.pow(BLOCKS as u32),
+        },
+        // A transposition and the long cycle generate S_32. Neither moves
+        // a label, so no dense chain should depend on the alphabet size.
+        Fixture {
+            name: "fixed_wide_alphabet",
+            input: vec![0; 32],
+            label_count: labels.len(),
+            generators: vec![
+                generator(&swap, &labels, false),
+                generator(&cycle, &labels, false),
+            ],
+            strategy: Strategy::Fixed,
+            representative: vec![0; 32],
+            sign: Sign::Positive,
+            stabiliser_order: (1..=32).product(),
+            images: 1,
         },
     ]
 }
