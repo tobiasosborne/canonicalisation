@@ -189,6 +189,17 @@ theorem weighted_relabel [Listed V] [Listed W] (R : Representation D) (e : Bij V
 
 end Relabel
 
+/-- Points on a closed path of `k + 1` copies of a type. -/
+abbrev Loop (k : Nat) (X : Type) := { i : Nat // i ≤ k } × X
+
+/-- Advance around the closed path, applying a map once per circuit. -/
+def around {X : Type} (k : Nat) (g : X → X) (x : Loop k X) : Loop k X :=
+  if h : x.1.val < k then (⟨x.1.val + 1, h⟩, x.2) else (⟨0, Nat.zero_le _⟩, g x.2)
+
+instance (k : Nat) : Listed { i : Nat // i ≤ k } :=
+  .of_injective (β := Fin (k + 1)) (fun i => ⟨i.val, Nat.lt_succ_of_le i.property⟩)
+    fun h => Subtype.ext (Fin.mk.inj h)
+
 /-! ## Removing one vertex -/
 
 section Remove
@@ -351,12 +362,6 @@ private theorem trace_fixed (r : Slots) (g : Wreath V) :
   rw [product_option]
   simp [insert, insertVertex, insertSlots, optionLabels, Bij.symm]
 
-/-- The cycles through the slots of a single vertex on a path of `k + 1`. -/
-private abbrev Loop (k : Nat) := { i : Nat // i ≤ k } × Fin 4
-
-private def around (k : Nat) (r : Slots) (x : Loop k) : Loop k :=
-  if h : x.1.val < k then (⟨x.1.val + 1, h⟩, x.2) else (⟨0, Nat.zero_le _⟩, r x.2)
-
 private noncomputable def splitFixed (l : Option V → Nat) (r : Slots) (g : Wreath V) :
     Conjugacy (advance l (insert none r g))
       (Sum.map (around (l none) r) (advance (fun v => l (some v)) g)) where
@@ -379,7 +384,7 @@ private noncomputable def splitFixed (l : Option V → Nat) (r : Slots) (g : Wre
 
 open Classical in
 /-- The image `b` extends its path by the path of the extra vertex. -/
-private noncomputable def mergedPath (l : Option V → Nat) (b v : V) : Nat :=
+noncomputable def mergedPath (l : Option V → Nat) (b v : V) : Nat :=
   if v = b then l (some b) + l none + 1 else l (some v)
 
 private theorem trace_merged (b : V) (r : Slots) (g : Wreath V) :
