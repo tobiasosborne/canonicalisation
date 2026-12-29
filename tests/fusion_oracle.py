@@ -156,6 +156,77 @@ class Rules:
         return counts
 
 
+def ising_classes(prime):
+    """Finds every invertible pentagon solution over a prime field in a fixed gauge.
+
+    Symbols with a unit leg are one, as are three further gauge-fixed symbols.
+    The search assigns the other eleven and discards a partial assignment once
+    an equation with known symbols fails. Returns the values of F^{sss}_s[0, 0].
+    """
+    ring = Rules(3)
+    one, psi, sigma = range(3)
+    known = {move: 1 for move in ring.moves() if one in move[:3]}
+    known[psi, psi, sigma, sigma, one, sigma] = 1
+    known[psi, sigma, sigma, one, sigma, psi] = 1
+    known[sigma, psi, sigma, one, sigma, sigma] = 1
+    unknown = [move for move in ring.moves() if move not in known]
+    assert len(unknown) == 11
+    admissible = set(ring.moves())
+
+    equations = []
+    for a, b, c, d in itertools.product(range(3), repeat=4):
+        for e, f, g, h, t in itertools.product(range(3), repeat=5):
+            if (
+                e in ring.channels[a, b]
+                and f in ring.channels[e, c]
+                and g in ring.channels[c, d]
+                and h in ring.channels[b, g]
+                and t in ring.channels[f, d]
+                and t in ring.channels[a, h]
+            ):
+                short = [(e, c, d, t, f, g), (a, b, g, t, e, h)]
+                routes = [
+                    [(a, b, c, f, e, j), (a, j, d, t, f, h), (b, c, d, h, j, g)]
+                    for j in ring.channels[b, c]
+                ]
+                sides = [[r for r in rs if admissible.issuperset(r)] for rs in ([short], routes)]
+                equations.append(sides)
+    assert len(equations) == 136
+
+    order = {move: i for i, move in enumerate(unknown)}
+    ready = [[] for _ in unknown]
+    for sides in equations:
+        latest = [order[m] for side in sides for route in side for m in route if m in order]
+        if latest:
+            ready[max(latest)].append(sides)
+
+    def value(side):
+        total = 0
+        for route in side:
+            product = 1
+            for move in route:
+                product = product * known[move] % prime
+            total += product
+        return total % prime
+
+    solutions = []
+
+    def extend(position):
+        if position == len(unknown):
+            solutions.append(known[sigma, sigma, sigma, sigma, one, one])
+            return
+        move = unknown[position]
+        square = move[:4] == (sigma,) * 4
+        for candidate in range(0 if square else 1, prime):
+            known[move] = candidate
+            if all(value(left) == value(right) for left, right in ready[position]):
+                extend(position + 1)
+        del known[move]
+
+    extend(0)
+    return sorted(solutions)
+
+
 def scalar(fields):
     p, q, r, s = map(int, fields)
     return (Fraction(p, q), Fraction(r, s))
@@ -232,9 +303,15 @@ def main():
     for word, counts in words:
         assert counts == rules[6].count(word), word
 
+    # The classes are the roots of 2 m^2 = 1, one for each square root of two.
+    for prime in (2, 3, 5, 7, 11, 17, 23):
+        roots = [m for m in range(prime) if 2 * m * m % prime == 1]
+        assert ising_classes(prime) == roots, prime
+
     print(
         f"checked {equations} pentagons, {len(gauges)} gauge witnesses, "
-        f"{len(lattices)} gauge lattices and {len(words)} words"
+        f"{len(lattices)} gauge lattices, {len(words)} words "
+        "and the Ising classes over seven prime fields"
     )
 
 

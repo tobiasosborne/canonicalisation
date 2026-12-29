@@ -90,3 +90,38 @@ The kernel checks the integer model, path coverage and algebraic identities.
 The interpretation of the indicator, the functor-to-dimensions implication
 and the correspondence between Rust and Lean are mathematical arguments or
 implementation tests, outside the kernel computation.
+
+## Deriving the table from the pentagon
+
+[Reduced classification](../../lean/Canon/IsingClass.lean) ·
+[Gauge reduction and eleven equations](fusion.md#d-the-ising-fusion-rules)
+
+**Assume** a commutative coefficient ring and the strict-unit, three-symbol
+normalisation of claim D in the fusion proof. Write the eleven remaining
+coordinates as in *Reduced.Parameters*, with $t,u,v,z$ the matrix entries
+in row order and $r,s$ the two values for $\sigma\sigma\psi$.
+
+**Claim** The complete scalar pentagon is equivalent to the table
+*solution* at $t$ with $2t^2=1$ (*classification*).
+
+**⟨1⟩1. Necessity.** The kernel instantiates the eleven cells in claim D
+directly in the two paths (*forced*). The first six give
+$p=w=\gamma=1$, $q=\beta$, $s=r$, $r^2=1$. The next three give
+$v=t$, $t=ur$, $z=\beta u$. Thus $u=rt$. The last two give
+$1=(1+r)t^2$ and $0=(1+rq)t^2$. Multiply the first by $r-1$ to get
+$r=1$ without assuming a domain. Now $2t^2=1$, so $t$ is a unit.
+It follows that $q=\beta=-1$. This determines every entry.
+
+**⟨1⟩2. Sufficiency.** Send the integer pair $(x,y)$ of the positive
+table to $x+2ty$. This respects multiplication since $(2t)^2=2$,
+and addition by distributivity (*eval_times*, *eval_plus*). The image
+of each doubled entry is twice its value at $t$ (*eval_entry*).
+The image of either path is eight times the corresponding path in
+the ring, by induction over the intermediate list on the long side
+(*eval_short*, *eval_long*). The integer identity proved above transfers.
+Cancel two three times using the inverse $t^2$ (*cancel_two*,
+*sufficient*). QED.
+
+The passage from arbitrary invertible F blocks to the reduced presentation
+is the analytic gauge argument in claim D. The two directions after fixing
+that gauge are kernel theorems.

@@ -911,6 +911,42 @@ fn malformed_requests_are_rejected() {
 }
 
 #[test]
+fn cubic_torsion_is_resolved_or_refused() {
+    let names = (0..9).map(|a| a.to_string());
+    let ring = FusionRing::new(names, |a, b| {
+        vec![(a / 3 + b / 3) % 3 * 3 + (a % 3 + b % 3) % 3]
+    });
+    let ring = Arc::new(ring.unwrap());
+    let trivial = FusionSystem::new(Arc::clone(&ring), |_| Surd::one());
+    let lattice = GaugeLattice::new(&trivial).unwrap();
+    assert_eq!(lattice.torsion(), [3]);
+    assert!(lattice.sign_stabilisers::<Surd>().is_empty());
+    assert_eq!(trivial.canonicalise().unwrap().system, trivial);
+
+    // Doubling a factor of nonzero weight makes the cubic monomial a power of
+    // eight. The solver declines to extract its root. Other factors are undone.
+    let cubic = lattice.pivots().iter().find(|pivot| pivot.degree == 3);
+    let weight = cubic.unwrap().monomial.weight(&ring).unwrap();
+    assert!(weight.iter().all(|w| w % 3 == 0));
+    let (affected, unaffected): (Vec<usize>, Vec<usize>) =
+        (0..weight.len()).partition(|&vertex| weight[vertex] != 0);
+    assert_eq!((affected.len(), unaffected.len()), (4, 77));
+    let sample = unaffected.iter().step_by(19);
+    for &vertex in affected.iter().chain(sample) {
+        let gauge = Gauge::new(Arc::clone(&ring), |v| {
+            Surd::integer(1 + i64::from(v == ring.vertices()[vertex]))
+        });
+        let moved = trivial.transform(&gauge.unwrap()).unwrap();
+        let answer = moved.canonicalise().map(|canonical| canonical.system);
+        if weight[vertex] == 0 {
+            assert_eq!(answer.as_ref(), Ok(&trivial));
+        } else {
+            assert_eq!(answer, Err(FusionError::UnsupportedTorsion { degree: 3 }));
+        }
+    }
+}
+
+#[test]
 fn zero_entries_belong_to_the_gauge_class() {
     let system = ising(Indicator::Positive);
     let hollow = system.with_symbol(LOWER_RIGHT, Surd::zero()).unwrap();
@@ -935,4 +971,55 @@ fn overflow_is_reported_as_inconclusive() {
     let huge = Surd::from(Rational::new(i128::MAX, 1).unwrap());
     let broken = system.with_symbol(LOWER_RIGHT, huge).unwrap();
     assert!(matches!(broken.verify(), Err(FusionError::Scalar(_))));
+}
+
+#[test]
+fn replay_rejects_mutated_or_incomplete_witnesses() {
+    let [a, b] = SIGNS.map(ising);
+    let mut random = Random(82);
+    let moved = a.transform(&random.gauge(a.ring())).unwrap();
+    let mut canonical = moved.canonicalise().unwrap();
+    assert!(canonical.verify(&moved).unwrap());
+    canonical.gauge = Gauge::identity(Arc::clone(a.ring()));
+    canonical.system = moved.clone();
+    assert!(!canonical.verify(&moved).unwrap());
+
+    let positive = a.equivalence(&moved).unwrap();
+    assert!(positive.verify(&a, &moved).unwrap());
+    assert!(!positive.verify(&b, &moved).unwrap());
+    let mut negative = moved.equivalence(&b).unwrap();
+    assert!(negative.verify(&moved, &b).unwrap());
+    let Equivalence::Distinct(Separation::Invariant { left, right, .. }) = &mut negative else {
+        panic!()
+    };
+    *left = *right;
+    assert!(!negative.verify(&moved, &b).unwrap());
+    assert!(
+        !Separation::Support { symbol: usize::MAX }
+            .verify(&a, &b)
+            .unwrap()
+    );
+
+    let names = a.ring().automorphisms();
+    let mut separated = a.equivalence_up_to(&b, &names).unwrap();
+    assert!(separated.verify(&a, &b, &names).unwrap());
+    let RelabelledEquivalence::Distinct(ref mut parts) = separated else {
+        panic!()
+    };
+    parts.pop();
+    assert!(!separated.verify(&a, &b, &names).unwrap());
+    let renamed = a.equivalence_up_to(&moved, &names).unwrap();
+    assert!(renamed.verify(&a, &moved, &names).unwrap());
+    assert!(!renamed.verify(&a, &moved, &[]).unwrap());
+
+    let a = toric_twist(Indicator::Positive);
+    let swap = a.ring().relabelling(&[0, 1, 2, 4, 3, 5]).unwrap();
+    let b = a.relabel(&swap).unwrap();
+    let mut nonreal = a.equivalence(&b).unwrap();
+    assert!(nonreal.verify(&a, &b).unwrap());
+    let Equivalence::Distinct(Separation::SquareClass { ratio, .. }) = &mut nonreal else {
+        panic!()
+    };
+    *ratio = Surd::one();
+    assert!(!nonreal.verify(&a, &b).unwrap());
 }
