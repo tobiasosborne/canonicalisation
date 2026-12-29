@@ -38,8 +38,9 @@ const UNSEEN: usize = usize::MAX;
 /// therefore meets at least one vertex. Fermion loops through a single vertex
 /// are allowed.
 ///
-/// The fields are public so that generators can fill them directly. All
-/// functions here first call [`check`](Self::check).
+/// The fields are public so that generators can fill them directly.
+/// [`canonicalise`], classification, relabelling and bridge queries validate
+/// them first. Call [`check`](Self::check) before inspecting raw edge tables.
 #[derive(Clone, Debug, Eq, Hash, Ord, PartialEq, PartialOrd)]
 pub struct Graph {
     /// First vertex on each incoming fermion line, by external label.
@@ -169,6 +170,8 @@ pub enum CertificateError {
     Transport,
     /// The traversal from this canonical vertex gives a smaller diagram.
     NotLeast { root: usize },
+    /// An earlier input root also gives the least code.
+    EarlierRoot { root: usize },
     /// `orbit` or `order` disagrees with the symmetries at this vertex.
     Symmetry { root: usize },
     /// A property in `class` is wrong.
@@ -182,6 +185,9 @@ impl fmt::Display for CertificateError {
             Self::Transport => f.write_str("the image does not carry the input to the result"),
             Self::NotLeast { root } => {
                 write!(f, "numbering from vertex {root} gives a smaller diagram")
+            }
+            Self::EarlierRoot { root } => {
+                write!(f, "vertex {root} attains the same minimum earlier")
             }
             Self::Symmetry { root } => write!(f, "wrong symmetry claim at vertex {root}"),
             Self::Class => f.write_str("the classification is wrong"),
@@ -595,7 +601,8 @@ impl<'a> Tracer<'a> {
 ///
 /// Two diagrams have the same canonical `graph` exactly when a permutation of
 /// the vertices takes one to the other without moving an external label.
-/// The time is `O(n)` with external legs and `O(n²)` without.
+/// One traversal takes `O(n)` steps. External legs fix its root, while a
+/// vacuum diagram needs all `n` roots.
 ///
 /// # Errors
 /// Rejects malformed or disconnected diagrams.
@@ -650,9 +657,17 @@ impl Canonical {
     }
 
     /// Carries the input of `self` to the input of `other`, or returns `None`
-    /// if they are different diagrams. Any other such map differs by a symmetry.
+    /// if they are different diagrams or an image is not a permutation.
+    /// Any other such map differs by a symmetry. Use [`Self::verify`] to
+    /// bind these certificates to their inputs before composing them.
     pub fn transporter(&self, other: &Self) -> Option<Vec<usize>> {
-        if self.graph != other.graph {
+        let n = self.graph.vertices();
+        if self.graph != other.graph || self.image.len() != n || other.image.len() != n {
+            return None;
+        }
+        if parity(self.image.iter().copied()).is_none()
+            || parity(other.image.iter().copied()).is_none()
+        {
             return None;
         }
         let mut inverse = vec![0; other.image.len()];
@@ -667,7 +682,8 @@ impl Canonical {
     /// The transport is tested port by port. The symmetries are decided by
     /// propagating the image of vertex zero, irreducibility by cutting each
     /// propagator in turn and the sign from the contraction of all fields.
-    /// These do not share code with [`canonicalise`]. Leastness is tested by
+    /// None of these uses the method of [`canonicalise`]. The open lines and
+    /// loops are followed again on the input, and leastness is tested by
     /// repeating the traversals. The time is `O(n²)`.
     ///
     /// # Errors
@@ -704,6 +720,18 @@ impl Canonical {
         }
         if claimed.next().is_some() || self.order != self.orbit.len() {
             return Err(CertificateError::Symmetry { root: 0 });
+        }
+
+        // For a vacuum diagram there can be several valid transports to
+        // the least code. Their preimages of 0 are the inverse image of
+        // the verified orbit. The first such vertex must map to 0.
+        if let Some(root) = self
+            .image
+            .iter()
+            .take_while(|&&v| v != 0)
+            .position(|v| self.orbit.binary_search(v).is_ok())
+        {
+            return Err(CertificateError::EarlierRoot { root });
         }
 
         let connected = |(number, _, _)| input.search(Some(number)).order.len() == n;

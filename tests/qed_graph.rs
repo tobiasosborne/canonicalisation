@@ -280,8 +280,8 @@ fn close_loops(next: &mut Vec<usize>, lengths: &[usize]) {
 #[test]
 fn reproduces_the_numbers_of_vertex_diagrams() {
     // The magnetic moment of the electron receives 1, 7, 72 and 891 diagrams
-    // at one to four loops. They are irreducible, and by Furry's theorem no
-    // fermion loop has an odd number of vertices.
+    // at one to four loops (arXiv:1704.06996). They are irreducible, and by
+    // Furry's theorem no fermion loop has an odd number of vertices.
     let mut counts = Vec::new();
     for n in [3, 5, 7, 9] {
         let photons = photon_tables(n, 1);
@@ -654,6 +654,15 @@ fn altered_certificates_are_rejected() {
         bad.verify(&input).unwrap_err()
     };
     use CertificateError::{Class as WrongClass, NotLeast, Symmetry, Transport};
+    // A genuine automorphism is a valid transport but can send the wrong root to zero.
+    assert_eq!(
+        altered(&|c| c.image.rotate_left(1)),
+        CertificateError::EarlierRoot { root: 0 }
+    );
+    let mut broken = good.clone();
+    broken.image[0] = usize::MAX;
+    assert_eq!(broken.transporter(&good), None);
+    assert_eq!(good.transporter(&broken), None);
     assert_eq!(altered(&|c| c.image.swap(0, 1)), Transport);
     assert_eq!(altered(&|c| c.image[0] = 1), Transport);
     assert_eq!(altered(&|c| c.graph.photon = vec![1, 0, 3, 2]), Transport);
@@ -676,7 +685,11 @@ fn altered_certificates_are_rejected() {
             ..good.clone()
         };
         match bad.verify(&input) {
-            Ok(()) => assert_eq!(moved, good.graph),
+            Ok(()) => assert_eq!(bad, good),
+            Err(CertificateError::EarlierRoot { .. }) => {
+                assert_eq!(moved, good.graph);
+                assert_ne!(bad.image, good.image);
+            }
             Err(error) => {
                 assert_ne!(moved, good.graph);
                 assert!(matches!(error, NotLeast { .. }), "{error}");
