@@ -77,5 +77,6 @@ import Canon.Torus
 import Canon.Turn
 import Canon.ValidateChain
 import Canon.VectorProtocol
+import Canon.Wick
 import Canon.Wiring
 import Canon.WiringOrbit

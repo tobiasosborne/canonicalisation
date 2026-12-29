@@ -69,6 +69,7 @@ The optimisations of a separate Rust producer have their own paper proofs.
 | Coset pruning and transport of stabilisers | [Search tree](coset-search.md) | [CompactCoset](../../lean/Canon/CompactCoset.lean) · `CompactCoset.check_verified` for the emitted certificate |
 | Sorting repeated blocks, signs and multiplicities | [Sorting](block-sort.md) · [Reference](block-reference.md) | [Blocks](../../lean/Canon/Blocks.lean) · `Blocks.blocks_exact`, [protocol](../../lean/Canon/BlockProtocol.lean) · `Blocks.run_exact` for shapes without cells |
 | Complete lists of marked gluings and their stabilisers | [Open networks](open.md) | [OpenReplay](../../lean/Canon/OpenReplay.lean) · `Open.Replay.check_verified`, `Open.typed_gluings_exhaust` |
+| All contractions by cutting and reassembling typed products | [Wick contractions](wick.md) | [Wick](../../lean/Canon/Wick.lean) · `Wick.glue_split`, `split_glue`, `augment`, `same_cut`, `double_count`, `placements_cover` |
 | Repetition with exchange of identical factors | [Wreath powers](power.md) | [Power](../../lean/Canon/Power.lean) · `Power.check_verified` |
 | Projecting local sign changes to one shared sign | [Projection](power.md) | [SharedSign](../../lean/Canon/SharedSign.lean) · `SignedImage.shared_exact`, `SignedImage.power_order` |
 | Exact connected counts and inversion from totals | [Multisets](connected.md) | [Connected](../../lean/Canon/Connected.lean) · `Connected.check_iff`, `unique`, `certificate_sound`, `has_certificate` |
