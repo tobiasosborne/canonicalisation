@@ -166,15 +166,15 @@ line $j$. Let $ρ$ be the permutation `outgoing` and $ℓ$ the number of
 closed fermion loops.
 
 **⟨1⟩10. Wick's theorem gives the sign $(-1)^n\,\mathrm{sgn}(π)$**, relative
-to the product of the pairs $ψ_j\barψ_j$ of external fields.
+to the product of the pairs $ψ_j\bar{ψ}_j$ of external fields.
 
-> **⟨2⟩1.** Each vertex contributes $\barψ_vψ_v$, which reorders to
-> $-ψ_v\barψ_v$. The photon field and the matrices $γ^μ$ do not change this
-> sign. We obtain $(-1)^n$ and one pair $ψ_x\barψ_x$ for each of the $f+n$ points.
+> **⟨2⟩1.** Each vertex contributes $\bar{ψ}_vψ_v$, which reorders to
+> $-ψ_v\bar{ψ}_v$. The photon field and the matrices $γ^μ$ do not change this
+> sign. We obtain $(-1)^n$ and one pair $ψ_x\bar{ψ}_x$ for each of the $f+n$ points.
 >
-> **⟨2⟩2.** A propagator from $x$ to $π(x)$ contracts $ψ_{π(x)}\barψ_x$. Pairs
+> **⟨2⟩2.** A propagator from $x$ to $π(x)$ contracts $ψ_{π(x)}\bar{ψ}_x$. Pairs
 > commute with each other. Bringing the fields $ψ$ from the order $x$ to the
-> order $π(x)$, with the $\barψ_x$ fixed, gives $\mathrm{sgn}(π)$. QED.
+> order $π(x)$, with the $\bar{ψ}_x$ fixed, gives $\mathrm{sgn}(π)$. QED.
 
 **⟨1⟩11. $(-1)^n\,\mathrm{sgn}(π)=(-1)^ℓ\,\mathrm{sgn}(ρ)$.**
 
