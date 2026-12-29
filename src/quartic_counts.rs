@@ -24,10 +24,15 @@
 //!
 //! The average over the symmetry group is a product of formal Gaussian
 //! integrals with one variable for each slot cycle length. A variable of index
-//! `r` meets only those of index `2r` and `3r`. Integrating in ascending order
-//! needs time and memory polynomial in the degree. The engine repeats that
-//! calculation modulo enough primes to exceed a proved bound on the answer, plus
-//! one further prime that must confirm it. No floating point is involved.
+//! `r` meets only those of index `2r` and `3r`, so few are open at once when
+//! they are integrated in ascending order. For curvature the cost is
+//! polynomial in the degree. For scalar vertices the number of open variables
+//! grows with the logarithm of the degree. The engine repeats the calculation
+//! modulo enough primes to exceed a proved bound on the answer, plus one
+//! further prime that must confirm it. No floating point is involved.
+//!
+//! The guide in `docs/quartic-counts.md` gives tables, timings and limits. The
+//! proofs are in `docs/proofs/quartic-counts.md`.
 //!
 //! [`count_by_classes`] sums over conjugacy classes directly. It is
 //! exponentially slower and serves as an independent check.
