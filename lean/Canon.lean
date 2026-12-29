@@ -22,5 +22,6 @@ import Canon.Solve
 import Canon.Successor
 import Canon.ThreeLines
 import Canon.Torus
+import Canon.Turn
 import Canon.Wiring
 import Canon.WiringOrbit
