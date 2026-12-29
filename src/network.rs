@@ -6,6 +6,13 @@
 //! to a factor and leaves physical compatibility and sign conventions to the
 //! caller.
 
+pub mod boundary;
+pub mod glue;
+mod moves;
+pub mod open;
+
+pub use moves::{Move, Shape};
+
 use std::collections::{BTreeMap, BTreeSet, btree_map::Entry};
 use std::fmt;
 
