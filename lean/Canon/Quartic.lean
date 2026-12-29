@@ -1,8 +1,10 @@
 import Canon.Quartic.Basis
 import Canon.Quartic.Certificate
 import Canon.Quartic.Character
+import Canon.Quartic.Index
 import Canon.Quartic.Monomial
 import Canon.Quartic.Reduction
+import Canon.Quartic.Sparse
 import Canon.Quartic.Tensor
 
 namespace Canon.Quartic

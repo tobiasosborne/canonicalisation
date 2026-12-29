@@ -24,8 +24,8 @@ impl Scalar {
 }
 
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
-struct Phase {
-    power: u8,
+pub(super) struct Phase {
+    pub(super) power: u8,
     negative: bool,
 }
 
@@ -193,10 +193,10 @@ impl BasisElement {
 }
 
 #[derive(Clone, Copy, Debug)]
-struct Block {
-    start: usize,
-    end: usize,
-    self_conjugate: Option<Phase>,
+pub(super) struct Block {
+    pub(super) start: usize,
+    pub(super) end: usize,
+    pub(super) self_conjugate: Option<Phase>,
 }
 
 /// Explicit rational basis of one topology, including a reusable reduction
@@ -205,10 +205,10 @@ struct Block {
 pub struct CurvatureBasis {
     pub(super) n: usize,
     elements: Vec<BasisElement>,
-    blocks: Vec<Block>,
+    pub(super) blocks: Vec<Block>,
     // Each block stores one orbit. For a conjugate pair the other
     // orbit follows by conjugation and is never needed independently.
-    words: Vec<(usize, Phase)>,
+    pub(super) words: Vec<(usize, Phase)>,
 }
 
 impl Topology {

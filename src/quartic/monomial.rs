@@ -5,6 +5,10 @@
 use super::{CurvatureBasis, Topology};
 use std::fmt;
 
+mod ordinary;
+
+pub use ordinary::OrdinaryBasis;
+
 /// The optional monomial conversion stores a dense matrix on binary words.
 pub const MAX_MONOMIAL_DEGREE: usize = 9;
 
