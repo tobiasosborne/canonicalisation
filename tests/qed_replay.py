@@ -10,6 +10,10 @@ def main():
     parser.add_argument("producer", type=Path)
     parser.add_argument("checker", type=Path)
     parser.add_argument("--full", action="store_true", help="also replay 10,584 four-loop rows")
+    parser.add_argument(
+        "--coverage", action="store_true",
+        help="also replay all 63,540 connected rows and compare both 1PI slices",
+    )
     args = parser.parse_args()
 
     def check(spec, data, valid=True):
@@ -67,8 +71,29 @@ def main():
     replay(1, 2, 1, "connected", "none", 12)
     replay(1, 1, 3, "proper", "even", 72)
     replay(1, 2, 3, "proper", "all", 600)
-    if args.full:
-        replay(1, 2, 4, "proper", "all", 10584)
+    if args.full or args.coverage:
+        proper = replay(1, 2, 4, "proper", "all", 10584)
+    if args.coverage:
+        # All three streams have already passed the independent Lean checks
+        # before their fields are used. Compare canonical tables, not labels
+        # chosen by the producer or their hashes.
+        connected = replay(1, 2, 4, "connected", "all", 63540)
+        even = replay(1, 2, 4, "proper", "even", 7608)
+
+        def keys(data, cut=False, furry=False):
+            for record in data.splitlines():
+                fields = record.split(b"|")
+                if cut and fields[8].split()[3] != b"1":
+                    continue
+                if furry and any(int(k) % 2 for k in fields[11].split()):
+                    continue
+                yield tuple(fields[3:6])
+
+        for data, furry, count in [(proper, False, 10584), (even, True, 7608)]:
+            retained = list(keys(connected, cut=True, furry=furry))
+            if len(retained) != count or sorted(keys(data)) != sorted(retained):
+                raise RuntimeError(("four-loop slice mismatch", furry, len(retained)))
+        print("63,540 connected classes cover both 1PI streams (10,584 and 7,608)")
     print("QED replay, cuts, cardinality and adversarial mutations passed")
 
 

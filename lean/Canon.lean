@@ -64,10 +64,13 @@ import Canon.Power
 import Canon.ProduceCoset
 import Canon.Protocol
 import Canon.QEDBatch
+import Canon.QEDCounts
+import Canon.QEDCoverage
 import Canon.QEDCuts
 import Canon.QEDDiscovery
 import Canon.QEDInsertion
 import Canon.QEDPorts
+import Canon.QEDReferences
 import Canon.QEDReplay
 import Canon.QEDTargets
 import Canon.Quartic
