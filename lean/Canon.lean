@@ -72,6 +72,7 @@ import Canon.SharedSign
 import Canon.Skeleton
 import Canon.Solve
 import Canon.Successor
+import Canon.TensorIntervals
 import Canon.TensorProtocol
 import Canon.ThreeLines
 import Canon.Torus
