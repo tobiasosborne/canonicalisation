@@ -86,7 +86,51 @@ def replay(example, checker, root, case, closure, flag="--four"):
     return files, labels
 
 
-def queries(commands, files, labels):
+def commutator_terms(src):
+    """Expand at the level of named slots before looking up any columns."""
+    expressions = []
+    for row in src.read_text().splitlines():
+        if not row.startswith("commute "):
+            continue
+        i, position, count, *rest = map(int, row.split()[1:])
+        factors = []
+        for _ in range(count):
+            n = rest.pop(0)
+            factors.append(rest[:n])
+            rest = rest[n:]
+        tensor = factors.pop(i)
+        require(not rest and position == 0 and len(tensor) == 6, "expected second derivative")
+        e, f = tensor[-2:]
+        other = tensor[:-2] + [f, e]
+        leading = [(1, [tensor, *factors]), (-1, [other, *factors])]
+        correction = []
+        fresh = max(tensor + sum(factors, [])) + 1
+        for slot, old in enumerate(tensor[:4]):
+            base = tensor[:4]
+            base[slot] = fresh
+            correction.append((1, [base, [e, f, old, fresh], *factors]))
+        expressions.extend([leading + correction, leading])
+    return expressions
+
+
+def raw_queries(path, expressions):
+    """Alter factor order, all dummy names, pair order and one skew pair.
+    Split each coefficient over two identical occurrences to test collection.
+    """
+    lines = [line("covariant-queries-v1", len(expressions))]
+    for terms in expressions:
+        lines.append(line("query", 2*len(terms)))
+        for sign, factors in terms:
+            entries = []
+            for j, t in enumerate(factors[::-1]):
+                a, b, c, d, *tail = t
+                renamed = [d, c, a, b, *tail] if j == 0 else [c, d, a, b, *tail]
+                entries.extend([len(t), *(15-i for i in renamed)])
+            lines.extend([line(f"{-sign}/2", len(factors), *entries)] * 2)
+    path.write_text("".join(lines))
+
+
+def queries(commands, checker, files, labels):
     """Dropping the R^3 tails gives plausible but inequivalent commutators."""
     native, lean = commands
     src, system, proof = files
@@ -102,6 +146,12 @@ def queries(commands, files, labels):
                      line("vector", len(retained), *(v for pair in retained for v in pair))])
     require(len(rows) == 6, "expected three mixed commutators")
     vectors.write_text(line("linear-vectors-v1", len(labels), len(rows)) + "".join(rows))
+    raw = src.parent / "raw"
+    expressions = commutator_terms(src)
+    raw_queries(raw, expressions)
+    projected = checked(checker, "project", src, raw)
+    require(projected.split() == vectors.read_bytes().split(),
+            f"slot expansion disagrees with equations {projected!r}")
     answers.write_bytes(checked(native, "compare", system, vectors))
     kinds = [s.split()[0] for s in answers.read_text().splitlines()[1:]]
     require(kinds == ["equal", "different"] * 3, "commutator did not need its tail")
@@ -111,6 +161,17 @@ def queries(commands, files, labels):
     rust = checked(native, "reduce", system, vectors)
     require(rust.split() == checked(lean, "reduce", system, proof, vectors).split(),
             "unequal normal forms")
+    require(checked(checker, "reduce", *files, raw).split() == rust.split(),
+            "unequal normal forms for raw words")
+    require(checked(checker, "check-answer", src, system, raw, answers)
+            == b"verified 3 equal 3 different\n", "failed to transport signed queries")
+    raw_queries(raw, expressions[::-1])
+    invalid(checker, "check-answer", src, system, raw, answers)
+    raw_queries(raw, [[], [(1, [[0, 0, 1, 1]])]])
+    require(checked(checker, "project", src, raw).splitlines()[1:] == [b"vector 0"] * 2,
+            "empty sum and odd stabiliser")
+    raw_queries(raw, [[(1, [[0, 1, 0, 1]])]])
+    invalid(checker, "project", src, raw)  # nonzero orbit outside this case
     # Swap a complete query and its truncation without changing the witnesses.
     vectors.write_text(line("linear-vectors-v1", len(labels), len(rows)) + "".join(reversed(rows)))
     for cmd in commands:
@@ -167,7 +228,7 @@ def main():
         for flag in ("", "--products", "--four"):
             files, labels = replay(*tools, "0,2", ["0,2", "0,0,0"], flag)
         queries((args.example.parent.parent / "canon-linear",
-                 args.checker.with_name("canon-linear-check")), files, labels)
+                 args.checker.with_name("canon-linear-check")), args.checker, files, labels)
         count = mutations(args.checker, files)
         if args.full:
             replay(*tools, "0,1,3", ["0,1,3", "0,0,1,1"])

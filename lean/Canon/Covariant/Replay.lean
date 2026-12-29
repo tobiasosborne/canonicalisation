@@ -156,18 +156,25 @@ private theorem produced {α β : Type} {xs : List α} {ys : List β} {a : α �
 
 variable {p : Problem} {sys : Linear.System}
 
-theorem generated (h : Symmetric f) (model : ∀ s ∈ p.stages.flatten, Interprets f s)
-    (ok : reconstruct p = some sys) : Models sys.stages.flatten (values p.columns f) := by
+def Formal (p : Problem) (f : Word → Rat) : Prop :=
+  Symmetric f ∧ (∀ s ∈ p.stages.flatten, ∀ x, expand s = some x → value f x = 0)
+
+theorem formal_model (formal : Formal p f) (ok : reconstruct p = some sys) :
+    Models sys.stages.flatten (values p.columns f) := by
   obtain ⟨d,hd,more⟩ := Option.bind_eq_some_iff.mp ok
   obtain ⟨ds,hds,out⟩ := Option.bind_eq_some_iff.mp more
   obtain rfl := Option.some.inj out
   intro r hr
-  obtain ⟨stage,mem,here⟩ := List.mem_flatten.mp hr
-  obtain ⟨src,hs,eq⟩ := produced hds mem
+  obtain ⟨rows,mem,here⟩ := List.mem_flatten.mp hr
+  obtain ⟨stage,hs,eq⟩ := produced hds mem
   obtain ⟨t,ht,step⟩ := produced eq here
   obtain ⟨a,expanded,checked⟩ := Option.bind_eq_some_iff.mp step
-  exact (terms_ok h (registered h hd) checked).trans
-    (expand_ok (model t (List.mem_flatten.mpr ⟨src,hs,ht⟩)) expanded)
+  exact (terms_ok formal.1 (registered formal.1 hd) checked).trans
+    (formal.2 t (List.mem_flatten.mpr ⟨stage,hs,ht⟩) a expanded)
+
+theorem generated (h : Symmetric f) (model : ∀ s ∈ p.stages.flatten, Interprets f s)
+    (ok : reconstruct p = some sys) : Models sys.stages.flatten (values p.columns f) := by
+  exact formal_model ⟨h,fun s hs _ e => expand_ok (model s hs) e⟩ ok
 
 def verify (p : Problem) (proof : Linear.Proof) : Option (List Table) := do
   let sys ← reconstruct p

@@ -151,4 +151,8 @@ def parseAnswers (x : System) (text : String) : Except String (List Answer) :=
       | "different" => return Answer.different (← row x.columns)
       | _ => throw "expected equal or different") count) text
 
+def vectorText (r : Row) : String :=
+  String.intercalate " " ("vector" :: toString r.length :: r.flatMap fun t =>
+    [toString t.1, toString t.2])
+
 end Canon.Linear

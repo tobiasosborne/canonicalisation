@@ -23,10 +23,6 @@ private def report (path cert : String) : IO Unit := do
   let values := fun xs : List Nat => String.intercalate " " (xs.map toString)
   IO.println s!"verified rank {values ranks} dimension {values (ranks.map (x.columns - ·))}"
 
-private def vectorText (r : Row) : String :=
-  String.intercalate " " ("vector" :: toString r.length :: r.flatMap fun t =>
-    [toString t.1, toString t.2])
-
 def main (args : List String) : IO UInt32 := do
   try
     match args with
