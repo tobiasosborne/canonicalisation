@@ -15,8 +15,7 @@ import Canon.Cyclic
 import Canon.Elimination
 import Canon.Embedding
 import Canon.Existence
-import Canon.FibonacciField
-import Canon.FibonacciModular
+import Canon.FibonacciProjective
 import Canon.Fixed
 import Canon.FusionBudget
 import Canon.FusionGauge

@@ -65,6 +65,18 @@ theorem twine_entry (h : Fifth z) (x y : Charge) :
   simp only [twine_first, twine_second, v]
   cases x <;> simp <;> grind
 
+/-- The determinant restricted to total charge τ. -/
+def blockDet (A : Matrix K 3) : K :=
+  A (through one) (through one) * A (through tau) (through tau) -
+  A (through one) (through tau) * A (through tau) (through one)
+
+theorem determinant_twine (h : Fifth z) : blockDet (eval z 3 twine) = 1 := by
+  have p := h.power
+  simp only [blockDet, twine_entry h, value]
+  unfold Fifth at h
+  simp
+  grind
+
 /-- The matrix M of the braid satisfies M² = a² M - 1 on the block, so the traces
 of M^k A satisfy a linear recurrence. -/
 theorem twine_recurrence (h : Fifth z) (A : Matrix K 3) :
@@ -78,15 +90,8 @@ theorem twine_recurrence (h : Fifth z) (A : Matrix K 3) :
     unfold Fifth at h
     simp
     grind
-  have determinant : eval z 3 twine (through one) (through one) *
-        eval z 3 twine (through tau) (through tau) -
-      eval z 3 twine (through one) (through tau) *
-        eval z 3 twine (through tau) (through one) = 1 := by
-    simp only [twine_entry h, value]
-    unfold Fifth at h
-    simp
-    clear trace
-    grind
+  have determinant := determinant_twine h
+  unfold blockDet at determinant
   simp only [blockTrace, block_mul s]
   generalize eval z 3 twine (through one) (through one) = m11 at *
   generalize eval z 3 twine (through one) (through tau) = m12 at *
