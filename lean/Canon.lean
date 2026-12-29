@@ -1,6 +1,7 @@
 import Canon.Alternating
 import Canon.BuildChain
 import Canon.Chain
+import Canon.ChainProof
 import Canon.Composition
 import Canon.Coset
 import Canon.CosetBound

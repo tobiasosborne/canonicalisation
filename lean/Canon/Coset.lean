@@ -112,6 +112,11 @@ inductive Covered (B : RightAction K P) (A : RightAction K X) (x c : X)
       (earlier : Covered B A x c u₀ kept J s) (same : A.act x t = A.act x s)
       (retain : Generated K kept (K.mul t (K.inv s))) :
       Covered B A x c u₀ kept J t
+  | transfer {J : G → Prop} {s t k d : G}
+      (earlier : Covered B A x c u₀ kept J s) (subgroup : IsSubgroup K J)
+      (fixed : A.Fixes x k) (retain : Generated K kept k)
+      (residual : J d) (same : K.mul k t = K.mul s d) :
+      Covered B A x c u₀ kept J t
   | collapse {J : G → Prop} {t : G} {D : List G}
       (span : ∀ h, J h → Generated K D h)
       (fixed : ∀ d ∈ D, A.Fixes (A.act x t) d) (ge : c ≤ A.act x t)
@@ -151,6 +156,14 @@ theorem Covered.sound (cov : Covered B A x c u₀ kept J t) (h : G) (hh : J h) :
       rwa [← A.act_mul, same, A.act_mul]
     · refine .inr ⟨_, .mul retain hk, ?_⟩
       rw [(reuse_covers same).2 h, eq, K.mul_assoc _ k u₀]
+  | @transfer J s t k d _ S fixed retain residual same ih =>
+    have eq : K.mul s (K.mul d h) = K.mul k (K.mul t h) := by
+      rw [← K.mul_assoc, ← same, K.mul_assoc]
+    rcases ih _ (S.mul residual hh) with worse | ⟨j, hj, hj'⟩
+    · rw [eq, ← A.act_mul, show A.act x k = x from fixed] at worse
+      exact .inl worse
+    · refine .inr ⟨_, .mul (.inv retain) hj, ?_⟩
+      rw [K.mul_assoc, ← hj', eq, ← K.mul_assoc, K.inv_mul, K.one_mul]
   | @collapse J t D span fixed ge retain =>
     have sub := generated_subgroup K D
     have hg := span h hh
@@ -315,6 +328,7 @@ inductive Rule (G : Type u) (X : Type w) where
   | split
   | prune (bound : X)
   | reuse (earlier : G)
+  | transfer (earlier fixer : G)
   | collapse
   deriving Repr
 
@@ -351,13 +365,14 @@ def emit (A : RightAction K X) (ls : List (Level G P)) (x c : X) (u₀ : G)
   let t := row.transport
   match row.rule with
   | .reuse s => [K.mul t (K.inv s)]
+  | .transfer _ k => [k]
   | .collapse =>
     if A.act x t = c then
       K.mul t (K.inv u₀) :: (reps (ls.drop row.depth)).map (conjugate K t)
     else []
   | .split | .prune _ => []
 
-def checkRule (A : RightAction K X) (ls : List (Level G P))
+def checkRule (B : RightAction K P) (A : RightAction K X) (ls : List (Level G P))
     (checkBound : List G → X → X → Bool) (x c : X)
     (seen : List (Nat × G)) (i : Nat) (t : G) : Rule G X → Bool
   | .split =>
@@ -366,6 +381,9 @@ def checkRule (A : RightAction K X) (ls : List (Level G P))
     | L :: _ => L.reps.all fun r => decide ((i + 1, K.mul t (K.inv r)) ∈ seen)
   | .prune b => decide (c ≤ b ∧ b ≠ c) && checkBound (reps (ls.drop i)) (A.act x t) b
   | .reuse s => decide ((i, s) ∈ seen ∧ A.act x t = A.act x s)
+  | .transfer s k =>
+    decide ((i, s) ∈ seen ∧ A.act x k = x) && sift B ls k &&
+      sift B (ls.drop i) (K.mul (K.inv s) (K.mul k t))
   | .collapse =>
     let y := A.act x t
     decide (c ≤ y) && (reps (ls.drop i)).all (fun d => decide (A.act y d = y))
@@ -379,7 +397,7 @@ def replay (B : RightAction K P) (A : RightAction K X) (ls : List (Level G P))
   | seen, row :: rest =>
     let i := row.depth
     let t := row.transport
-    if decide (i ≤ ls.length) && sift B ls t && checkRule A ls checkBound x c seen i t row.rule
+    if decide (i ≤ ls.length) && sift B ls t && checkRule B A ls checkBound x c seen i t row.rule
     then replay B A ls checkBound x c ((i, t) :: seen) rest
     else none
 
@@ -397,12 +415,11 @@ private def Known (B : RightAction K P) (A : RightAction K X) (H : G → Prop)
     (ls : List (Level G P)) (x c : X) (u₀ : G) (kept : List G) (seen : List (Nat × G)) : Prop :=
   ∀ i t, (i, t) ∈ seen → H t ∧ Covered B A x c u₀ kept (Generated K (reps (ls.drop i))) t
 
-omit [DecidableEq P] in
 private theorem rule_sound (S : IsSubgroup K H) (V : Valid B H ls)
     (bounds : BoundValid A H ls x checkBound) (hu : H u₀) (hit : A.act x u₀ = c)
     (known : Known B A H ls x c u₀ kept seen) {i : Nat} {rule : Rule G X}
     (depth : i ≤ ls.length) (ht : H t)
-    (ok : checkRule A ls checkBound x c seen i t rule = true)
+    (ok : checkRule B A ls checkBound x c seen i t rule = true)
     (incl : emit A ls x c u₀ ⟨i, t, rule⟩ ⊆ kept) :
     Covered B A x c u₀ kept (Generated K (reps (ls.drop i))) t ∧
       ∀ k ∈ emit A ls x c u₀ ⟨i, t, rule⟩, stabiliser A H x k := by
@@ -434,6 +451,17 @@ private theorem rule_sound (S : IsSubgroup K H) (V : Valid B H ls)
     simp only [emit, List.mem_singleton]
     rintro k rfl
     exact ⟨S.mul ht (S.inv hs), (reuse_covers cond.2).1⟩
+  | transfer s k =>
+    simp only [checkRule, Bool.and_eq_true, decide_eq_true_eq] at ok
+    have earlier := (known i s ok.1.1.1).2
+    have hk := (V.sift_iff S k).mp ok.1.2
+    have sub := generated_subgroup K (reps (ls.drop i))
+    have residual := ((suffix_valid S V i).sift_iff sub _).mp ok.2
+    refine ⟨.transfer earlier sub ok.1.1.2 (.gen (incl (List.mem_singleton_self _)))
+      residual ?_, ?_⟩
+    · rw [← K.mul_assoc, K.mul_inv, K.one_mul]
+    · simp only [emit, List.forall_mem_singleton]
+      exact ⟨hk, ok.1.1.2⟩
   | collapse =>
     simp only [checkRule, Bool.and_eq_true, List.all_eq_true, decide_eq_true_eq] at ok
     refine ⟨.collapse (fun _ h => h) ok.2 ok.1 ?_, ?_⟩
