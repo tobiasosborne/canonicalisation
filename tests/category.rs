@@ -6,7 +6,7 @@ use canonicalisation::crossed::models::{
 };
 use canonicalisation::crossed::{Number, Phase as Root};
 use canonicalisation::fusion::models::{Indicator, toric_twist};
-use canonicalisation::fusion::{Complex, Surd};
+use canonicalisation::fusion::{Complex, FusionRing, FusionSystem, Rational, Scalar, Surd};
 use canonicalisation::pointed::{Certificate, Group, Phase};
 use std::collections::HashSet;
 
@@ -134,4 +134,51 @@ fn all_eight_klein_layers_pull_back_to_cup_products() {
         assert!(fusion.verify().unwrap().is_consistent());
     }
     assert_eq!(keys.len(), 8);
+}
+
+#[test]
+fn pullback_keeps_primitive_eighth_roots_and_rejects_thirds() {
+    // On C_n the carry cocycle is a/n turns when b + c wraps, zero otherwise.
+    for n in [3usize, 4, 8] {
+        let grades = (0..n).collect::<Vec<_>>();
+        let mul = |a, b| (a + b) % n;
+        let g = Group::new(
+            (0..n)
+                .map(|a| (0..n).map(|b| mul(a, b)).collect())
+                .collect(),
+        )
+        .unwrap();
+        let phases = (0..n.pow(3))
+            .map(|j| {
+                let (a, b, c) = (j / (n * n), j / n % n, j % n);
+                Phase::new((a * ((b + c) / n)) as u64, n as u64).unwrap()
+            })
+            .collect();
+        let layer = g.associator(phases).unwrap();
+        let ring = FusionRing::new((0..n).map(|a| a.to_string()), |a, b| vec![mul(a, b)]).unwrap();
+        let plain = FusionSystem::new(ring.into(), |_| Complex::<Surd>::one());
+        let result = twist(&plain, &grades, &layer);
+        if n == 3 {
+            assert_eq!(
+                result,
+                Err(Error::NotAnEighthRoot(Phase::new(1, 3).unwrap()))
+            );
+            continue;
+        }
+        let twisted = result.unwrap();
+        let r = Surd::new(Rational::ZERO, Rational::new(1, 2).unwrap());
+        let root = if n == 4 {
+            Complex::i()
+        } else {
+            Complex { re: r, im: r }
+        };
+        let mut powers = vec![Complex::one()];
+        for i in 1..n {
+            powers.push(powers[i - 1].try_mul(&root).unwrap());
+        }
+        for (&m, &v) in twisted.ring().moves().iter().zip(twisted.symbols()) {
+            assert_eq!(v, powers[if m.b + m.c >= n { m.a } else { 0 }]);
+        }
+        assert!(twisted.verify().unwrap().is_consistent());
+    }
 }
