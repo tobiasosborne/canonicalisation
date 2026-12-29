@@ -1,6 +1,6 @@
 name = "canonicalisation"
 version = "0.1.0"
-defaultTargets = ["Canon", "canon-check", "canon-reference", "canon-block-reference", "canon-gluing-check", "canon-power-check", "canon-defect-check", "canon-tensor-check", "canon-vector-check", "canon-components-check"]
+defaultTargets = ["Canon", "canon-check", "canon-reference", "canon-block-reference", "canon-gluing-check", "canon-power-check", "canon-defect-check", "canon-tensor-check", "canon-vector-check", "canon-components-check", "canon-qed-check"]
 
 [leanOptions]
 autoImplicit = false

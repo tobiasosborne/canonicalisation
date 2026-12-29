@@ -15,9 +15,9 @@ VECTOR_CHECKER := lean/.lake/build/bin/canon-vector-check
 TENSOR_PRODUCER := $(CARGO_TARGET_DIR)/debug/canon-tensor
 VECTOR_PRODUCER := $(CARGO_TARGET_DIR)/debug/canon-vector
 
-.PHONY: check build rust lean rust-test audit replay roundtrip coset-check block-check paired-check power-check tensor-check vector-check components-check open-check network-check fusion-check pointed-check defect-check quartic-check atlas-check tables-check frontier-check deep-check demo book
+.PHONY: check build rust lean rust-test audit replay roundtrip coset-check block-check paired-check power-check tensor-check vector-check components-check open-check network-check fusion-check pointed-check defect-check qed-check quartic-check atlas-check tables-check frontier-check qed-full-check deep-check demo book
 
-check: rust-test audit roundtrip coset-check block-check paired-check power-check tensor-check vector-check components-check open-check network-check fusion-check pointed-check defect-check quartic-check
+check: rust-test audit roundtrip coset-check block-check paired-check power-check tensor-check vector-check components-check open-check network-check fusion-check pointed-check defect-check qed-check quartic-check
 
 build: rust lean
 
@@ -72,6 +72,16 @@ defect-check: lean
 	python3 tests/defect_oracle.py "$(CARGO_TARGET_DIR)/debug/examples/defect"
 	python3 tests/defect_replay.py --producer "$(CARGO_TARGET_DIR)/debug/examples/defect" $(if $(filter 1,$(MILLION)),--million)
 
+qed-check: lean
+	cargo build --locked --example qed
+	python3 tests/qed_replay.py "$(CARGO_TARGET_DIR)/debug/examples/qed" lean/.lake/build/bin/canon-qed-check
+
+# Replay every four-loop diagram for electron-positron annihilation into two photons.
+qed-full-check:
+	cargo build --locked --release --example qed
+	cd lean && lake build canon-qed-check
+	python3 tests/qed_replay.py "$(CARGO_TARGET_DIR)/release/examples/qed" lean/.lake/build/bin/canon-qed-check --full
+
 quartic-check:
 	cargo build --locked --example quartic_counts
 	python3 tests/quartic_counts.py "$(CARGO_TARGET_DIR)/debug/examples/quartic_counts"
@@ -84,7 +94,7 @@ tables-check:
 
 # Optional larger independent checks. The residue oracle uses NumPy.
 deep-check: MILLION = 1
-deep-check: check atlas-check tables-check frontier-check
+deep-check: check atlas-check tables-check frontier-check qed-full-check
 	python3 tests/quartic_check.py lean/.lake/build/bin/quartic-check \
 		"$(CARGO_TARGET_DIR)/release/examples/quartic" --degree "$(ATLAS_DEGREE)"
 	python3 tests/quartic_residues.py "$(CARGO_TARGET_DIR)/release/examples/quartic_counts" --degree 100
