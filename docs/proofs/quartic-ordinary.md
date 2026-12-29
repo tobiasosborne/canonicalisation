@@ -346,3 +346,8 @@ bases with an even determinant.
 The host was a laptop with an Intel Core i7-1365U, 12 hardware threads, 30 GiB of memory
 and Lean 4.37.1. Other jobs kept the load average between 14 and 20. These are
 observations under load and not benchmarks.
+
+The [larger runs](../measurements/atlas-join.md#a-second-basis-of-ordinary-contractions)
+extend the ordinary replay through degree 12, including the basis of
+309,771,466 single contractions. They used separate builds and thread
+counts from those in the table above.

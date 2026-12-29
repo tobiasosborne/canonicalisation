@@ -23,8 +23,9 @@ see [querying the quartic atlas](quartic-index.md). A compact directory
 at degree twelve fits in 46,358,921 bytes. An [independent packed
 replay](quartic-index.md#independent-replay-of-the-packed-basis)
 regenerated the complete signed basis of 309,771,466 elements on
-2,897,432 diagrams. A single query needs only the relevant diagram
-and its local basis.
+2,897,432 diagrams. A [second complete replay](measurements/atlas-join.md#a-second-basis-of-ordinary-contractions)
+checked a basis of **single contractions** of the same dimension. A single
+index query needs only the relevant diagram and its local compact basis.
 
 ## Start with a contraction
 
@@ -225,7 +226,8 @@ labelled count divided by $24^n n!$.
   The combined reference harness succeeded through degree 8. Separate
   compiled replays checked topology and dimension exports through degree
   12. Both fast text checkers accepted every supplied element through
-  degree 10, including the 1,677,445 ordinary contractions at degree 10.
+  degree 11, including 21,538,402 ordinary contractions there. The ordinary
+  checker also accepted all 309,771,466 individual contractions at degree 12.
 * The [packed checker](../lean/Canon/Quartic/Directory.lean) regenerated
   all compact bases and their rank intervals at degrees 10 and 12.
   Its typed theorem gives a basis modulo the four signed relations on

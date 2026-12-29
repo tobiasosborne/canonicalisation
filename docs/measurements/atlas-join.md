@@ -86,3 +86,53 @@ row order, so its digest identifies this particular input.
 For a quick check, `make atlas-check` also exercises the join on small
 degrees, reverses the graph order, and deliberately omits and duplicates
 graphs and changes a dimension.
+
+## A second basis of ordinary contractions
+
+A compact basis vector can combine thousands of terms. Can we select
+one **actual contraction** for each coordinate instead? We ran the
+[ordinary checker](../proofs/quartic-ordinary.md) over the complete
+degree-12 export. Its final line was
+
+```text
+verified degree 12: 2897432 diagrams, 309771466 basis elements
+```
+
+An ordinary record supplies a graph and a list of binary masks. Each
+mask selects a word with coefficient one. Lean reconstructs the local
+action and checks that the chosen columns have odd determinant in the
+specified integral coordinates. This implies independence over the
+rationals. The number of independent columns is checked against the
+dimension, and the graph coverage argument excludes omissions.
+[`Ordinary.complete_sound`](../../lean/Canon/Quartic/OrdinaryAtlas.lean)
+states the conclusion on typed records. It applies to the whole basis
+modulo the four curvature relations. It does not assert that the Rust
+solver's subsequent coefficient arithmetic will fit its machine types.
+
+| Export | Graphs | Elements | Input bytes | Result |
+|---|---:|---:|---:|---|
+| Compact, degree 11 | 417,065 | 21,538,402 | 264,719,551 | Accepted |
+| Ordinary, degree 11 | 417,065 | 21,538,402 | 155,460,810 | Accepted |
+| Ordinary, degree 12 | 2,897,432 | 309,771,466 | 1,956,428,164 | Accepted |
+
+The degree-12 ordinary file came from `601759e`. Its SHA-256 was
+`0e21ac49740f2f4c15b0369d82ef66fbc1eeaca276c318096314ed0f018c0e68`.
+The checker built at `bda89b6` used Lean 4.37.1 with four threads.
+On the i7-1365U under concurrent load, one generation took 29 min 25 s
+and the replay took 1 h 24 min 30 s with a peak of 298,044 KiB. Generation
+and replay ran separately. These single runs describe the work required
+to reproduce the result.
+
+```sh
+set -eu
+cargo build --release --locked --example quartic
+(cd lean && lake build quartic-ordinary)
+out=target/ordinary12.basis
+target/release/examples/quartic ordinary-basis 12 > "$out"
+wc -lc "$out"
+sha256sum "$out"
+LEAN_NUM_THREADS=4 lean/.lake/build/bin/quartic-ordinary 12 "$out"
+```
+
+A compact coordinate and an ordinary mask are different choices of
+basis. A rank in the packed index always refers to a compact coordinate.
