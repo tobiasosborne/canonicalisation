@@ -62,7 +62,11 @@ import Canon.Pointed
 import Canon.Power
 import Canon.ProduceCoset
 import Canon.Protocol
+import Canon.QEDBatch
+import Canon.QEDCuts
 import Canon.QEDDiscovery
+import Canon.QEDInsertion
+import Canon.QEDReplay
 import Canon.QEDTargets
 import Canon.Quartic
 import Canon.Quartic.CompactSquares

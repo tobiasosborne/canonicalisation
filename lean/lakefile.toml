@@ -64,3 +64,7 @@ root = "VectorMain"
 [[lean_exe]]
 name = "canon-components-check"
 root = "ComponentMain"
+
+[[lean_exe]]
+name = "canon-qed-check"
+root = "QEDMain"
