@@ -27,7 +27,7 @@ noncomputable def card (α : Type) [Listed α] : Int := total fun _ : α => 1
 
 /-! ## Lists -/
 
-private theorem perm_sum {xs ys : List Int} (p : xs.Perm ys) : xs.sum = ys.sum := by
+theorem perm_sum {xs ys : List Int} (p : xs.Perm ys) : xs.sum = ys.sum := by
   induction p with
   | nil => rfl
   | cons x _ ih => simp [ih]
