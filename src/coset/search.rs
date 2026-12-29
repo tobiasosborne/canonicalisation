@@ -434,8 +434,10 @@ impl Search {
 
     /// Searches below a vertex that is not on the incumbent's path.
     fn probe(&mut self, depth: usize, vertex: Vertex) -> Result<Outcome, CosetError> {
-        if let Some(known) = self.path.get(depth)
-            && known.word == vertex.word
+        if let Some(known) = self
+            .path
+            .get(depth)
+            .filter(|known| known.word == vertex.word)
         {
             self.stats.reused += 1;
             return Ok(Outcome::Equal(then_inverse(

@@ -291,13 +291,12 @@ impl Chain {
                 (level..self.degree())
                     .all(|k| self.orbits[k].as_ref().map_or(1, |orbit| orbit.len()) == lengths[k])
             });
-            if !complete
-                && let Some(depth) = self.next_relation(start, level - 1, &mut checked[level - 1])
-            {
-                level = depth + 1;
+            let residue = if complete {
+                None
             } else {
-                level -= 1;
-            }
+                self.next_relation(start, level - 1, &mut checked[level - 1])
+            };
+            level = residue.map_or(level - 1, |depth| depth + 1);
         }
     }
 
