@@ -19,6 +19,7 @@ import Canon.Coset
 import Canon.CosetBound
 import Canon.CosetProtocol
 import Canon.CosetStates
+import Canon.Covariant.Protocol
 import Canon.Crossed
 import Canon.CrossedGauge
 import Canon.CrossedGauging
