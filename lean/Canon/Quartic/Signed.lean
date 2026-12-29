@@ -1,3 +1,4 @@
+import Canon.Quartic.Coordinates
 import Canon.Quartic.Inversion
 import Canon.QuarticCheck.Spins
 
@@ -247,6 +248,81 @@ theorem synth_signed (g : Move n) {img : Fin (2 ^ n) → Fin (2 ^ n)}
     rw [synth_carry hw g pull inj (d := fun e => flip (parity g) (c e)) (fun e => (signs e).mp (h e)),
       synth_flip]
 
+omit [Field F] hw in
+/-- The images of all signs under a move. -/
+theorem images (g : Move n) :
+    ∃ img : Fin (2 ^ n) → Fin (2 ^ n), ∀ e, g.Pulls e.val (img e).val := by
+  have h (e : Fin (2 ^ n)) : ∃ u : Fin (2 ^ n), g.Pulls e.val u.val := by
+    obtain ⟨u, _, lt, pull⟩ := build_spec g n (Nat.le_refl n) e
+    exact ⟨⟨u, lt⟩, pull⟩
+  exact ⟨fun e => Classical.choose (h e), fun e => Classical.choose_spec (h e)⟩
+
+/-- Twisting the coefficients exchanges the two conventions. -/
+theorem riemann_twist (M : Matching n) (c : Nat → F) :
+    Riemann M (synth w n (twist n c)) ↔ Curvature M (synth w n c) := by
+  have same (g : Aut M) : (∀ x, synth w n (twist n c) (g.val.carry x) =
+      flip (parity g.val) (synth w n (twist n c) x)) ↔
+      ∀ x, synth w n c (g.val.carry x) = synth w n c x := by
+    obtain ⟨img, pull⟩ := images g.val
+    rw [synth_signed hw g.val pull, synth_invariant hw g.val pull, twist_twist]
+  exact ⟨fun h => ⟨synth_bianchi hw n _, fun g => (same g).mp (h.symm g)⟩,
+    fun h => ⟨synth_bianchi hw n _, fun g => (same g).mpr (h.symm g)⟩⟩
+
+/-- Both conventions give spaces of the same dimension. -/
+theorem riemann_dim {M : Matching n} {d : Nat} (h : HasDim (Curvature (F := F) M) d) :
+    HasDim (Riemann (F := F) M) d := by
+  let read (f : (Fin n → Fin 3) → F) (e : Nat) : F := ((3 : F) ^ n)⁻¹ * analyse w n e f
+  let swap (f : (Fin n → Fin 3) → F) : (Fin n → Fin 3) → F := synth w n (twist n (read f))
+  have back {f : (Fin n → Fin 3) → F} (hf : Bianchi f) : synth w n (read f) = f :=
+    funext fun x => (synth_analyse hw n hf x).symm
+  have twice {f : (Fin n → Fin 3) → F} (hf : Bianchi f) : swap (swap f) = f := by
+    refine Eq.trans (funext fun x => ?_) (back hf)
+    refine lsum_congr fun e he => ?_
+    have := Field.mul_inv_cancel (three_pow_ne_zero hw n)
+    have e1 : read (swap f) e = twist n (read f) e := by
+      simp only [read, swap, analyse_synth hw n _ (List.mem_range.mp he)]
+      grind
+    rw [twist, e1, ← twist, twist_twist]
+  have linear (x : Fin n → Fin 3) : Linear fun f => swap f x := by
+    have := linear_lsum (List.range (2 ^ n))
+      (fun e => flip (digits n e) (((3 : F) ^ n)⁻¹) * rot w (phase n e x))
+      (t := fun e f => analyse w n e f)
+      fun e => linear_sum (choices n) (fun x => rot w (-phase n e x)) fun x => x
+    refine cast (congrArg Linear (funext fun f => lsum_congr fun e _ => ?_)) this
+    simp only [twist, read, flip_mul]
+    grind
+  refine transfer (curvature_subspace M) linear (fun f hf => ?_) (fun f hf => ?_)
+    (fun f hf => twice hf.bianchi) (fun f hf => twice hf.bianchi) h
+  · rw [riemann_twist hw, back hf.bianchi]
+    exact hf
+  · have : Riemann M (synth w n (twist n (twist n (read f)))) := by
+      rw [twist_twist, back hf.bianchi]
+      exact hf
+    exact (riemann_twist hw M _).mp this
+
 end Coefficients
+
+/-- A function over the larger field is signed invariant iff both rational
+components are. -/
+theorem riemann_split (M : Matching n) (f : (Fin n → Fin 3) → Eis) :
+    Riemann M f ↔ Riemann M (fun x => (f x).re) ∧ Riemann M (fun x => (f x).im) := by
+  have re (b : Bool) (z : Eis) : (flip b z).re = flip b z.re := by cases b <;> rfl
+  have im (b : Bool) (z : Eis) : (flip b z).im = flip b z.im := by cases b <;> rfl
+  constructor
+  · intro hf
+    exact ⟨⟨fun v x => congrArg Eis.re (hf.bianchi v x),
+        fun g x => (congrArg Eis.re (hf.symm g x)).trans (re _ _)⟩,
+      ⟨fun v x => congrArg Eis.im (hf.bianchi v x),
+        fun g x => (congrArg Eis.im (hf.symm g x)).trans (im _ _)⟩⟩
+  · rintro ⟨hr, hi⟩
+    exact ⟨fun v x => Eis.ext (hr.bianchi v x) (hi.bianchi v x),
+      fun g x => Eis.ext ((hr.symm g x).trans (re _ _).symm) ((hi.symm g x).trans (im _ _).symm)⟩
+
+/-- The signed rational space has the dimension that the atlas checker verifies. -/
+theorem riemann_rational {M : Matching n} {d : Nat} (h : HasDim (Curvature (F := Eis) M) d) :
+    HasDim (Riemann (F := Rat) M) d := by
+  obtain ⟨l, all⟩ := all_choices n
+  exact Eis.descend (riemann_subspace M) (riemann_subspace M) (riemann_split M) all
+    (riemann_dim ⟨Eis.omega_spec, Eis.three_ne_zero⟩ h)
 
 end Canon.Quartic.Compact
