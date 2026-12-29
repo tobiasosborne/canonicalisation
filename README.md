@@ -18,9 +18,10 @@ and reduces systems of identities. It keeps the maps and symmetry groups
 needed for later calculations. Lean independently checks the results
 listed in the [proof index](docs/proofs/README.md).
 
-**We are testing** a [common result for the library](docs/handoff.md)
-on [two glued quartic vertices](tests/data/README.md),
-where forgetting which side was which can change the symmetry factor.
+**In this release candidate** a [common result](src/answer.rs) connects
+signed words, open networks, sparse graphs and quartic contractions.
+Try [two glued vertices](#one-diagram-three-readings) to see why the result
+keeps every symmetry, even when a coefficient vanishes.
 Next comes [three-loop photon scattering in massive QED](docs/qed-programme.md).
 We seek a closed-form generating function for any even number of photons.
 Our [QED tools](docs/qed.md) currently work at the diagram level.
@@ -29,6 +30,40 @@ Our [QED tools](docs/qed.md) currently work at the diagram level.
 [Networks](docs/networks.md) · [Paired wirings](docs/paired.md) · [Groups](docs/groups.md) ·
 [Proof index](docs/proofs/README.md) · [File formats](docs/protocol.md) ·
 [Algorithm roadmap](docs/plan.md) · [Handoff and verification status](docs/handoff.md)
+
+## One diagram, three readings
+
+Join the four slots on the left to the four on the right, in order.
+The [gluing example](examples/glued.rs) canonicalises the closed diagram
+once and reuses its symmetries.
+
+```sh
+cargo run --locked --example glued
+```
+
+| What the vertices mean | What the calculation gives |
+|---|---|
+| Identical scalar interactions | Permuting the four lines gives 24 symmetries. Forgetting the cut admits vertex exchange too. The scalar weight becomes $1/48$ with factorial-normalised vertices. |
+| Alternating tensors | Exchanging two lines changes both signs, so their product survives. If only the left vertex alternates, the same exchange forces zero. This last question requires distinguishing the two vertices. |
+| Algebraic curvature tensors | Bianchi leaves one independent contraction on this topology. In the selected basis the square is $-2$ times the crossed contraction. |
+
+```rust
+use canonicalisation::{Sign, glued::Gluing};
+
+let diagram = Gluing::new(&[None; 4], &[None; 4], &[0, 1, 2, 3]).unwrap();
+let result = diagram.analyse().unwrap();
+let view = result.canon();
+assert_eq!(view.stabiliser_order().to_string(), "48");
+assert_eq!(view.coefficient().alternating, Sign::Positive);
+assert_eq!(result.marked_mixed(), Sign::Zero);
+assert_eq!(view.coefficient().coordinates[0].numerator, -2);
+```
+
+Run `make quartic-check` to compare with the specialised reducer and an
+[independent enumeration](tests/data/README.md) of all 105 pairings of
+eight slots. The [integration test](tests/flag_bridge.rs) also checks
+the maps in two graph orders. An answer records the evidence available
+for each claim. Producing a certificate and checking it are separate steps.
 
 ## From 20! wirings to 42 diagrams
 

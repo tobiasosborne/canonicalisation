@@ -22,9 +22,11 @@ Consider three requests about a family of contractions.
 | Give me one diagram of each kind. | [Generate cycle shapes](paired.md) directly, recovering the exact number of labelled wirings per shape. |
 | Reduce this particular contraction. | [Look up its topology](quartic-index.md) and work in the corresponding local basis. |
 
-The requested output changes the best algorithm. Choosing among these
-routes is still largely the caller's job. A compiler should recognise the
-structure, choose a route whose assumptions hold, and explain the choice.
+The requested output changes the best algorithm. The [word solver](../src/answer/word.rs)
+already recognises fixed inputs and involutions and records its choice.
+Choosing among the wider range of algorithms is still largely the caller's
+job. A compiler should recognise the structure, choose a route whose
+assumptions hold, and explain the choice.
 
 ## What must survive a reduction?
 
@@ -39,7 +41,7 @@ The [open network API](open-networks.md#symmetries-of-one-piece)
 distinguishes a sign change that moves a leg from one that fixes the
 whole boundary.
 
-This is the reason for the proposed common result
+This is the reason for the [common result](../src/answer.rs)
 
 $$
 \operatorname{Canon}(X)=

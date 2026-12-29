@@ -192,3 +192,4 @@ demo: build
 	@$(MAKE) --no-print-directory network-check
 	@cargo run --quiet --locked --example network
 	@cargo run --quiet --locked --example paired
+	@cargo run --quiet --locked --example glued
