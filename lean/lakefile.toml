@@ -1,6 +1,6 @@
 name = "canonicalisation"
 version = "0.1.0"
-defaultTargets = ["Canon", "canon-check", "canon-reference"]
+defaultTargets = ["Canon", "canon-check", "canon-reference", "canon-block-reference"]
 
 [leanOptions]
 autoImplicit = false
@@ -16,3 +16,7 @@ root = "Main"
 [[lean_exe]]
 name = "canon-reference"
 root = "Reference"
+
+[[lean_exe]]
+name = "canon-block-reference"
+root = "BlockMain"

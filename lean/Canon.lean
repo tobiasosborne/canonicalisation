@@ -1,4 +1,5 @@
 import Canon.Alternating
+import Canon.BlockProtocol
 import Canon.BuildChain
 import Canon.Chain
 import Canon.ChainProof
@@ -13,6 +14,12 @@ import Canon.Embedding
 import Canon.Existence
 import Canon.Fixed
 import Canon.Network
+import Canon.OpenBoundary
+import Canon.OpenCheck
+import Canon.OpenClasses
+import Canon.OpenCut
+import Canon.OpenGlue
+import Canon.OrbitColors
 import Canon.Order
 import Canon.PairCheck
 import Canon.Paired
