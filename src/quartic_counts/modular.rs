@@ -147,7 +147,7 @@ pub(super) fn primes(count: usize) -> Vec<u64> {
 /// Deterministic Miller-Rabin test for odd integers below `2^62`.
 ///
 /// The first twelve primes are sufficient witnesses for every integer below
-/// 3317044064679887385961981 (Sorenson and Webster, 2017).
+/// 318665857834031151167461 (Sorenson and Webster, <https://arxiv.org/abs/1509.00864>).
 fn is_prime(value: u64) -> bool {
     const WITNESSES: [u64; 12] = [2, 3, 5, 7, 11, 13, 17, 19, 23, 29, 31, 37];
     if value < 2 {

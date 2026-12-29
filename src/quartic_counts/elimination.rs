@@ -18,6 +18,9 @@ struct LocalFactor {
 }
 
 /// Exponents of the open variables, packed in ascending order of variable.
+///
+/// While `X_j` is integrated only `X_j` through `X_{3j}` occur. Their fields
+/// need 85 bits at the largest accepted degree.
 type Key = u128;
 
 /// Returns the coefficients of `z^0` through `z^max` modulo the prime.
@@ -218,7 +221,13 @@ impl<'a> Elimination<'a> {
         one[0] = self.field.one();
         let mut state = HashMap::from([(0, one)]);
         for (index, &j) in component.iter().enumerate() {
-            let shift = |other: usize| offsets.get(&other).map(|offset| offset - offsets[&j]);
+            let shift = |other: usize| {
+                offsets.get(&other).map(|offset| {
+                    let shift = offset - offsets[&j];
+                    assert!(shift + bits(4 * self.max / other) <= Key::BITS);
+                    shift
+                })
+            };
             let open = &component[index..];
             state = self.integrate(state, open, shift(2 * j), shift(3 * j));
         }
