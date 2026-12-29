@@ -41,6 +41,11 @@ impl<'a> ClassUse<'a> {
         self.group.members.len()
     }
 
+    /// Number of the class in its catalogue.
+    pub(super) fn number(&self) -> u32 {
+        self.group.key.0
+    }
+
     pub(super) fn members(&self) -> &'a [u32] {
         &self.group.members
     }

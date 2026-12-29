@@ -429,55 +429,75 @@ impl Assembly {
 
     /// Puts two networks side by side with marked factors.
     fn from_parts(left: &Self, right: &Self) -> Result<Self, ComponentError> {
-        index(left.links.len() + right.links.len())?;
-        index(left.leg_ports.len() + right.leg_ports.len())?;
-        index(left.factor_kinds.len() + right.factor_kinds.len())?;
         let mut result = Self::new(Vec::new(), left.boundary)?;
-        let mut declared: Vec<_> = left.kinds.iter().chain(&right.kinds).collect();
-        declared.sort_by_key(|entry| &entry.kind.declaration.name);
-        for entry in declared {
-            result.declare(&entry.kind)?;
-        }
-        let sides = [(left, 0), (right, 1)];
-        for (assembly, side) in sides {
-            let kinds: Vec<_> = assembly
-                .kinds
+        result.declare_all(
+            left.kinds
                 .iter()
-                .map(|entry| result.declare(&entry.kind))
-                .collect::<Result<_, _>>()?;
-            for &kind in &assembly.factor_kinds {
-                result.push(kinds[kind as usize]);
-            }
-            let (ports, legs) = (result.links.len() as u32, result.leg_ports.len() as u32);
-            result.links.extend(assembly.links.iter().map(|&link| {
-                if link & OPEN == 0 {
-                    link + ports
-                } else {
-                    link + legs
-                }
-            }));
-            let shifted = assembly.leg_ports.iter().map(|&port| match port {
-                NONE => NONE,
-                port => port + ports,
-            });
-            result.leg_ports.extend(shifted);
-            // `push` extends the marks only if there are some already.
-            result.marks.resize(result.factor_kinds.len(), 0);
-            let from = result.factor_kinds.len() - assembly.factor_kinds.len();
-            for factor in 0..assembly.factor_kinds.len() {
-                let mark = assembly.marks.get(factor).copied().unwrap_or(0);
-                result.marks[from + factor] = mark
-                    .checked_mul(2)
-                    .and_then(|mark| mark.checked_add(1 + side))
-                    .ok_or(ComponentError::TooManyCuts)?;
-            }
-            if !assembly.ends.is_empty() || !result.ends.is_empty() {
-                result.ends.resize(ports as usize, 0);
-                result.ends.extend_from_slice(&assembly.ends);
-                result.ends.resize(result.links.len(), 0);
-            }
+                .chain(&right.kinds)
+                .map(|entry| &entry.kind),
+        )?;
+        for (assembly, side) in [(left, 1), (right, 2)] {
+            result.append(assembly, |mark| mark.checked_mul(2)?.checked_add(side))?;
         }
         Ok(result)
+    }
+
+    /// Declares kinds in the order of their names. The assembly must be empty.
+    pub(super) fn declare_all<'a>(
+        &mut self,
+        kinds: impl Iterator<Item = &'a Arc<Kind>>,
+    ) -> Result<(), ComponentError> {
+        let mut kinds: Vec<_> = kinds.collect();
+        kinds.sort_by_key(|kind| &kind.declaration.name);
+        for kind in kinds {
+            self.declare(kind)?;
+        }
+        Ok(())
+    }
+
+    /// Adds all factors, wires and legs of another network, with new marks for
+    /// its factors. Its leg `j` gets the name `leg_bound() + j`.
+    pub(super) fn append(
+        &mut self,
+        other: &Self,
+        mark: impl Fn(u64) -> Option<u64>,
+    ) -> Result<(), ComponentError> {
+        index(self.links.len() + other.links.len())?;
+        index(self.leg_ports.len() + other.leg_ports.len())?;
+        index(self.factor_kinds.len() + other.factor_kinds.len())?;
+        let kinds: Vec<_> = other
+            .kinds
+            .iter()
+            .map(|entry| self.declare(&entry.kind))
+            .collect::<Result<_, _>>()?;
+        for factor in 0..other.factor_kinds.len() {
+            let mark = mark(other.factor_mark(factor)).ok_or(ComponentError::TooManyCuts)?;
+            let place = self.factor_kinds.len();
+            self.push(kinds[other.factor_kinds[factor] as usize]);
+            if mark != 0 {
+                self.marks.resize(place + 1, 0);
+                self.marks[place] = mark;
+            }
+        }
+        let (ports, legs) = (self.links.len() as u32, self.leg_ports.len() as u32);
+        self.links.extend(other.links.iter().map(|&link| {
+            if link & OPEN == 0 {
+                link + ports
+            } else {
+                link + legs
+            }
+        }));
+        let shifted = other.leg_ports.iter().map(|&port| match port {
+            NONE => NONE,
+            port => port + ports,
+        });
+        self.leg_ports.extend(shifted);
+        if !other.ends.is_empty() || !self.ends.is_empty() {
+            self.ends.resize(ports as usize, 0);
+            self.ends.extend_from_slice(&other.ends);
+            self.ends.resize(self.links.len(), 0);
+        }
+        Ok(())
     }
 
     /// Returns the number of factors.
