@@ -55,6 +55,14 @@ fn slot_moves(random: &mut Random, rank: usize) -> Vec<SlotMove> {
         let mut any: Vec<_> = (0..rank).collect();
         random.shuffle(&mut any);
         menu.push(vec![slot_move(random.flip(), &any)]);
+        // These two generate all permutations. The signs may contradict each
+        // other, and then a product of moves changes just the sign.
+        let mut exchange: Vec<_> = (0..rank).collect();
+        exchange.swap(0, 1);
+        menu.push(vec![
+            slot_move(random.flip(), &exchange),
+            slot_move(random.flip(), &shift),
+        ]);
     }
     if rank == 4 {
         menu.push(symmetry::riemann());

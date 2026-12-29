@@ -187,5 +187,7 @@ def cases() -> list:
     result += [star("vectors_6", s6), star("vectors_8", s8), star("vectors_zero_6", a6)]
     result += [shared("epsilon_6", a6, a6), shared("epsilon_zero_6", a6, s6)]
     result += [shared("epsilon_16", full(16, True), full(16, True))]
+    result += [wired("chern_simons_11", [(full(11, True), 1), (full(4, True), 2), (a3, 1)],
+                     [(s, 11 + s) for s in range(11)])]
     result += [matching(f"symmetric{r}_{n}", [(full(r, False), n)], 1) for r, n in ((4, 12), (6, 6), (8, 4), (8, 6))]
     return result

@@ -2,13 +2,14 @@
 
 use std::collections::BTreeSet;
 
-use canonicalisation::Sign;
+use canonicalisation::blocks::SlotMove;
 use canonicalisation::coset::{self, CosetError};
 use canonicalisation::order::Order;
 use canonicalisation::tensor::{
-    Algebra, Declarations, Factor, Grade, Method, Metric, Monomial, Name, Space, TensorError,
-    TensorKind, symmetry,
+    Algebra, Canonical, Declarations, Factor, Grade, Method, Metric, Monomial, Name, Space,
+    TensorError, TensorKind, symmetry,
 };
+use canonicalisation::{Generator, Sign};
 
 use crate::random::{Limits, Random, problem, scramble};
 
@@ -597,6 +598,52 @@ fn rewritten_products_keep_their_form() {
     }
 }
 
+/// Compares the result with the general coset search on the compiled action,
+/// and checks the witnesses with it. Returns false if that search gives up.
+fn agrees_with_cosets(space: &Space, monomial: &Monomial, result: &Canonical) -> bool {
+    let action = space.compile(monomial).unwrap();
+    let search = |word: &[usize], generators: &[Generator]| match coset::canonicalise(
+        word,
+        action.label_count,
+        generators,
+        10_000,
+    ) {
+        Ok(general) => Some(general),
+        Err(CosetError::NodeBudgetExceeded { .. }) => None,
+        Err(error) => panic!("{error}"),
+    };
+    let act = |step: &Generator| -> Vec<usize> {
+        let labels = step.positions.iter().map(|&slot| action.word[slot]);
+        labels.map(|label| step.labels[label]).collect()
+    };
+    let transport = result.transport_generator();
+    assert_eq!(act(&transport), result.word(), "{monomial:?}");
+    let fixers: Vec<_> = result
+        .symmetries()
+        .iter()
+        .map(|symmetry| result.symmetry_generator(symmetry))
+        .collect();
+    assert!(fixers.iter().all(|fixer| act(fixer) == action.word));
+
+    let Some(general) = search(&action.word, &action.generators) else {
+        return false;
+    };
+    assert_eq!(result.word(), general.word(), "{monomial:?}");
+    assert_eq!(result.group_order(), general.group_order());
+    assert_eq!(result.stabiliser_order(), general.stabiliser_order());
+    // The symmetries generate a group of the same order.
+    if let Some(generated) = search(&action.word, &fixers) {
+        assert_eq!(generated.group_order(), general.stabiliser_order());
+    }
+    let sign = match general.sign() {
+        Sign::Zero => Sign::Zero,
+        sign if (sign == Sign::Negative) == action.layout.negative => Sign::Positive,
+        _ => Sign::Negative,
+    };
+    assert_eq!(result.sign(), sign, "{monomial:?}");
+    true
+}
+
 #[test]
 fn methods_agree_on_larger_products() {
     let mut random = Random(0x7e_0302);
@@ -613,21 +660,33 @@ fn methods_agree_on_larger_products() {
         let space = Space::new(declarations).unwrap();
         let result = space.canonicalise(&monomial, BUDGET).unwrap();
         assert_eq!(result.method(), Method::Slots);
-        let action = space.compile(&monomial).unwrap();
-        let general =
-            match coset::canonicalise(&action.word, action.label_count, &action.generators, 10_000)
-            {
-                Ok(general) => general,
-                Err(CosetError::NodeBudgetExceeded { .. }) => continue,
-                Err(error) => panic!("{error}"),
-            };
-        assert_eq!(result.word(), general.word());
-        assert_eq!(result.group_order(), general.group_order());
-        assert_eq!(result.stabiliser_order(), general.stabiliser_order());
-        assert_eq!(result.sign() == Sign::Zero, general.sign() == Sign::Zero);
-        compared += 1;
+        compared += usize::from(agrees_with_cosets(&space, &monomial, &result));
     }
     assert!(compared > 350);
+}
+
+#[test]
+fn methods_agree_on_larger_tensors() {
+    let mut random = Random(0x7e_0303);
+    let limits = Limits {
+        types: 1,
+        kinds: 2,
+        factors: 5,
+        rank: 9,
+        width: 26,
+    };
+    let mut compared = 0;
+    let mut zeros = 0;
+    for _ in 0..600 {
+        let (declarations, monomial) = problem(&mut random, &limits);
+        let space = Space::new(declarations).unwrap();
+        let result = space.canonicalise(&monomial, BUDGET).unwrap();
+        assert_eq!(result.method(), Method::Slots);
+        compared += usize::from(agrees_with_cosets(&space, &monomial, &result));
+        zeros += usize::from(result.sign() == Sign::Zero);
+    }
+    assert!(compared > 500, "{compared}");
+    assert!((100..500).contains(&zeros), "{zeros}");
 }
 
 #[test]
@@ -657,10 +716,21 @@ fn large_slot_groups_use_the_other_methods() {
     let mut algebra = Algebra::new();
     algebra.index_type("V", Metric::Symmetric).unwrap();
     let slots = ["V"; 9];
-    let moves = symmetry::antisymmetric(9);
-    algebra.tensor("E", &slots, moves, Grade::Even).unwrap();
+    // Five slots and four slots can be exchanged among themselves.
+    let blocks = |negative: bool| -> Vec<SlotMove> {
+        let mut moves = if negative {
+            symmetry::antisymmetric(9)
+        } else {
+            symmetry::symmetric(9)
+        };
+        moves.remove(4);
+        moves
+    };
     algebra
-        .tensor("S", &slots, symmetry::symmetric(9), Grade::Odd)
+        .tensor("E", &slots, blocks(true), Grade::Even)
+        .unwrap();
+    algebra
+        .tensor("S", &slots, blocks(false), Grade::Odd)
         .unwrap();
     algebra.tensor("p", &["V"], Vec::new(), Grade::Odd).unwrap();
     let dummies = "a, b, c, d, e, f, g, h, i";
@@ -669,7 +739,7 @@ fn large_slot_groups_use_the_other_methods() {
         .unwrap();
     assert_eq!(square.result().method(), Method::Cosets);
     assert_eq!(square.sign(), Sign::Positive);
-    assert_eq!(square.result().stabiliser_order().to_string(), "725760");
+    assert_eq!(square.result().stabiliser_order().to_string(), "5760");
     let mixed = algebra
         .canonicalise(&format!("E({dummies}) S({dummies})"), BUDGET)
         .unwrap();
@@ -694,14 +764,14 @@ fn large_slot_groups_use_the_other_methods() {
     assert_eq!(certified.sign(), result.sign());
     assert_eq!(certified.certificate().group_order(), result.group_order());
     let compiled = certified.compiled();
-    let act = |step: &canonicalisation::Generator| -> Vec<usize> {
+    let act = |step: &Generator| -> Vec<usize> {
         let labels = step.positions.iter().map(|&slot| compiled.word[slot]);
         labels.map(|label| step.labels[label]).collect()
     };
     assert_eq!(act(&result.transport_generator()), result.word());
     let repeated = algebra
         .canonicalise(
-            "E(k, j, a, b, z, y, m, n, c) E(c, j, a, b, z, y, m, n, k)",
+            "E(k, j, a, b, z, y, m, n, c) E(z, j, a, b, k, y, m, n, c)",
             BUDGET,
         )
         .unwrap();

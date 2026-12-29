@@ -77,20 +77,20 @@ theorem compile_step {n m : Nat} {s : State} {r : Rule} (hg : (r.compile n m).Va
 
 end Rule
 
-private def slots (d : Context) (a : Nat) : List Nat → List Rule
+def slots (d : Context) (a : Nat) : List Nat → List Rule
   | [] => []
   | i::is =>
     let k := d.kind i
     k.moves.map (.slot a) ++ slots d (a + k.slots.length) is
 
-private def exchanges (d : Context) (a u : Nat) : List Nat → List Rule
+def exchanges (d : Context) (a u : Nat) : List Nat → List Rule
   | i::j::is =>
     let k := d.kind i
     let tail := exchanges d (a + k.slots.length) (u+1) (j::is)
     if i == j && !k.ordered then .exchange a k.slots.length u k.odd :: tail else tail
   | _ => []
 
-private def metrics (a : Nat) : List (Nat × Option Bool) → List Rule
+def metrics (a : Nat) : List (Nat × Option Bool) → List Rule
   | [] => []
   | (_,s)::ps =>
     let tail := metrics (a+2) ps
@@ -98,7 +98,7 @@ private def metrics (a : Nat) : List (Nat × Option Bool) → List Rule
     | none => tail
     | some b => .metric a b :: tail
 
-private def renames (a : Nat) : List (Nat × Option Bool) → List Rule
+def renames (a : Nat) : List (Nat × Option Bool) → List Rule
   | p::q::ps =>
     let tail := renames (a+2) (q::ps)
     if p.1 == q.1 then .rename a :: tail else tail

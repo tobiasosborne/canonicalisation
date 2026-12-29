@@ -102,16 +102,19 @@ def measure(producer: str, limit: int, samples: int, part: int, parts: int) -> N
     writer.writerow(["case", "input", "sample", "ns", "answer"])
     signal.signal(signal.SIGALRM, expire)
     for case in cases()[part::parts]:
-        number = sample = 0
+        number = sample = spent = 0
         try:
             for number, (rewritten, _) in enumerate(notations(case)):
                 call = arguments(rewritten)
                 for sample in range(samples):
+                    if spent > limit * 10**9:
+                        break
                     signal.alarm(limit)
                     start = time.perf_counter_ns()
                     answer = canonicalize(*call)
                     elapsed = time.perf_counter_ns() - start
                     signal.alarm(0)
+                    spent += elapsed
                     own = ours(producer, rewritten)
                     verdict = compare(rewritten, signed(answer, len(case.word)), own) if own else "no own answer"
                     writer.writerow([case.name, number, sample, elapsed, verdict])
@@ -123,10 +126,10 @@ def measure(producer: str, limit: int, samples: int, part: int, parts: int) -> N
 def check(producer: str, count: int, seed: int) -> None:
     """Random products, each in two notations with known relative sign."""
     rng, verdicts, unstable = random.Random(seed), Counter(), 0
-    pool = [VECTOR, PLAIN, full(2, True), full(2, False), full(3, True), full(3, False), RIEMANN]
+    pool = [VECTOR, PLAIN, RIEMANN, *(full(r, negative) for r in (2, 3, 4, 6) for negative in (False, True))]
     for number in range(count):
         size = 0
-        while not 2 <= size <= 12:
+        while not 2 <= size <= 16:
             groups = [(replace(tensor, odd=rng.random() < 0.3), rng.randint(1, 3))
                       for tensor in rng.sample(pool, rng.randint(1, 3))]
             size = sum(tensor.rank * copies for tensor, copies in groups)
@@ -156,7 +159,7 @@ def main() -> None:
     one.add_argument("folder", type=Path)
     two = commands.add_parser("time")
     two.add_argument("producer")
-    two.add_argument("--limit", type=int, default=20, help="seconds for one call")
+    two.add_argument("--limit", type=int, default=20, help="seconds for one call, and for starting another one of a case")
     two.add_argument("--samples", type=int, default=3)
     two.add_argument("--part", type=int, default=0, help="run every PARTS-th case from this one")
     two.add_argument("--parts", type=int, default=1)

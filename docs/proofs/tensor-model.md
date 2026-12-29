@@ -53,7 +53,10 @@ permutations of slots, pair ends and occurrences.
 - **M5.** If its budget suffices, the slot search returns $c$, an element of
   $G$ from $x$ to $c$, generators of the stabiliser $G_x$, and its order.
 
-M5 needs that every slot group occurring has at most 128 permutations.
+M5 needs that every slot group occurring has at most 128 permutations or
+contains all permutations of the slots. Call a factor of the second kind,
+with at least three slots, *full*. It is recognised by an exchange of two
+slots whose images under the moves connect all slots.
 
 ## The model
 
@@ -168,7 +171,8 @@ and a list $D$ of *decisions*, each saying that an input slot $s$ is at a
 position $p$. It stands for the set $S(w,D)$ of all arrangements $σ$ whose
 word starts with $w$ and that satisfy $D$. The implementation stores
 
-- for some factors a place and a set $E_f$ of slot permutations,
+- for some factors a place and a set $E_f$ of slot permutations, as a list or
+  as in ⟨1⟩10,
 - cells, each with a set $F$ of the other factors of one kind and a set $P$ of
   *waiting* places among the first $u$.
 
@@ -305,12 +309,73 @@ arrangements that give $b$.
 > code computes it from two arrangements. By M4 these elements and, if $ω=1$,
 > the odd identity generate $G_x$, and $|G_x|=2^ω|A|$. QED.
 
-M5 follows from ⟨1⟩8 and ⟨1⟩9. An odd element of $G_x$ exists iff one of its
-generators is odd. This decides the sign by M2.
+## Full factors
+
+The permutations of a full factor are not listed. Some symmetries of $x$ are
+known in advance instead. They exchange
+
+- two slots of a full factor with the same name,
+- the ends of a contraction of a full factor with itself, if the type has a
+  metric, or two such contractions,
+- two parallel lines, which are contractions between the same two full
+  factors. Without a metric their upper ends have to be in the same factor.
+
+Let $P$ be the group they generate, as permutations of slots. Its order is a
+product of factorials and powers of two. Fix an order of the members of
+each such family. An arrangement is *sorted* if positions increase in this
+order, for parallel lines in either factor.
+
+**⟨1⟩10. One place.** Let $f$ be full. For the factor at the next place let
+the state be as in ⟨1⟩6, and take sorted arrangements only.
+
+> **⟨2⟩1. Its least block.** All orders of the slots are allowed. At each
+> position the least label comes from a name if one is left. Then come second
+> ends of earlier pairs. Next is the first end of a contraction within $f$,
+> followed by its second end, and at last the ends whose partners come later.
+> Without a metric the upper ones of these are less.
+>
+> **⟨2⟩2. Its positions.** So names, second ends, inner contractions and first
+> ends follow each other in the block. A partner of one of these first ends
+> can be at any first position not yet decided, of its direction. The least
+> label for its second end comes from the first such position. So the decided
+> ones are always an initial part, and $E_f$ is given by its end. This is
+> `Slots::Full`. The $E_g$ of a full partner $g$ in ⟨1⟩7 is restricted in the
+> same way.
+>
+> **⟨2⟩3. Parallel lines.** When the later one of two full factors is placed,
+> all lines between them become second ends at once if they do at all. The
+> labels increase along the block, and so do the positions of the partners.
+> The two orders agree. `place_full` offers a line only after the ones before
+> it in its family, and keeps all other ways to get the least label. By
+> ⟨2⟩1 this gives all sorted arrangements with the least block. The choices
+> differ in their decisions. If there are more than 1,024, the search
+> stops as with an exceeded budget. QED.
+
+**⟨1⟩11. Sorted arrangements suffice.** Let $A°$ be the symmetries in $A$ that
+take each family to a family and preserve the order in it.
+
+> **⟨2⟩1.** Each $α∈A$ maps families to families, since it preserves names,
+> partners, directions and full factors. So $P$ is normal in $A$. There is a
+> unique $π∈P$ such that $πα$ preserves the orders. Hence
+> $P∩A°=1$, $A=PA°$ and $|A|=|P|\,|A°|$.
+>
+> **⟨2⟩2.** $P$ acts freely on the arrangements with the same word. Each of its
+> orbits contains one sorted arrangement, so the least word is attained by
+> one. This and ⟨1⟩10 give ⟨1⟩8 for sorted arrangements.
+>
+> **⟨2⟩3.** In ⟨1⟩9 use $A°$ and sorted arrangements. If $σ$ and $σ'$ are
+> sorted and have the same word, the symmetry from one to the other takes
+> the $i$-th member of a family in the order of positions to the $i$-th member
+> of another family. So it lies in $A°$. Conversely $ασ$ is sorted if $σ$ is
+> and $α∈A°$. The rest of the proof is unchanged. The code adds generators of
+> $P$ and the factors of its order at the end (`hidden_symmetries`). QED.
+
+M5 follows from ⟨1⟩8, ⟨1⟩9 and ⟨1⟩11. An odd element of $G_x$ exists iff one of
+its generators is odd. This decides the sign by M2.
 
 ## The other methods
 
-**⟨1⟩10.** All methods solve the same problem for the word $x$ and the group $G$.
+**⟨1⟩12.** All methods solve the same problem for the word $x$ and the group $G$.
 
 > **⟨2⟩1.** The [coset search](coset-search.md) takes the compiled action
 > itself. The sign, transport and symmetries are read from its result.
@@ -324,10 +389,11 @@ generators is odd. This decides the sign by M2.
 
 ## Cost and limits
 
-Let there be $N$ factors with $n$ slots, and let $H$ bound the number of slot
+Let there be $N$ factors with $n$ slots, and let $H$ bound the number of listed
 permutations of one factor. A node tests at most $NH$ pairs $(f,h)$. This
-takes $O(nH^2)$ steps for bounded numbers of links. A state takes
-$O(N+n)$ words, and one is stored for each level with a choice.
+takes $O(nH^2)$ steps for bounded numbers of links. For a full factor of rank
+$r$ it takes $O(r^3)$ steps for each choice. A state takes $O(N+n)$ words, and
+one is stored for each level with a choice.
 
 The number of nodes is not bounded by a polynomial. The problem contains
 the isomorphism of graphs, by placing a symmetric tensor on each vertex.

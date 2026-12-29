@@ -247,12 +247,12 @@ fn check(declarations: &Declarations, monomial: &Monomial, limit: usize) -> bool
     true
 }
 
-fn sweep(seed: u64, cases: usize, limits: &Limits) {
+fn sweep(seed: u64, cases: usize, size: usize, limits: &Limits) {
     let mut random = Random(seed);
     let mut count = 0;
     for _ in 0..cases {
         let (declarations, monomial) = problem(&mut random, limits);
-        count += usize::from(check(&declarations, &monomial, 6_000));
+        count += usize::from(check(&declarations, &monomial, size));
     }
     assert!(
         count > cases / 2,
@@ -265,6 +265,7 @@ fn small_groups() {
     sweep(
         0x7e_0101,
         700,
+        6_000,
         &Limits {
             types: 2,
             kinds: 2,
@@ -280,6 +281,7 @@ fn few_factors_of_larger_rank() {
     sweep(
         0x7e_0102,
         400,
+        6_000,
         &Limits {
             types: 1,
             kinds: 2,
@@ -291,10 +293,27 @@ fn few_factors_of_larger_rank() {
 }
 
 #[test]
+fn single_tensors_of_larger_rank() {
+    sweep(
+        0x7e_0104,
+        120,
+        40_000,
+        &Limits {
+            types: 1,
+            kinds: 1,
+            factors: 2,
+            rank: 6,
+            width: 7,
+        },
+    );
+}
+
+#[test]
 fn scalar_factors() {
     sweep(
         0x7e_0103,
         400,
+        6_000,
         &Limits {
             types: 1,
             kinds: 3,
