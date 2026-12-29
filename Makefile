@@ -51,6 +51,13 @@ roundtrip: build
 coset-check: build
 	python3 tests/coset_replay.py "$(COSET_PRODUCER)" "$(CHECKER)"
 
+.PHONY: answer-check
+check: answer-check
+answer-check:
+	cargo build --locked --example answer
+	cd lean && lake build Canon.AnswerExamples canon-answer-check
+	python3 tests/answer_replay.py "$(CARGO_TARGET_DIR)/debug/examples/answer" lean/.lake/build/bin/canon-answer-check
+
 block-check: build
 	python3 tests/block_replay.py "$(BLOCK_PRODUCER)" "$(BLOCK_REFERENCE)"
 

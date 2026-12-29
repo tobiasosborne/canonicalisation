@@ -14,6 +14,10 @@ name = "canon-check"
 root = "Main"
 
 [[lean_exe]]
+name = "canon-answer-check"
+root = "AnswerCheck"
+
+[[lean_exe]]
 name = "canon-reference"
 root = "Reference"
 

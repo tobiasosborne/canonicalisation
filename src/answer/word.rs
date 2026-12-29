@@ -1,6 +1,7 @@
 use std::borrow::Cow;
 use std::collections::{HashSet, VecDeque};
 use std::fmt;
+use std::io::{self, Write};
 use std::rc::Rc;
 
 use crate::analysis::{AnalysisError, Embedding};
@@ -71,6 +72,36 @@ pub struct Submission<'a> {
 }
 
 impl<'a> WordCanon<'a> {
+    /// Write only the mathematical claim in `answer-v1` format. Supply the
+    /// action and the required replay level separately to the checker.
+    /// No evidence status, search trace or trusted flags are serialised.
+    pub fn write_submission(&self, out: &mut impl Write) -> io::Result<()> {
+        fn element(out: &mut impl Write, g: &Generator) -> io::Result<()> {
+            write!(out, "{}", if g.negative { '-' } else { '+' })?;
+            for i in g.positions.iter().chain(&g.labels) {
+                write!(out, " {i}")?;
+            }
+            writeln!(out)
+        }
+        let c = self.submission();
+        let sign = match c.sign {
+            Sign::Positive => '+',
+            Sign::Negative => '-',
+            Sign::Zero => '0',
+        };
+        write!(out, "answer-v1\nresult {sign}")?;
+        for i in c.representative {
+            write!(out, " {i}")?;
+        }
+        write!(out, "\ntransporter ")?;
+        element(out, c.transporter)?;
+        writeln!(out, "fixers {}", c.generators.len())?;
+        for g in c.generators {
+            element(out, g)?;
+        }
+        writeln!(out, "order {}", c.order)
+    }
+
     /// Extract the data for replay. This intentionally carries no evidence.
     pub fn submission(&self) -> Submission<'a> {
         Submission {
