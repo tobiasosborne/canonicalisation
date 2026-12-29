@@ -350,7 +350,9 @@ pub fn classify_gluings(
     }
 
     let empty = vec![interface.unmatched(); interface.left_legs()];
-    let root = interface.canonicalise(&empty, node_budget)?;
+    let root = interface
+        .canonicalise(&empty, node_budget)?
+        .at_representative()?;
     let mut level = BTreeMap::from([(root.word.clone(), root)]);
     for _ in 0..size {
         let mut next = BTreeMap::new();
@@ -359,7 +361,11 @@ pub fn classify_gluings(
                 let mut word = matching.word.clone();
                 word[a] = b;
                 let child = interface.canonicalise(&word, node_budget)?;
-                next.entry(child.word.clone()).or_insert(child);
+                if let std::collections::btree_map::Entry::Vacant(slot) =
+                    next.entry(child.word.clone())
+                {
+                    slot.insert(child.at_representative()?);
+                }
             }
         }
         level = next;
@@ -367,11 +373,8 @@ pub fn classify_gluings(
 
     let mut classes = Vec::with_capacity(level.len());
     let mut mass = Order::zero();
-    for word in level.keys() {
-        // Search again from the representative. Its transport and symmetries
-        // then refer to the canonical matching.
-        let matching = interface.canonicalise(word, node_budget)?;
-        let class = interface.finish(word, &matching)?;
+    for (word, matching) in &level {
+        let class = interface.finish(word, matching)?;
         mass += &class.orbit_len;
         classes.push(class);
     }
@@ -385,12 +388,38 @@ pub fn classify_gluings(
     })
 }
 
-/// The least matching in a class and its stabiliser on the legs.
+/// The least matching, a transport to it, and the *input* stabiliser on the legs.
 struct Matching {
     word: Vec<usize>,
     transport: (Permutation, Permutation),
     stabiliser: Vec<(Permutation, Permutation)>,
     stabiliser_factors: Vec<usize>,
+}
+
+impl Matching {
+    /// Change the source to the stored representative before extending or
+    /// lifting it. If f^t = c, then t⁻¹ g t fixes c for each g fixing f.
+    /// Retaining the source stabiliser here may merge unrelated extensions.
+    fn at_representative(mut self) -> Result<Self, OpenError> {
+        let (l, r) = &self.transport;
+        if !is_identity(l) || !is_identity(r) {
+            let (il, ir) = (l.inverse(), r.inverse());
+            for (a, b) in &mut self.stabiliser {
+                *a = il.then(a)?.then(l)?;
+                *b = ir.then(b)?.then(r)?;
+            }
+            self.transport = (
+                Permutation::identity(l.degree()),
+                Permutation::identity(r.degree()),
+            );
+        }
+        debug_assert!(self.stabiliser.iter().all(|(a, b)| {
+            self.word.iter().enumerate().all(|(i, &j)| {
+                self.word[a.images()[i]] == b.images().get(j).copied().unwrap_or(b.degree())
+            })
+        }));
+        Ok(self)
+    }
 }
 
 /// Two pieces and the action of their boundary groups on matchings.
@@ -892,5 +921,31 @@ impl Orbits {
         (0..self.parents.len())
             .filter(|&other| self.root(other) == root)
             .count()
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn move_the_stabiliser_before_extending_a_partial_matching() {
+        // Input (0,2,1,_,_). Swapping 0 and 1 on the left and 0 and 2
+        // on the right fixes it. Swap 1 with 2 on the right to normalise.
+        let swap = |a, b| {
+            let mut p: Vec<_> = (0..5).collect();
+            p.swap(a, b);
+            Permutation::new(p).unwrap()
+        };
+        let matching = Matching {
+            word: vec![0, 1, 2, 5, 5],
+            transport: (Permutation::identity(5), swap(1, 2)),
+            stabiliser: vec![(swap(0, 1), swap(0, 2))],
+            stabiliser_factors: vec![2],
+        };
+        let normal = matching.at_representative().unwrap();
+        assert_eq!(normal.stabiliser, vec![(swap(0, 1), swap(0, 1))]);
+        assert!(is_identity(&normal.transport.0) && is_identity(&normal.transport.1));
+        assert_eq!(normal.stabiliser_factors, [2]);
     }
 }

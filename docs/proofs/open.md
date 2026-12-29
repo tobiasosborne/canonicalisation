@@ -137,6 +137,27 @@ declared group and preserve the sides.
 A symmetry of the glued network can exchange the sides, so $M_f$ can be a
 proper subgroup (`Examples.unmarked_symmetry`).
 
+### Changing coordinates during augmentation
+
+The [implementation](../../src/network/glue.rs) stores a partial matching
+in canonical coordinates before adding the next pair of legs.
+
+**⟨1⟩7a.** Let $f^t=c$. If $S$ generates the stabiliser of $f$, then
+$t^{-1}St$ generates the stabiliser of $c$ with the same order.
+
+> **⟨2⟩1.** The [transport theorem](skeleton.md)
+> (`Skeleton.normalise_iff`) with both endpoint paths equal to $t$
+> gives the two inclusions. The inverse map is conjugation by $t^{-1}$.
+> Multiplicativity (`Skeleton.normalise_mul`) takes every generator
+> word to the corresponding word in the new generators. QED.
+>
+> **⟨2⟩2.** Choosing one legal extension per orbit under this new
+> stabiliser suffices by [equivariant augmentation](wick.md)
+> (`Wick.augment`). The same matching at the final level can be
+> lifted with identity transport. This avoids a second search for
+> its stabiliser. For a concrete input gluing the original witness
+> and its source stabiliser are kept instead. QED.
+
 **⟨1⟩8. C7.** Distinct canonical forms imply disjoint classes. The union of the
 listed classes is contained in the set of gluings and has the same finite size
 (`mass_covers`). QED.
