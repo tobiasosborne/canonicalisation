@@ -354,3 +354,28 @@ claim, so the corrections test in `layers_sound` can substitute
 `strip` for `sift` after establishing suffix validity. Applying
 `materialize` to the input generators and representative array
 preserves each element by `materialize_eq`. QED.
+
+## Agreement on the signed state count
+
+**Given** an accepted coset result, let $q$ be its unsigned orbit size.
+**Claim.** [`Verified.signed_order`](../../lean/Canon/CosetStates.lean)
+counts $2q$ signed states for sign zero and $q$ otherwise. This equals
+the number of discovery rows plus one in any accepted orbit-v1 proof
+of that problem (`agree_count`).
+
+**⟨1⟩1.** Forgetting the validity proof on each word preserves
+distinctness by subtype extensionality. By `unsigned_orbit_iff` the
+resulting $q$ words are exactly those reachable with some bit
+(`unsigned_words`).
+
+**⟨1⟩2.** A reference orbit proof exists by `verify_exists` and agrees
+on sign by `Verified.agree`. If both bits occur at a word, travel to
+the negative state there, then take the positive state's return path
+with bits flipped. This is an odd loop. Conversely prefixing any path
+with an odd loop and flipping the path bits gives the opposite bit.
+The [odd-loop criterion](signed.md) proves `both_iff`.
+
+**⟨1⟩3.** In the zero case append both signed copies per word of
+⟨1⟩1. Otherwise use the unique reachable bit by ⟨1⟩2. The resulting
+list is duplicate-free, exhaustive and has the claimed length. Compare
+it with the discovery list by `HasOrder.unique`. QED.

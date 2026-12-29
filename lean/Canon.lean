@@ -6,6 +6,7 @@ import Canon.Composition
 import Canon.Coset
 import Canon.CosetBound
 import Canon.CosetProtocol
+import Canon.CosetStates
 import Canon.CycleSymmetry
 import Canon.Cyclic
 import Canon.Embedding
