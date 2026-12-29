@@ -5,6 +5,7 @@
 //! the adjacency matrix or the tensor word lexicographically.
 
 mod cfi;
+mod coverage;
 mod dimacs;
 mod flags;
 mod ir;
@@ -13,6 +14,7 @@ mod product;
 mod tensor;
 
 use crate::order::Order;
+pub use coverage::{Coverage, Exhausted};
 pub use dimacs::{parse_dimacs, write_labelling};
 pub use flags::{Flag, FlagError};
 use std::fmt;
