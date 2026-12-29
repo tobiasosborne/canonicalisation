@@ -128,7 +128,7 @@ pub fn problem(random: &mut Random, limits: &Limits) -> (Declarations, Monomial)
         End(usize, usize, usize),
     }
     let mut uses: Vec<Option<Use>> = (0..slots.len()).map(|_| None).collect();
-    for index_type in 0..types.len() {
+    for (index_type, pair_count) in pairs.iter_mut().enumerate() {
         let mut open: Vec<_> = slots
             .iter()
             .filter(|&&(slot_type, _)| slot_type == index_type)
@@ -138,9 +138,9 @@ pub fn problem(random: &mut Random, limits: &Limits) -> (Declarations, Monomial)
         while let Some(slot) = open.pop() {
             if !open.is_empty() && random.below(4) < dense.max(1) {
                 let other = open.pop().unwrap();
-                uses[slot] = Some(Use::End(index_type, pairs[index_type], 0));
-                uses[other] = Some(Use::End(index_type, pairs[index_type], 1));
-                pairs[index_type] += 1;
+                uses[slot] = Some(Use::End(index_type, *pair_count, 0));
+                uses[other] = Some(Use::End(index_type, *pair_count, 1));
+                *pair_count += 1;
                 continue;
             }
             let component = (0..names.len())
