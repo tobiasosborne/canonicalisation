@@ -1,0 +1,4 @@
+c Two equivalent leaves meet at vertex 1.
+p edge 3 2
+e 1 2
+e 1 3
