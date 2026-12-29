@@ -1,0 +1,179 @@
+"""Reconstruct marked Riemann identities and check their staged quotients in Lean."""
+
+from argparse import ArgumentParser
+from collections import Counter
+from pathlib import Path
+from subprocess import run
+from tempfile import TemporaryDirectory
+
+from linear_replay import checked, invalid
+from roundtrip import line, require
+
+
+# Table 1, arXiv:0802.1274. From Invars to 4D, excluding products and
+# before identities involving products of duals (the paper's last column).
+CONNECTED = {
+    "0,0": [3, 2, 2, 2, 2],
+    "2": [2, 2, 1, 1, 1],
+    "0,0,0": [9, 5, 5, 5, 3],
+    "0,2": [12, 9, 5, 3, 3],
+    "1,1": [12, 9, 4, 4, 4],
+    "0,1,1": [125, 63, 23, 23, 17],
+    "0,0,1,1": [1749, 564, 194, 194, 76],
+    "0,1,3": [3099, 1387, 442, 53, 42],
+}
+PRODUCTS = {
+    "0,0": [1, 1, 1, 1, 1],
+    "2": [0] * 5,
+    "0,0,0": [4, 3, 3, 3, 3],
+    "0,2": [2, 2, 1, 1, 1],
+    "1,1": [0] * 5,
+    "0,1,1": [12, 9, 4, 4, 4],
+    "0,0,1,1": [173, 90, 35, 35, 29],
+    "0,1,3": [138, 95, 32, 5, 5],
+}
+
+
+def classify(column):
+    """Recover derivative orders and connectivity without the producer's labels."""
+    head, count, *rest = column.split()
+    require(head == "column", "expected a column")
+    parts, orders, names = [], [], []
+    for _ in range(int(count)):
+        size = int(rest[0])
+        slots, rest = rest[1:size+1], rest[size+1:]
+        names.extend(slots)
+        orders.append(size - 4)
+        group, separate = set(slots), []
+        for component in parts:
+            if group.isdisjoint(component):
+                separate.append(component)
+            else:
+                group.update(component)
+        parts = separate + [group]
+    require(not rest and set(Counter(names).values()) == {2}, "invalid contraction")
+    return ",".join(map(str, sorted(orders))), len(parts) == 1
+
+
+def replay(example, checker, root, case, closure, flag="--four"):
+    files = [root / name for name in ("sources", "equations", "proof")]
+    for command in ([example, case, root, *([flag] if flag else [])], [checker, *files]):
+        p = run(command, capture_output=True, text=True, timeout=600)
+        require(p.returncode == 0 and not p.stderr, f"replay {case} {p.stderr!r}")
+    rows = files[0].read_text().splitlines()
+    _, n, k = rows[0].split()
+    n, k = int(n), int(k)
+    require(k == (4 if flag == "--four" else 3), "wrong number of stages")
+    labels = [classify(row) for row in rows[1:n+1]]
+    require({c for c, _ in labels} == set(closure), "unexpected commutator closure")
+    totals = [Counter() for _ in range(k+1)]
+    report = p.stdout.splitlines()
+    count = sum(int(s.split()[1]) for s in rows if s.startswith("stage "))
+    require(report[0] == f"verified {n} columns {count} rows" and len(report) == 2*k+3,
+            f"invalid replay report {report[0]}")
+    for i, numbers in enumerate(totals):
+        tag, *items = report[2*i+2].split()
+        pivots = set(map(int, items))
+        require(tag == "pivots" and sorted(pivots) == list(map(int, items))
+                and pivots <= set(range(n)), "invalid pivot list")
+        require(report[2*i+1] == f"rank {len(pivots)} dimension {n-len(pivots)}",
+                "rank and free count disagree")
+        numbers.update(v for j, v in enumerate(labels) if j not in pivots)
+    for c in closure:
+        for connected, expected in [(True, CONNECTED[c]), (False, PRODUCTS[c] if flag else [0]*5)]:
+            found = [t[c, connected] for t in totals]
+            require(found == expected[:k+1], f"{c} connected={connected} got {found}")
+    return files, labels
+
+
+def queries(commands, files, labels):
+    """Dropping the R^3 tails gives plausible but inequivalent commutators."""
+    native, lean = commands
+    src, system, proof = files
+    vectors, answers = src.parent / "vectors", src.parent / "answers"
+    commutators = system.read_text().split("\nstage\n")[2].splitlines()
+    rows = []
+    for row in commutators:
+        _, length, *pairs = row.split()
+        retained = [(i, q) for i, q in zip(pairs[::2], pairs[1::2])
+                    if labels[int(i)][0] == "0,2"]
+        require(0 < len(retained) < int(length), "expected cross-case terms")
+        rows.extend([line("vector", length, *pairs),
+                     line("vector", len(retained), *(v for pair in retained for v in pair))])
+    require(len(rows) == 6, "expected three mixed commutators")
+    vectors.write_text(line("linear-vectors-v1", len(labels), len(rows)) + "".join(rows))
+    answers.write_bytes(checked(native, "compare", system, vectors))
+    kinds = [s.split()[0] for s in answers.read_text().splitlines()[1:]]
+    require(kinds == ["equal", "different"] * 3, "commutator did not need its tail")
+    for cmd in commands:
+        require(checked(cmd, "check-answer", system, vectors, answers)
+                == b"verified 3 equal 3 different\n", "bad commutator answers")
+    rust = checked(native, "reduce", system, vectors)
+    require(rust.split() == checked(lean, "reduce", system, proof, vectors).split(),
+            "unequal normal forms")
+    # Swap a complete query and its truncation without changing the witnesses.
+    vectors.write_text(line("linear-vectors-v1", len(labels), len(rows)) + "".join(reversed(rows)))
+    for cmd in commands:
+        invalid(cmd, "check-answer", system, vectors, answers)
+
+
+def mutations(checker, files):
+    src, equations, proof = [f.read_text() for f in files]
+    lines = src.splitlines()
+    def first(text, tag):
+        return next(s for s in text.splitlines() if s.startswith(tag))
+
+    bianchi = first(src, "bianchi 1 1 ").split()
+    other = bianchi.copy()
+    other[2] = str(1 - int(other[2]))
+    formula = first(equations, "row ").split()
+    altered = formula.copy()
+    altered[3] = str(-int(formula[3]))
+    rule = first(proof, "rule ").split()
+    edits = [
+        (0, lines[2], lines[1]),                      # duplicate column
+        (0, lines[1], lines[1] + " 9"),              # leftover data
+        (0, "cyclic ", "cyclic 99 "),                # factor out of bounds
+        (0, "cyclic ", "bianchi "),                  # wrong stage
+        (0, " ".join(bianchi), " ".join(other)),      # legal pair, different identity
+        (0, "commute 1 0 ", "commute 1 2 "),         # no adjacent slots here
+        (0, "dimension 4 ", "dimension 5 "),
+        (0, " 14 ", " 15 "),                        # broken mark multiplicities
+        (0, first(src, "cyclic ") + "\n", ""),       # missing row
+        (1, " ".join(formula), " ".join(altered)),   # different coefficient
+        (2, " ".join(rule), " ".join(rule[:-1] + ["0"])),
+    ]
+    for i, old, new in edits:
+        text = files[i].read_text()
+        changed = text.replace(old, new, 1)
+        require(text != changed, "ineffective mutation")
+        files[i].write_text(changed)
+        invalid(checker, *files)
+        files[i].write_text(text)
+    return len(edits)
+
+
+def main():
+    parser = ArgumentParser(description=__doc__)
+    parser.add_argument("example", type=Path)
+    parser.add_argument("checker", type=Path)
+    parser.add_argument("--full", action="store_true", help="also replay the {0,1,3} hierarchy")
+    args = parser.parse_args()
+    with TemporaryDirectory() as tmp:
+        tools = args.example, args.checker, Path(tmp)
+        replay(*tools, "2", ["2", "0,0"])
+        replay(*tools, "1,1", ["1,1"])
+        replay(*tools, "0,1,1", ["0,1,1"])
+        for flag in ("", "--products", "--four"):
+            files, labels = replay(*tools, "0,2", ["0,2", "0,0,0"], flag)
+        queries((args.example.parent.parent / "canon-linear",
+                 args.checker.with_name("canon-linear-check")), files, labels)
+        count = mutations(args.checker, files)
+        if args.full:
+            replay(*tools, "0,1,3", ["0,1,3", "0,0,1,1"])
+    print(f"covariant replay passed {7 if args.full else 6} hierarchies, "
+          f"6 commutator queries, {count} rejected mutations")
+
+
+if __name__ == "__main__":
+    main()
