@@ -35,7 +35,7 @@ proofs were unfinished at the checkpoint.
 | Character after imposing loop and parallel-edge symmetries | [Edge symmetries](quartic-character.md) | [Character](../../lean/Canon/Quartic/Character.lean) · `Character.transport`, `diagonal_invariants`, `cycle_trace` |
 | Compact quartic keys, scalar and basis ranks and uniform draws | [Index](quartic-index.md) | [Index](../../lean/Canon/Quartic/Index.lean) · `Index.quartic_round_trip`, `scalar_inverse`, `inverse`, `order`, `sample_fibre`, `sample_inverse` |
 | Complete basis from a packed directory and global rank resolution | [Packed replay](quartic-index.md#independent-packed-file-replay) | [Directory](../../lean/Canon/Quartic/Directory.lean) · `Directory.certified`, `resolve` |
-| Sparse rational identities and separating probes | [Sparse sums](quartic-sparse.md) | [Sparse](../../lean/Canon/Quartic/Sparse.lean) · `Sparse.direct_sum`, `add_scaled`, `identity`, `witness` |
+| Sparse rational identities and separating probes | [Sparse sums](quartic-sparse.md) | [Sparse](../../lean/Canon/Quartic/Sparse.lean) · `Sparse.direct_sum`, `add_scaled`, `identity`, `witness` · [Probes](../../lean/Canon/Quartic/Probes.lean) · `Sparse.equal_iff`, `separates`, `raw_expansion` |
 | Complete quartic atlas, graph symmetry and global dimension | [Atlas checker](quartic-check.md) | [QuarticCheck](../../lean/Canon/QuarticCheck.lean) · `QuarticCheck.check_sound`, `QuarticCheck.Atlas.dimension`, `QuarticCheck.complete_sound` |
 | Quartic character averages, elimination and exact counts | [Quartic counts](quartic-counts.md) | [QuarticCounts](../../lean/Canon/QuarticCounts.lean) · `QuarticCounts.diagram_count`, `curvature_count`, `contraction_dimension` |
 
