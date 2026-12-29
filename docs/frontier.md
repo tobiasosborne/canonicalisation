@@ -208,6 +208,6 @@ the Python parser, reference programs or table into a Lean proof.
   separate computation.
 
 For a historical contraction control, use the whole-pair permutation
-family in [Niehoff, `5.4](https://arxiv.org/pdf/1702.08114#page=44)
+family in [Niehoff, section 5.4](https://arxiv.org/pdf/1702.08114#page=44)
 and the [paired wiring guide](paired.md). For ordinary signed words, see
 [the external SymPy checks](measurements/sympy-replay.md).
