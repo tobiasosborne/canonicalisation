@@ -45,7 +45,7 @@ def checkTwists (s : Signs) : Bool :=
       (twist s c * D.U (grade a ^^ grade b) a b c))
 
 /-- Sum over the charges x of grade `g` that `h` fixes. -/
-def sectorSum (g h : Bool) (term : Charge → Sum) : Sum :=
+def sectorSum {α : Type u} [Add α] [Zero α] (g h : Bool) (term : Charge → α) : α :=
   all.foldr (fun x sum => bif (grade x == g) && fixes h x then term x + sum else sum) 0
 
 /-- Orthonormal rows and TSTST = S for each of the four sectors. -/
@@ -155,20 +155,20 @@ def pairs : List (Ising × Ising) :=
   rcases x with ⟨a, b⟩
   cases a <;> cases b <;> decide
 
-def pairSum (term : Ising × Ising → Sum) : Sum := pairs.foldr (fun x sum => term x + sum) 0
+def layerSum (term : Ising → Sum) : Sum := isingAll.foldr (fun x sum => term x + sum) 0
 
-/-- S² = 1 and TSTST = S. The Gauss phase is one since the layers are opposite. -/
-def checkModular (s : Signs) : Bool :=
-  pairs.all fun x => pairs.all fun y =>
-    same (pairSum fun z => pairS x z * pairS z y) (if x = y then 1 else 0) &&
-    same (pairTwist s x * (pairSum (fun z => pairS x z * (pairTwist s z * pairS z y)) *
-      pairTwist s y)) (pairS x y)
+/-- S² = 1 and Verlinde's formula S_ax S_bx = S_0x Σ_c N_ab^c S_cx for one layer. -/
+def checkLayer : Bool :=
+  isingAll.all fun a => isingAll.all fun b =>
+    same (layerSum fun c => isingS a c * isingS c b) (if a = b then 1 else 0) &&
+    isingAll.all fun x => same (isingS a x * isingS b x) (isingS .one x *
+      layerSum fun c => List.replicate (isingFusion a b c) ⟨0, 0⟩ * isingS c x)
 
-/-- S diagonalises fusion: S_ax S_bx = S_0x Σ_c N_ab^c S_cx. -/
-def checkVerlinde : Bool :=
-  pairs.all fun a => pairs.all fun b => pairs.all fun x =>
-    same (pairS a x * pairS b x) (pairS (.one, .one) x * pairSum fun c =>
-      bif Nat.beq (pairFusion a b c) 0 then 0 else pairS c x)
+/-- TSTST = ζ^v S for the layer with vortex twist ζ^v. -/
+def checkWord (v : Nat) : Bool :=
+  isingAll.all fun a => isingAll.all fun b =>
+    same (root (isingSpin v a) * (layerSum (fun c => isingS a c *
+      (root (isingSpin v c) * isingS c b)) * root (isingSpin v b))) (root v * isingS a b)
 
 /-! ### Kernel decisions -/
 
@@ -184,14 +184,12 @@ theorem check_gauged (s : Signs) : checkGauged s = true := by
   rcases s with ⟨schur, electric, fermion⟩
   cases schur <;> cases electric <;> cases fermion <;> decide +kernel
 
-/-- The pair depends on two of the signs. -/
-theorem check_modular (s : Signs) : checkModular s = true := by
-  have h : ∀ schur fermion, checkModular ⟨schur, false, fermion⟩ = true := by
-    intro schur fermion
-    cases schur <;> cases fermion <;> decide +kernel
-  exact h s.schur s.fermion
+theorem check_layer : checkLayer = true := by decide +kernel
 
-theorem check_verlinde : checkVerlinde = true := by decide +kernel
+theorem check_word (s : Signs) :
+    checkWord (spin s minus) = true ∧ checkWord (spin s plus) = true := by
+  rcases s with ⟨schur, electric, fermion⟩
+  cases schur <;> cases electric <;> cases fermion <;> decide +kernel
 
 /-! ### Equations in the ring -/
 
@@ -234,6 +232,48 @@ theorem ribbon (s : Signs) (a b c : Charge) (h : allowed a b c) :
   simp only [w.value_mul] at this
   exact this
 
+theorem Root.value_sector (g h : Bool) (term : Charge → Sum) :
+    w.value (sectorSum g h term) = sectorSum g h fun x => w.value (term x) := by
+  have step (xs : List Charge) :
+      w.value (xs.foldr (fun x sum =>
+        bif (grade x == g) && fixes h x then term x + sum else sum) 0) =
+      xs.foldr (fun x sum =>
+        bif (grade x == g) && fixes h x then w.value (term x) + sum else sum) 0 := by
+    induction xs with
+    | nil => exact w.value_zero
+    | cons x xs ih =>
+      simp only [List.foldr_cons]
+      cases (grade x == g) && fixes h x
+      · exact ih
+      · exact (w.value_add _ _).trans (congrArg _ ih)
+  exact step all
+
+/-- TSTST = S from the sector of `a` (grade g, fixed by h) to that of `b`. -/
+theorem sector_word (s : Signs) (a b : Charge) (h : linked a b = true) :
+    w.value (twist s a) * (sectorSum (grade a ^^ grade b) (grade a) (fun x =>
+        w.value (link s a x) * (w.value (twist s x) * w.value (link s x b))) *
+          w.value (twist s b)) = w.value (link s a b) := by
+  have ok := check_sectors s
+  simp only [checkSectors, Bool.and_eq_true, forAll_iff] at ok
+  have := (ok a b).1
+  simp only [h, Bool.not_true, Bool.false_or] at this
+  have := w.same_sound this
+  simpa only [w.value_mul, w.value_sector] using this
+
+/-- Each sector map S has orthonormal rows. -/
+theorem sector_orthonormal (s : Signs) (h : Bool) (a b : Charge) (g : grade a = grade b)
+    (ha : fixes h a = true) (hb : fixes h b = true) :
+    sectorSum h (grade a) (fun x => w.value (link s a x) * w.value (link s b x)) =
+      (if a = b then 1 else 0 : A) := by
+  have ok := check_sectors s
+  simp only [checkSectors, Bool.and_eq_true, forAll_iff, forBoth_iff] at ok
+  have := (ok a b).2 h
+  simp only [ha, hb, g, beq_self_eq_true, Bool.and_self, Bool.not_true, Bool.false_or] at this
+  have := w.same_sound this
+  simp only [w.value_mul, w.value_sector, ← g] at this
+  refine this.trans ?_
+  split <;> simp only [w.value_one, w.value_zero]
+
 /-- The crossed S matrix, twist and fusion multiplicities, averaged over the
 symmetry, are those of the pair of Ising theories. -/
 theorem gauged_is_ising_pair (s : Signs) {x y z : Gauged}
@@ -249,21 +289,96 @@ theorem gauged_is_ising_pair (s : Signs) {x y z : Gauged}
   refine ⟨w.same_sound twists, w.same_sound link, ?_⟩
   rw [w.same_sound (h z hz), w.value_replicate]
 
-/-- The pair satisfies S² = 1, TSTST = S and the Verlinde formula. -/
-theorem pair_modular (s : Signs) (x y : Ising × Ising) :
-    pairs.foldr (fun z sum => w.value (pairS x z) * w.value (pairS z y) + sum) 0 =
-      (if x = y then 1 else 0) ∧
-    w.value (pairTwist s x) * (pairs.foldr (fun z sum => w.value (pairS x z) *
-        (w.value (pairTwist s z) * w.value (pairS z y)) + sum) 0 * w.value (pairTwist s y)) =
-      w.value (pairS x y) := by
-  have h := check_modular s
-  simp only [checkModular, List.all_eq_true, Bool.and_eq_true] at h
-  obtain ⟨square, word⟩ := h x (mem_pairs x) y (mem_pairs y)
-  have square := w.same_sound square
-  have word := w.same_sound word
-  simp only [pairSum, w.value_sum, w.value_mul] at square word
-  refine ⟨square.trans ?_, word⟩
+@[simp] theorem mem_isingAll (a : Ising) : a ∈ isingAll := by cases a <;> decide
+
+/-- A sum over pairs of a product is the product of the sums over the layers. -/
+theorem pair_product (f g : Ising → A) :
+    pairs.foldr (fun z sum => f z.1 * g z.2 + sum) 0 =
+      isingAll.foldr (fun a sum => f a + sum) 0 * isingAll.foldr (fun a sum => g a + sum) 0 := by
+  simp only [pairs, isingAll, List.flatMap_cons, List.flatMap_nil, List.map_cons, List.map_nil,
+    List.append_nil, List.cons_append, List.nil_append, List.foldr_cons, List.foldr_nil]
+  grind
+
+theorem layer_square (a b : Ising) :
+    isingAll.foldr (fun c sum => w.value (isingS a c) * w.value (isingS c b) + sum) 0 =
+      (if a = b then 1 else 0 : A) := by
+  have h := check_layer
+  simp only [checkLayer, List.all_eq_true, Bool.and_eq_true] at h
+  have := w.same_sound (h a (mem_isingAll a) b (mem_isingAll b)).1
+  simp only [layerSum, w.value_sum, w.value_mul] at this
+  refine this.trans ?_
   split <;> simp only [w.value_one, w.value_zero]
+
+theorem layer_verlinde (a b x : Ising) :
+    w.value (isingS a x) * w.value (isingS b x) = w.value (isingS .one x) *
+      isingAll.foldr (fun c sum => (isingFusion a b c : A) * w.value (isingS c x) + sum) 0 := by
+  have h := check_layer
+  simp only [checkLayer, List.all_eq_true, Bool.and_eq_true] at h
+  have := w.same_sound ((h a (mem_isingAll a) b (mem_isingAll b)).2 x (mem_isingAll x))
+  simpa only [layerSum, w.value_sum, w.value_mul, w.value_replicate] using this
+
+theorem layer_word {v : Nat} (h : checkWord v = true) (a b : Ising) :
+    w.value (root (isingSpin v a)) * (isingAll.foldr (fun c sum => w.value (isingS a c) *
+        (w.value (root (isingSpin v c)) * w.value (isingS c b)) + sum) 0 *
+          w.value (root (isingSpin v b))) =
+      w.value (root v) * w.value (isingS a b) := by
+  simp only [checkWord, List.all_eq_true] at h
+  have := w.same_sound (h a (mem_isingAll a) b (mem_isingAll b))
+  simpa only [layerSum, w.value_sum, w.value_mul] using this
+
+theorem value_root_add (i j : Nat) :
+    w.value (root (i + j)) = w.value (root i) * w.value (root j) := by
+  have h : w.zeta ^ (i + j) = w.zeta ^ i * w.zeta ^ j := Lean.Grind.Semiring.pow_add ..
+  simp only [root, Root.value, Lean.Grind.Semiring.pow_zero, w.period, h]
+  grind
+
+/-- The vortex twists of the two layers are inverse, so the Gauss phases cancel. -/
+theorem opposite_phases (s : Signs) :
+    w.value (root (spin s minus)) * w.value (root (spin s plus)) = 1 := by
+  rw [← value_root_add, ← w.value_one]
+  apply w.same_sound
+  rcases s with ⟨schur, electric, fermion⟩
+  cases schur <;> cases electric <;> cases fermion <;> decide
+
+/-- The pair satisfies S² = 1, TSTST = S and the Verlinde formula. -/
+theorem pair_modular (s : Signs) (x y z : Ising × Ising) :
+    pairs.foldr (fun u sum => w.value (pairS x u) * w.value (pairS u y) + sum) 0 =
+      (if x = y then 1 else 0) ∧
+    w.value (pairTwist s x) * (pairs.foldr (fun u sum => w.value (pairS x u) *
+        (w.value (pairTwist s u) * w.value (pairS u y)) + sum) 0 * w.value (pairTwist s y)) =
+      w.value (pairS x y) ∧
+    w.value (pairS x z) * w.value (pairS y z) = w.value (pairS (.one, .one) z) *
+      pairs.foldr (fun u sum => (pairFusion x y u : A) * w.value (pairS u z) + sum) 0 := by
+  have swap (p q r t : A) : p * q * (r * t) = p * r * (q * t) := by grind
+  have swap' (p q r t u v : A) : p * q * (r * t * (u * v)) = p * (r * u) * (q * (t * v)) := by
+    grind
+  simp only [pairS, pairTwist, pairFusion, w.value_mul, value_root_add,
+    Lean.Grind.Semiring.natCast_mul]
+  refine ⟨?_, ?_, ?_⟩
+  · simp only [swap]
+    rw [pair_product (fun a => w.value (isingS x.1 a) * w.value (isingS a y.1))
+      (fun a => w.value (isingS x.2 a) * w.value (isingS a y.2)), layer_square, layer_square]
+    rcases x with ⟨a, b⟩
+    rcases y with ⟨c, d⟩
+    by_cases h : a = c <;> by_cases k : b = d <;> simp [h, k] <;> grind
+  · simp only [swap']
+    rw [pair_product (fun a => w.value (isingS x.1 a) *
+        (w.value (root (isingSpin (spin s minus) a)) * w.value (isingS a y.1)))
+      (fun a => w.value (isingS x.2 a) *
+        (w.value (root (isingSpin (spin s plus) a)) * w.value (isingS a y.2)))]
+    have left := layer_word w (check_word s).1 x.1 y.1
+    have right := layer_word w (check_word s).2 x.2 y.2
+    have phase := opposite_phases w s
+    grind
+  · have split (u : Ising × Ising) :
+        (isingFusion x.1 y.1 u.1 : A) * (isingFusion x.2 y.2 u.2 : A) *
+          (w.value (isingS u.1 z.1) * w.value (isingS u.2 z.2)) =
+        isingFusion x.1 y.1 u.1 * w.value (isingS u.1 z.1) *
+          (isingFusion x.2 y.2 u.2 * w.value (isingS u.2 z.2)) := swap ..
+    simp only [split]
+    rw [pair_product (fun a => (isingFusion x.1 y.1 a : A) * w.value (isingS a z.1))
+      (fun a => (isingFusion x.2 y.2 a : A) * w.value (isingS a z.2)),
+      swap, layer_verlinde, layer_verlinde, swap]
 
 end Value
 
