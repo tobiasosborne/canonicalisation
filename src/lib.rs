@@ -41,6 +41,7 @@
 //! lists the scope of each independent Lean check and its assumptions.
 
 pub mod analysis;
+pub mod answer;
 pub mod blocks;
 pub mod category;
 pub mod coset;
