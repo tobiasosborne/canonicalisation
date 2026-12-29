@@ -3,6 +3,8 @@
 //! This shares no arithmetic or recurrence with the elimination engine. It
 //! visits every class of `S_4 wr S_n`, so its cost grows quickly with `n`.
 
+use std::collections::BTreeMap;
+
 use super::natural::Natural;
 use super::vertex::Vertex;
 
@@ -108,87 +110,46 @@ impl ClassSum<'_> {
                 negative ^= self.character[class] < 0;
             }
         }
-        if self.vertex.allows_loops() {
-            for (length, &count) in self.cycles.iter().enumerate().skip(1) {
-                term = term.product(&matchings(length, count));
+        for (cycles, weight) in self.remaining_slots() {
+            let mut fixed = term.clone();
+            fixed.mul_add_small(weight.unsigned_abs(), 0);
+            for (length, &count) in cycles.iter().enumerate().skip(1) {
+                fixed = fixed.product(&matchings(length, count));
             }
-            self.accumulate(&term, negative);
-        } else {
-            self.remove_loops(0, term, negative);
+            if negative ^ (weight < 0) {
+                self.negative.add_assign(&fixed);
+            } else {
+                self.positive.add_assign(&fixed);
+            }
         }
     }
 
-    fn accumulate(&mut self, term: &Natural, negative: bool) {
-        if negative {
-            self.negative.add_assign(term);
-        } else {
-            self.positive.add_assign(term);
-        }
-    }
-
-    /// Expands the alternating sum over invariant sets of loops.
+    /// Lists the slot cycles to match freely, each with a signed weight.
     ///
-    /// One vertex cycle at a time, delete the slots of a set of loops and
-    /// multiply by minus one for each cycle of loops.
-    fn remove_loops(&mut self, index: usize, term: Natural, negative: bool) {
-        let Some(&(length, class, multiplicity)) = self.chosen.get(index) else {
-            let mut term = term;
-            for (length, &count) in self.cycles.iter().enumerate().skip(1) {
-                term = term.product(&matchings(length, count));
-            }
-            self.accumulate(&term, negative);
-            return;
-        };
-        let parts = CLASSES[class].0;
-        for cycle in parts {
-            self.cycles[length * cycle] -= multiplicity;
+    /// With loops forbidden, inclusion and exclusion deletes the slots of an
+    /// invariant set of loops at one vertex cycle after another. Terms with the
+    /// same cycles left over are combined.
+    fn remaining_slots(&self) -> BTreeMap<Vec<usize>, i64> {
+        if self.vertex.allows_loops() {
+            return BTreeMap::from([(self.cycles.clone(), 1)]);
         }
-        // Expand the multiplicity-th power of the signed sum over loop sets.
-        self.loop_powers(index, multiplicity, 0, term, negative);
-        for cycle in parts {
-            self.cycles[length * cycle] += multiplicity;
-        }
-    }
-
-    fn loop_powers(
-        &mut self,
-        index: usize,
-        remaining: usize,
-        option: usize,
-        term: Natural,
-        negative: bool,
-    ) {
-        let (length, class, _) = self.chosen[index];
-        let options = LOOP_SETS[class];
-        if remaining == 0 {
-            self.remove_loops(index + 1, term, negative);
-            return;
-        }
-        let Some(&(weight, parts)) = options.get(option) else {
-            return;
-        };
-        let mut term = term;
-        for used in 0..=remaining {
-            let odd = weight < 0 && used % 2 == 1;
-            self.loop_powers(
-                index,
-                remaining - used,
-                option + 1,
-                term.clone(),
-                negative ^ odd,
-            );
-            // Multiply by the ratio of consecutive binomial coefficients.
-            if used < remaining {
-                term.mul_add_small((remaining - used) as u64 * weight.unsigned_abs(), 0);
-                assert_eq!(term.div_rem_small(used as u64 + 1), 0);
-            }
-            for part in parts {
-                self.cycles[length * part] += 1;
+        let mut terms = BTreeMap::from([(vec![0; self.cycles.len()], 1_i64)]);
+        for &(length, class, multiplicity) in &self.chosen {
+            for _ in 0..multiplicity {
+                let mut next = BTreeMap::new();
+                for (cycles, weight) in terms {
+                    for &(sign, parts) in LOOP_SETS[class] {
+                        let mut cycles = cycles.clone();
+                        for part in parts {
+                            cycles[length * part] += 1;
+                        }
+                        *next.entry(cycles).or_insert(0) += sign * weight;
+                    }
+                }
+                terms = next;
             }
         }
-        for part in parts {
-            self.cycles[length * part] -= remaining + 1;
-        }
+        terms
     }
 }
 
