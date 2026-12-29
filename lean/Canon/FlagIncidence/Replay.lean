@@ -143,4 +143,17 @@ theorem piece_exact (ok : checkPiece n w c d) :
     CycleSymmetry.Size.via (pinBij D D).symm (checked_order u),
     boundary_order (size_iff.mp (checked_order v)) (size_iff.mp (checked_order u))⟩
 
+/-- The three numbers printed on successful piece replay. The division is
+exact and the boundary acts on zero-based ranks in the ordered free list. -/
+theorem piece_orders (ok : checkPiece n w c d) :
+    ∃ D, readPiece n w = some D ∧
+      CycleSymmetry.Size (Transport D D) c.order ∧
+      CycleSymmetry.Size {t : Transport D D // t.FixesBoundary} d.order ∧
+      CycleSymmetry.Size {p // ∃ t : Transport D D, t.onLeg = p} (c.order / d.order) ∧
+      0 < d.order ∧ c.order / d.order * d.order = c.order := by
+  obtain ⟨D, read, v, u, total, kernel, _⟩ := piece_exact ok
+  obtain ⟨r, image, eq⟩ := numbered_boundary_order v u
+  have div : c.order / d.order = r := by rw [← eq, Nat.mul_div_cancel _ u.positive]
+  exact ⟨D, read, total, kernel, div.symm ▸ image, u.positive, by rw [div, eq]⟩
+
 end Canon.FlagIncidence
