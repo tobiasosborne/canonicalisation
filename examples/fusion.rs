@@ -124,6 +124,23 @@ fn report() -> Result<()> {
         distinct => println!("  exchanging e and m, over Q(√2, i): {distinct}"),
     }
 
+    let electric = system
+        .ring()
+        .grading(&[false, false, false, true, true, true])?;
+    let defect = system
+        .ring()
+        .grading(&[false, false, true, false, false, true])?;
+    let mixed = system.twist_by_cup([&electric, &defect, &defect])?;
+    let indicator = |label| -> Result<Indicator> {
+        Ok(mixed.indicator(label)?.ok_or("defects are self-dual")?)
+    };
+    println!(
+        "  a system with the same charges but κ₊ = {} and κ₋ = {}: {} of 2176 fail",
+        indicator(t::SIGMA_PLUS)?,
+        indicator(t::SIGMA_MINUS)?,
+        mixed.verify()?.failures().len()
+    );
+
     println!("Fusion spaces");
     for defects in [2, 4, 6, 1_000_000] {
         let counts = system.ring().count_copies(t::SIGMA_PLUS, defects)?;

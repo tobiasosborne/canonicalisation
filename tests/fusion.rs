@@ -9,7 +9,7 @@ use canonicalisation::fusion::gauge::{GaugeLattice, Monomial, RelabelledEquivale
 use canonicalisation::fusion::models::{
     Indicator, ising, pointed_z2, tambara_yamagami, toric_label as t, toric_twist,
 };
-use canonicalisation::fusion::ring::Move;
+use canonicalisation::fusion::ring::{Grading, Move};
 use canonicalisation::fusion::{
     Complex, Equivalence, FusionError, FusionRing, FusionSystem, Gauge, Rational, Scalar, Surd,
 };
@@ -508,7 +508,7 @@ fn exchanging_e_and_m_needs_an_imaginary_gauge() {
         }
 
         // Adjoining i supplies the root and an explicit gauge.
-        let [system, swapped] = [system, swapped].map(|s| s.map_symbols(|&x| Complex::from(x)));
+        let [system, swapped] = [&system, &swapped].map(complexify);
         let Equivalence::Equivalent(gauge) = system.equivalence(&swapped).unwrap() else {
             panic!("the two choices agree over the complex numbers")
         };
@@ -518,22 +518,32 @@ fn exchanging_e_and_m_needs_an_imaginary_gauge() {
     }
 }
 
+/// The parities of the e-bit and of the defect number.
+fn toric_gradings(ring: &FusionRing) -> [Grading; 2] {
+    [
+        ring.grading(&[false, false, false, true, true, true])
+            .unwrap(),
+        ring.grading(&[false, false, true, false, false, true])
+            .unwrap(),
+    ]
+}
+
+fn complexify(system: &FusionSystem<Surd>) -> FusionSystem<Complex<Surd>> {
+    system.map_symbols(|&x| Complex::from(x))
+}
+
 #[test]
 fn a_real_system_can_be_a_complex_gauge_transform() {
     // For the e-bit x and the defect parity s, transforming by i^{x_a s_b}
     // multiplies F by the real sign (-1)^{x_a s_c (x_b + s_b)}.
     let system = toric_twist(Indicator::Positive);
     let ring = system.ring();
-    let electric = |label: usize| label >= 3;
-    let defect = |label: usize| label % 3 == 2;
-    let twisted = FusionSystem::new(Arc::clone(ring), |m| {
-        let value = *system.symbol(m).unwrap();
-        if electric(m.a) && defect(m.c) && (electric(m.b) ^ defect(m.b)) {
-            value.negated()
-        } else {
-            value
-        }
-    });
+    let [x, s] = &toric_gradings(ring);
+    let twisted = system
+        .twist_by_cup([x, x, s])
+        .unwrap()
+        .twist_by_cup([x, s, s])
+        .unwrap();
     assert!(twisted.verify().unwrap().is_consistent());
     let Equivalence::Distinct(separation) = system.equivalence(&twisted).unwrap() else {
         panic!("the transformation is not real")
@@ -541,15 +551,57 @@ fn a_real_system_can_be_a_complex_gauge_transform() {
     check_separation(&system, &twisted, &separation);
 
     let gauge = Gauge::new(Arc::clone(ring), |[a, b, _]| {
-        if electric(a) && defect(b) {
+        if x.odd()[a] && s.odd()[b] {
             Complex::i()
         } else {
             Complex::one()
         }
     })
     .unwrap();
-    let embed = |s: &FusionSystem<Surd>| s.map_symbols(|&x| Complex::from(x));
-    assert_eq!(embed(&system).transform(&gauge).unwrap(), embed(&twisted));
+    assert_eq!(
+        complexify(&system).transform(&gauge).unwrap(),
+        complexify(&twisted)
+    );
+}
+
+#[test]
+fn pentagons_alone_allow_unequal_species() {
+    let [plus, minus] = SIGNS.map(toric_twist);
+    let ring = plus.ring();
+    let [x, s] = &toric_gradings(ring);
+    let mixed = plus.twist_by_cup([x, s, s]).unwrap();
+    assert!(mixed.verify().unwrap().is_consistent());
+    assert_eq!(tree_pentagon(&mixed), (2176, 0));
+
+    // The charges are untouched, but the species carry opposite indicators.
+    let charges = [t::ONE, t::PSI, t::E, t::M];
+    assert_eq!(mixed.restrict(&charges), plus.restrict(&charges));
+    for (species, sign) in [t::SIGMA_PLUS, t::SIGMA_MINUS].into_iter().zip(SIGNS) {
+        let single = mixed.restrict(&[t::ONE, t::PSI, species]).unwrap();
+        assert!(single.equivalence(&ising(sign)).unwrap().is_equivalent());
+    }
+    for other in [&plus, &minus] {
+        let answer = complexify(&mixed)
+            .equivalence_up_to(&complexify(other), &ring.automorphisms())
+            .unwrap();
+        assert!(matches!(answer, RelabelledEquivalence::Distinct(_)));
+    }
+
+    // Three independent cocycles realise all indicators of e, σ₊ and σ₋.
+    let mut indicators = BTreeSet::new();
+    for mask in 0..8 {
+        let mut system = plus.clone();
+        for (bit, cup) in [[x, x, x], [s, s, s], [x, s, s]].into_iter().enumerate() {
+            if mask >> bit & 1 == 1 {
+                system = system.twist_by_cup(cup).unwrap();
+            }
+        }
+        assert!(system.verify().unwrap().is_consistent());
+        let signs = [t::E, t::SIGMA_PLUS, t::SIGMA_MINUS]
+            .map(|label| system.indicator(label).unwrap() == Some(Indicator::Positive));
+        indicators.insert(signs);
+    }
+    assert_eq!(indicators.len(), 8);
 }
 
 #[test]

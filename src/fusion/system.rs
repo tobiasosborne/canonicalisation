@@ -272,6 +272,32 @@ impl<S: Scalar> FusionSystem<S> {
         Ok(short == long)
     }
 
+    /// Multiplies `F^{abc}` by `(-1)^{x(a) y(b) z(c)}` for gradings `[x, y, z]`.
+    ///
+    /// The sign is a cup product of homomorphisms to Z₂ and hence a 3-cocycle.
+    /// Every pentagon therefore survives.
+    ///
+    /// # Errors
+    ///
+    /// The gradings must be additive for these fusion rules.
+    pub fn twist_by_cup(&self, gradings: [&Grading; 3]) -> Result<Self, FusionError> {
+        for grading in gradings {
+            self.ring.grading(grading.odd())?;
+        }
+        let [x, y, z] = gradings.map(Grading::odd);
+        let symbols = self.ring.moves().iter().zip(&self.symbols);
+        let symbols = symbols
+            .map(|(m, value)| {
+                if x[m.a] && y[m.b] && z[m.c] {
+                    value.negated()
+                } else {
+                    value.clone()
+                }
+            })
+            .collect();
+        Ok(Self::from_symbols(Arc::clone(&self.ring), symbols))
+    }
+
     /// Multiplies `F^{abc}` by minus one when `a`, `b` and `c` are all odd.
     ///
     /// The sign is the 3-cocycle generating `H³(Z₂, U(1))`, pulled back along
@@ -280,21 +306,9 @@ impl<S: Scalar> FusionSystem<S> {
     ///
     /// # Errors
     ///
-    /// The grading must come from the same fusion rules.
+    /// The grading must be additive for these fusion rules.
     pub fn stack_spt(&self, grading: &Grading) -> Result<Self, FusionError> {
-        let odd = self.ring.grading(grading.odd())?;
-        let odd = odd.odd();
-        let symbols = self.ring.moves().iter().zip(&self.symbols);
-        let symbols = symbols
-            .map(|(m, value)| {
-                if odd[m.a] && odd[m.b] && odd[m.c] {
-                    value.negated()
-                } else {
-                    value.clone()
-                }
-            })
-            .collect();
-        Ok(Self::from_symbols(Arc::clone(&self.ring), symbols))
+        self.twist_by_cup([grading; 3])
     }
 
     /// Pulls the F-symbols back along an automorphism of the fusion rules.
