@@ -14,25 +14,25 @@ open CosetBound (Words)
 
 variable {n m : Nat}
 
-private def cache {d : Nat} (f : Fin d → Fin d) : Fin d → Fin d :=
-  let a := Array.ofFn f
-  fun i => a[i.val]'(by rw [Array.size_ofFn]; exact i.isLt)
+-- Keep the array outside the returned closure. Eta-expanding a function
+-- that internally calls ofFn would rebuild the table on *every* lookup.
+private def table {d : Nat} (a : Array (Fin d)) (h : a.size = d) (i : Fin d) : Fin d :=
+  a[i.val]'(by rw [h]; exact i.isLt)
 
-private theorem cache_eq {d : Nat} (f : Fin d → Fin d) : cache f = f := by
-  funext i
-  exact Array.getElem_ofFn _
-
-private def densePerm (p : Perm n) : Perm n where
-  push := cache p.push
-  pull := cache p.pull
-  pull_push i := by rw [cache_eq, cache_eq, p.pull_push]
-  push_pull i := by rw [cache_eq, cache_eq, p.push_pull]
+private def densePerm (p : Perm n) : Perm n :=
+  let push := Array.ofFn p.push
+  let pull := Array.ofFn p.pull
+  let f := table push Array.size_ofFn
+  let g := table pull Array.size_ofFn
+  have hf : f = p.push := funext fun _ => Array.getElem_ofFn _
+  have hg : g = p.pull := funext fun _ => Array.getElem_ofFn _
+  ⟨f, g, by rw [hf, hg]; exact p.pull_push, by rw [hf, hg]; exact p.push_pull⟩
 
 def materialize (g : SignedPerm n m) : SignedPerm n m :=
   ⟨densePerm g.position, densePerm g.label, g.negative⟩
 
 theorem materialize_eq (g : SignedPerm n m) : materialize g = g :=
-  SignedPerm.ext (congrFun (cache_eq _)) (congrFun (cache_eq _)) rfl
+  SignedPerm.ext (fun _ => Array.getElem_ofFn _) (fun _ => Array.getElem_ofFn _) rfl
 
 inductive Node where
   | leaf
