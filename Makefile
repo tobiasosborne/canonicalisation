@@ -3,12 +3,14 @@ export PATH := $(PATH):$(HOME)/.elan/bin:$(HOME)/.cargo/bin
 export CARGO_TARGET_DIR := $(abspath $(or $(CARGO_TARGET_DIR),target))
 PRODUCER := $(CARGO_TARGET_DIR)/debug/canon
 COSET_PRODUCER := $(CARGO_TARGET_DIR)/debug/canon-coset
+BLOCK_PRODUCER := $(CARGO_TARGET_DIR)/debug/canon-blocks
 CHECKER := lean/.lake/build/bin/canon-check
 REFERENCE := lean/.lake/build/bin/canon-reference
+BLOCK_REFERENCE := lean/.lake/build/bin/canon-block-reference
 
-.PHONY: check build rust lean rust-test audit replay roundtrip coset-check network-check demo book
+.PHONY: check build rust lean rust-test audit replay roundtrip coset-check block-check open-check network-check demo book
 
-check: rust-test audit roundtrip coset-check network-check
+check: rust-test audit roundtrip coset-check block-check open-check network-check
 
 build: rust lean
 
@@ -16,7 +18,7 @@ book:
 	python3 tools/book.py
 
 rust:
-	cargo build --locked --bin canon --bin canon-coset
+	cargo build --locked --bin canon --bin canon-coset --bin canon-blocks
 
 lean:
 	cd lean && lake build
@@ -41,6 +43,13 @@ roundtrip: build
 
 coset-check: build
 	python3 tests/coset_replay.py "$(COSET_PRODUCER)" "$(CHECKER)"
+
+block-check: build
+	python3 tests/block_replay.py "$(BLOCK_PRODUCER)" "$(BLOCK_REFERENCE)"
+
+open-check: build
+	cargo build --locked --example gluing
+	python3 tests/open_replay.py "$(CARGO_TARGET_DIR)/debug/examples/gluing" "$(COSET_PRODUCER)" "$(CHECKER)"
 
 network-check: build
 	@mkdir -p "$(CARGO_TARGET_DIR)/demo"

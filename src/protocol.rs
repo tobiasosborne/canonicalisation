@@ -14,7 +14,7 @@ pub struct Action {
     pub generators: Vec<Generator>,
 }
 
-fn next_natural<'a>(
+pub(crate) fn next_natural<'a>(
     tokens: &mut impl Iterator<Item = &'a str>,
     field: &str,
 ) -> Result<usize, String> {
@@ -26,7 +26,7 @@ fn next_natural<'a>(
     token.parse().map_err(|_| invalid())
 }
 
-fn read_indices<'a>(
+pub(crate) fn read_indices<'a>(
     tokens: &mut impl Iterator<Item = &'a str>,
     count: usize,
     field: &str,

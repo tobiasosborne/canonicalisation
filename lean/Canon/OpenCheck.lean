@@ -394,10 +394,47 @@ theorem gluing_kernel {ν : Perm (e + e')} {a : SignedPerm e h × SignedPerm e' 
   have sign : (s ^^ s') = false := sign
   cases s <;> cases s' <;> first | exact .inl rfl | exact .inr rfl | cases sign
 
+/-- A partial matching with its inverse. -/
+structure Matching (e e' : Nat) where
+  right : Fin e → Option (Fin e')
+  left : Fin e' → Option (Fin e)
+  partner : ∀ i j, right i = some j ↔ left j = some i
+
+theorem Matching.ext {f g : Matching e e'} (h : f.right = g.right) : f = g := by
+  obtain ⟨r, l, p⟩ := f
+  obtain ⟨r', l', p'⟩ := g
+  obtain rfl : r = r' := h
+  obtain rfl : l = l' := by
+    funext j
+    apply Option.ext
+    intro i
+    rw [← p, ← p']
+  rfl
+
+/-- Relabel both ends of each pair. This is the action used for the marked
+symmetry group, with the inverse carried along. -/
+def Matching.action (h h' : Nat) :
+    RightAction (pair (group e h) (group e' h')) (Matching e e') where
+  act f a :=
+    { right := (matchings e e').act f.right (a.1.position, a.2.position)
+      left := (matchings e' e).act f.left (a.2.position, a.1.position)
+      partner := by
+        intro i j
+        simp only [matchings, Option.map_eq_some_iff]
+        constructor
+        · rintro ⟨k, hk, rfl⟩
+          rw [a.2.position.pull_push]
+          exact ⟨_, (f.partner _ _).mp hk, a.1.position.push_pull i⟩
+        · rintro ⟨k, hk, rfl⟩
+          rw [a.1.position.pull_push]
+          exact ⟨_, (f.partner _ _).mpr hk, a.2.position.push_pull j⟩ }
+  act_one f := Matching.ext ((matchings e e').act_one f.right)
+  act_mul f a b := Matching.ext
+    ((matchings e e').act_mul f.right (a.1.position, a.2.position) (b.1.position, b.2.position))
+
 /-- Each leg sees its partner on the other side. -/
-def partners (f : Fin e → Option (Fin e')) (f' : Fin e' → Option (Fin e)) :
-    Fin (e + e') → Option (Fin (e + e')) :=
-  Fin.addCases (fun i => (f i).map (Fin.natAdd e)) fun j => (f' j).map (Fin.castAdd e')
+def Matching.partners (f : Matching e e') : Fin (e + e') → Option (Fin (e + e')) :=
+  Fin.addCases (fun i => (f.right i).map (Fin.natAdd e)) fun j => (f.left j).map (Fin.castAdd e')
 
 def legLabel (h h' : Nat) : Option (Fin (e + e')) → Fin (e + e' + 1 + h + h')
   | none => Fin.castAdd h' (Fin.castAdd h (Fin.natAdd (e + e') 0))
@@ -412,81 +449,66 @@ theorem legLabel_injective : Function.Injective (legLabel (e := e) (e' := e') h 
     simp only [legLabel, Fin.val_castAdd] at this
     exact congrArg some (Fin.ext this)
 
-def gluingWord (ν : Perm (e + e')) (h h' : Nat) (f : Fin e → Option (Fin e'))
-    (f' : Fin e' → Option (Fin e)) : Word :=
-  tabulate fun i => legLabel h h' ((partners f f' (ν.pull i)).map ν.push)
+def gluingWord (ν : Perm (e + e')) (h h' : Nat) (f : Matching e e') : Word :=
+  tabulate fun i => legLabel h h' ((f.partners (ν.pull i)).map ν.push)
 
-variable {ν : Perm (e + e')} {f : Fin e → Option (Fin e')} {f' : Fin e' → Option (Fin e)}
+variable {ν : Perm (e + e')} {f : Matching e e'}
+
+def Matching.word (ν : Perm (e + e')) (h h' : Nat) (f : Matching e e') :
+    CosetBound.Words (e + e') (e + e' + 1 + h + h') :=
+  ⟨gluingWord ν h h' f, tabulate_valid _⟩
+
+theorem word_injective : Function.Injective (Matching.word ν h h') := by
+  intro f g eq
+  apply Matching.ext
+  funext i
+  have read := congrArg (fun w : CosetBound.Words _ _ => readWord w.property) eq
+  simp only [Matching.word, gluingWord, read_tabulate] at read
+  have at_i := legLabel_injective (congrFun read (ν.push (Fin.castAdd e' i)))
+  simp only [ν.pull_push, Matching.partners, Fin.addCases_left] at at_i
+  cases l : f.right i <;> cases r : g.right i <;> simp [l, r] at at_i ⊢
+  exact natAdd_inj (ν.injective at_i)
+
+/-- The word action follows the action on matchings. -/
+theorem word_moves (f : Matching e e') (a : SignedPerm e h × SignedPerm e' h') :
+    ((Matching.action h h').act f a).word ν h h' =
+      (validWordAction _ _).act (f.word ν h h') ((gluing ν h h').map a) := by
+  apply Subtype.ext
+  simp only [Matching.word, gluingWord, validWordAction, read_tabulate]
+  congr 1
+  funext i
+  let s := blocks a.1.position a.2.position
+  have position : ν.pull (((gluing ν h h').map a).position.pull i) = s.pull (ν.pull i) := by
+    show ν.pull ((renumber ν s).pull i) = _
+    simp only [renumber, Perm.mul, Perm.inv, ν.pull_push]
+  have moved (z : Option (Fin (e + e'))) :
+      ((gluing ν h h').map a).label.push (legLabel h h' (z.map ν.push)) =
+        legLabel h h' ((z.map s.push).map ν.push) := by
+    cases z <;> simp [gluing, legLabel, Perm.one, s, renumber, Perm.mul, Perm.inv, ν.pull_push]
+  show _ = ((gluing ν h h').map a).label.push (legLabel h h' _)
+  rw [position, moved]
+  congr 2
+  refine Fin.addCases (fun i => ?_) (fun j => ?_) (ν.pull i)
+  · simp [s, blocks, Matching.partners, Matching.action, matchings, Option.map_map, Function.comp_def]
+  · simp [s, blocks, Matching.partners, Matching.action, matchings, Option.map_map, Function.comp_def]
 
 /-- The mate word is fixed exactly by the pairs that agree on every partner. -/
-theorem gluing_fixes (partner : ∀ i j, f i = some j ↔ f' j = some i)
-    (a : SignedPerm e h × SignedPerm e' h') :
-    (validWordAction _ _).Fixes ⟨gluingWord ν h h' f f', tabulate_valid _⟩
-        ((gluing ν h h').map a) ↔
-      (matchings e e').Fixes f (a.1.position, a.2.position) := by
-  let s := blocks a.1.position a.2.position
-  have moved (z : Option (Fin (e + e'))) :
-      ((gluing ν h h').map a).label.push (legLabel h h' z) =
-        legLabel h h' (z.map (renumber ν s).push) := by
-    cases z <;> simp [gluing, legLabel, Perm.one, s]
-  have step : (validWordAction _ _).Fixes ⟨gluingWord ν h h' f f', tabulate_valid _⟩
-      ((gluing ν h h').map a) ↔ ∀ i, partners f f' (s.push i) = (partners f f' i).map s.push := by
-    refine fixes_tabulate.trans ⟨fun eq i => ?_, fun eq i => ?_⟩
-    · have hi := eq (ν.push i)
-      rw [moved, legLabel_injective.eq_iff] at hi
-      have position : ((gluing ν h h').map a).position.push (ν.push i) = ν.push (s.push i) := by
-        show (renumber ν s).push (ν.push i) = _
-        simp only [renumber, Perm.mul, Perm.inv, ν.pull_push]
-      rw [position, ν.pull_push, ν.pull_push] at hi
-      cases l : partners f f' (s.push i) <;> cases r : partners f f' i <;>
-        simp [l, r, renumber, Perm.mul, Perm.inv, ν.pull_push] at hi ⊢
-      exact ν.injective hi
-    · rw [moved, legLabel_injective.eq_iff]
-      have position : ν.pull (((gluing ν h h').map a).position.push i) = s.push (ν.pull i) := by
-        show ν.pull ((renumber ν s).push i) = _
-        simp only [renumber, Perm.mul, Perm.inv, ν.pull_push]
-      rw [position, eq]
-      cases partners f f' (ν.pull i) <;>
-        simp [renumber, Perm.mul, Perm.inv, ν.pull_push]
-  rw [step, matchings_fixes]
-  constructor
-  · intro eq i
-    have hi := eq (Fin.castAdd e' i)
-    simp only [s, blocks_left, partners, Fin.addCases_left] at hi
-    cases l : f (a.1.position.push i) <;> cases r : f i <;> simp [l, r] at hi ⊢
-    exact natAdd_inj hi
-  · intro eq
-    refine Fin.addCases (fun i => ?_) fun j => ?_
-    · simp only [s, blocks_left, partners, Fin.addCases_left, eq]
-      cases f i <;> simp
-    · -- The right partner function is the inverse of the left one.
-      have back : f' (a.2.position.push j) = (f' j).map a.1.position.push := by
-        apply Option.ext
-        intro i
-        rw [← partner, Option.map_eq_some_iff]
-        constructor
-        · intro hi
-          have hj := eq (a.1.position.pull i)
-          rw [a.1.position.push_pull, hi] at hj
-          obtain ⟨j', hj', e⟩ := Option.map_eq_some_iff.mp hj.symm
-          rw [a.2.position.injective e] at hj'
-          exact ⟨_, (partner _ _).mp hj', a.1.position.push_pull i⟩
-        · rintro ⟨i', hi', rfl⟩
-          rw [eq, (partner _ _).mpr hi']
-          rfl
-      simp only [s, blocks_right, partners, Fin.addCases_right, back]
-      cases f' j <;> simp
+theorem gluing_fixes (a : SignedPerm e h × SignedPerm e' h') :
+    (validWordAction _ _).Fixes (f.word ν h h') ((gluing ν h h').map a) ↔
+      (matchings e e').Fixes f.right (a.1.position, a.2.position) := by
+  unfold RightAction.Fixes
+  rw [← word_moves, word_injective.eq_iff]
+  exact ⟨fun eq => congrArg Matching.right eq, fun eq => Matching.ext eq⟩
 
 /-- An accepted certificate for the faithful gluing problem reports the exact
 order of the group preserving the cut and its sides, unless both pieces carry
 the bare negative move. It detects every odd marked symmetry in all cases. -/
 theorem gluing_verified {S : List (SignedPerm e h)} {S' : List (SignedPerm e' h')}
-    (partner : ∀ i j, f i = some j ↔ f' j = some i)
     {c : CosetCheck.Claim (e + e') (e + e' + 1 + h + h')} {a : Counts}
     (v : CosetCheck.Verified (problem (gluing ν h h') (pairGenerators (group e h) (group e' h') S S')
-      (gluingWord ν h h' f f')) c a) :
+      (gluingWord ν h h' f)) c a) :
     let M := Marked (boundary e h) (boundary e' h') (matchings e e')
-      (Generated (group e h) S) (Generated (group e' h') S') f
+      (Generated (group e h) S) (Generated (group e' h') S') f.right
     (c.sign = .zero ↔ ∃ b, M b ∧ (b.1.negative ^^ b.2.negative) = true) ∧
     (¬ (Generated (group e h) S (flip e h) ∧ Generated (group e' h') S' (flip e' h')) →
       HasOrder M a.stabiliserOrder) ∧
@@ -495,12 +517,12 @@ theorem gluing_verified {S : List (SignedPerm e h)} {S' : List (SignedPerm e' h'
   intro M
   have meaning := transfer v
   have same : Fixers (gluing ν h h') (pairGenerators (group e h) (group e' h') S S')
-      ⟨gluingWord ν h h' f f', v.valid.1⟩ = M := by
+      ⟨gluingWord ν h h' f, v.valid.1⟩ = M := by
     funext b
     apply propext
     unfold Fixers M Marked stabiliser
     rw [pair_generated]
-    exact and_congr_right' (gluing_fixes partner b)
+    exact and_congr_right' (gluing_fixes b)
   have sub : IsSubgroup _ M := same ▸ fixers_subgroup _
   refine ⟨?_, fun apart => ?_, fun both => ?_⟩
   · rw [meaning.zero, same]
@@ -523,25 +545,24 @@ theorem gluing_verified {S : List (SignedPerm e h)} {S' : List (SignedPerm e' h'
       · rintro (rfl | rfl)
         · exact ((gluing ν h h').kernel_subgroup sub).one
         · refine ⟨⟨both, ?_⟩, ?_⟩
-          · exact (matchings e e').act_one f
+          · exact (matchings e e').act_one f.right
           · exact (gluing ν h h').map_one
       · exact fun hb => gluing_kernel hb.2
 
 /-- The certified order is the product of the two kernel orders and the order
 found on the boundary alone. The two computations share no search. -/
 theorem certified_product {S : List (SignedPerm e h)} {S' : List (SignedPerm e' h')}
-    (partner : ∀ i j, f i = some j ↔ f' j = some i)
     {c : CosetCheck.Claim (e + e') (e + e' + 1 + h + h')} {a : Counts}
     (v : CosetCheck.Verified (problem (gluing ν h h')
-      (pairGenerators (group e h) (group e' h') S S') (gluingWord ν h h' f f')) c a)
+      (pairGenerators (group e h) (group e' h') S S') (gluingWord ν h h' f)) c a)
     (apart : ¬ (Generated (group e h) S (flip e h) ∧ Generated (group e' h') S' (flip e' h')))
     {m k k' : Nat}
     (cut : HasOrder (stabiliser (matchings e e') (Both ((boundary e h).Image (Generated (group e h) S))
-      ((boundary e' h').Image (Generated (group e' h') S'))) f) m)
+      ((boundary e' h').Image (Generated (group e' h') S'))) f.right) m)
     (left : HasOrder ((boundary e h).Kernel (Generated (group e h) S)) k)
     (right : HasOrder ((boundary e' h').Kernel (Generated (group e' h') S')) k') :
     a.stabiliserOrder = m * (k * k') :=
-  ((gluing_verified partner v).2.1 apart).unique
+  ((gluing_verified v).2.1 apart).unique
     (marked_order (Coset.generated_subgroup _ S) (Coset.generated_subgroup _ S') cut left right)
 
 end Gluing
@@ -605,13 +626,13 @@ theorem three_nullary :
 /-- A two-leg piece with one hidden point and a swap of the given sign. -/
 def swap (odd : Bool) : List (SignedPerm 2 1) := [⟨table 2 [1, 0], Perm.one 1, odd⟩]
 
-def straight : Fin 2 → Option (Fin 2) := some
+def parallel : Matching 2 2 := ⟨some, some, fun _ _ => by simp [eq_comm]⟩
 
 def interleaved : Perm (2 + 2) := table 4 [0, 2, 1, 3]
 
 theorem swaps_valid (a b : Bool) : (problem (gluing interleaved 1 1)
     (pairGenerators (group 2 1) (group 2 1) (swap a) (swap b))
-    (gluingWord interleaved 1 1 straight straight)).Valid := problem_valid (tabulate_valid _)
+    (gluingWord interleaved 1 1 parallel)).Valid := problem_valid (tabulate_valid _)
 
 /-- An antisymmetric piece is nonzero on its own. Glued to a symmetric piece
 it cancels. Glued to another antisymmetric piece it survives with a group of

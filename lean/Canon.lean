@@ -1,6 +1,7 @@
 import Canon.Alternating
 import Canon.Bar
 import Canon.BarDescent
+import Canon.BlockProtocol
 import Canon.BuildChain
 import Canon.Category
 import Canon.Chain
@@ -27,8 +28,10 @@ import Canon.IsingClass
 import Canon.Network
 import Canon.OpenBoundary
 import Canon.OpenCheck
+import Canon.OpenClasses
 import Canon.OpenCut
 import Canon.OpenGlue
+import Canon.OrbitColors
 import Canon.Order
 import Canon.PairCheck
 import Canon.PairProtocol
