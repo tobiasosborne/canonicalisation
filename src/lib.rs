@@ -23,6 +23,7 @@ pub mod qed;
 pub mod qed_counts;
 pub mod quartic;
 pub mod quartic_counts;
+pub mod sparse;
 pub mod tensor;
 pub mod transport;
 pub mod vector;
