@@ -19,6 +19,7 @@ pub mod paired;
 pub mod pointed;
 pub mod power;
 pub mod protocol;
+pub mod qed;
 pub mod quartic;
 pub mod quartic_counts;
 pub mod tensor;
