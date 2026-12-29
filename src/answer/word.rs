@@ -12,7 +12,7 @@ use crate::{
     validate_permutation,
 };
 
-use super::membership::word_chain;
+use super::membership::PointSupport;
 use super::{
     Canon, Coefficient, Convention, Evidence, Exhausted, Outcome, Replay, Size, Subject, Support,
     WordCanon,
@@ -311,7 +311,8 @@ impl<'a> Word<'a> {
         let embedding = Embedding::new(self.input.len(), self.label_count)?;
         if fixed {
             let t = self.identity()?;
-            let order = chain_order(&word_chain(&embedding, self.generators)?);
+            let support = PointSupport::new(&embedding, self.generators)?;
+            let order = chain_order(&support.chain(&embedding, self.generators)?);
             return Ok(Solution::Fixed {
                 problem: self,
                 sign: signs(&t, self.generators),
@@ -371,7 +372,10 @@ impl<'a> Word<'a> {
         self.validate()?;
         let n = self.input.len();
         let embedding = Embedding::new(n, self.label_count)?;
-        let group = word_chain(&embedding, self.generators)?;
+        // Derive the support solely from the action supplied by the caller.
+        // Submitted maps must fix all omitted points individually.
+        let support = PointSupport::new(&embedding, self.generators)?;
+        let group = support.chain(&embedding, self.generators)?;
         let reaches = |g: &Generator, target: &[usize]| -> Result<bool, WordError> {
             if target.len() != n
                 || validate_permutation(&g.positions, n, 0, PermutationDomain::Positions).is_err()
@@ -384,20 +388,36 @@ impl<'a> Word<'a> {
                 .iter()
                 .zip(target)
                 .all(|(&j, &v)| g.labels[self.input[j]] == v)
-                && group.contains(&embedding.encode(g)?))
+                && support
+                    .project(embedding.encode(g)?)
+                    .map_err(AnalysisError::from)?
+                    .is_some_and(|p| group.contains(&p)))
         };
         if !reaches(submission.transporter, submission.representative)? {
             return Err(WordError::Transport);
         }
+        // The fixed strategy borrows this exact slice. Reuse the freshly
+        // checked group only after establishing equality and checking fixation.
+        let same = std::ptr::eq(submission.generators, self.generators)
+            || submission.generators == self.generators;
         for (index, g) in submission.generators.iter().enumerate() {
-            if !reaches(g, self.input)? {
+            let valid = if same {
+                g.fixes(self.input)
+            } else {
+                reaches(g, self.input)?
+            };
+            if !valid {
                 return Err(WordError::Fixer { index });
             }
         }
         if signs(submission.transporter, submission.generators) != submission.sign {
             return Err(WordError::Sign);
         }
-        let mut order = chain_order(&word_chain(&embedding, submission.generators)?);
+        let mut order = if same {
+            chain_order(&group)
+        } else {
+            chain_order(&support.chain(&embedding, submission.generators)?)
+        };
         if order != submission.order {
             return Err(WordError::Order);
         }

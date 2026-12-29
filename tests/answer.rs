@@ -351,3 +351,85 @@ fn a_leg_exchange_and_an_invisible_odd_kernel_have_different_effects() {
     assert_eq!(view.coefficient().with_legs(&id), Some(Sign::Zero));
     assert_eq!(view.coefficient().with_legs(&swap), Some(Sign::Zero));
 }
+
+#[test]
+fn fixed_alphabet_drops_only_points_fixed_by_every_generator() {
+    // All of S_32 fixes this word. A dense chain on the 24,000 extra points
+    // would retain one long inverse for every basic transversal.
+    let input = [0; 32];
+    let id = Generator {
+        positions: (0..32).collect(),
+        labels: (0..24_000).collect(),
+        negative: false,
+    };
+    let mut swap = id.clone();
+    swap.positions.swap(0, 1);
+    let mut cycle = id.clone();
+    cycle.positions.rotate_left(1);
+    let mut hidden = id.clone();
+    hidden.labels.swap(23_998, 23_999);
+    hidden.negative = true;
+    let moves = [swap, cycle, hidden];
+    let order: Order = (1..=32).product();
+
+    let word = Word {
+        input: &input,
+        label_count: 24_000,
+        generators: &moves[..2],
+    };
+    let answer = answered(
+        word.solve(Request {
+            node_budget: 1,
+            check: None,
+        })
+        .unwrap(),
+    );
+    assert_eq!(answer.strategy(), Strategy::Fixed);
+    let view = answer.canon();
+    assert_eq!(view.stabiliser_order(), order);
+    let mut claim = view.submission();
+    let check = Check::Complete { image_budget: 1 };
+    assert!(
+        answered(word.check(&claim, check).unwrap())
+            .evidence()
+            .complete_replay()
+    );
+    let fibre = view.transports().unwrap();
+    assert!(fibre.contains(&moves[0]).unwrap());
+    let mut outsider = moves[2].clone();
+    outsider.negative = false;
+    assert!(!fibre.contains(&outsider).unwrap());
+    claim.transporter = &outsider;
+    assert!(matches!(
+        word.check(&claim, check),
+        Err(WordError::Transport)
+    ));
+    claim.transporter = &id;
+    claim.generators = std::slice::from_ref(&outsider);
+    assert!(matches!(
+        word.check(&claim, check),
+        Err(WordError::Fixer { index: 0 })
+    ));
+
+    // The added generator moves only two unused labels and the sign. They
+    // are now essential points even though the object orbit still has size one.
+    let larger = Word {
+        generators: &moves,
+        ..word
+    };
+    let verified = answered(
+        larger
+            .solve(Request {
+                node_budget: 1,
+                check: Some(check),
+            })
+            .unwrap(),
+    );
+    let view = verified.canon();
+    assert_eq!(view.coefficient().scalar(), Some(Sign::Zero));
+    assert_eq!(view.stabiliser_order(), &order * &Order::from(2));
+    assert_eq!(view.evidence().order(), OrderEvidence::Exact);
+    let fibre = view.transports().unwrap();
+    assert!(fibre.contains(&moves[2]).unwrap());
+    assert!(!fibre.contains(&outsider).unwrap());
+}
