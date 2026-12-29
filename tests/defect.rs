@@ -917,6 +917,26 @@ fn traces_survive_text_and_replay() {
     assert_eq!(loose.parse(), Ok(trace));
 }
 
+/// The replay moves measurements back through the braid. The recorder does not.
+#[test]
+fn random_small_traces_replay_to_the_recorded_state() {
+    let mut random = Random(7);
+    for (signs, species) in theories() {
+        for count in [2, 4, 6, 12] {
+            let channels = (0..count / 2).map(|_| random.channel()).collect();
+            let mut run = Recorder::new(signs, species, channels).unwrap();
+            for _ in 0..40 {
+                run.cross(random.crossing(count)).unwrap();
+                run.cross(random.crossing(count)).unwrap();
+                let (i, j) = random.distinct(count);
+                run.measure(i, j, || random.channel()).unwrap();
+            }
+            let state = run.state().clone();
+            assert_eq!(run.finish().verify(), Ok(state));
+        }
+    }
+}
+
 #[test]
 fn every_changed_token_is_rejected() {
     let text = small_trace().to_string();
