@@ -30,10 +30,10 @@ the species in question. A *diagram* satisfies
 A propagator that meets no vertex is excluded by P1, and the empty diagram by
 P3. Tadpoles $s(v)=v$ and parallel propagators are allowed.
 
-A permutation $σ$ of the vertices acts on the tables. Extend it by the
-identity to external labels. An isomorphism $σ:g→h$ satisfies
-`h.incoming[i]` $=σ($`g.incoming[i]`$)$, $s_h(σv)=σ(s_g v)$ and
-$m_h(σv)=σ(m_g v)$. $\mathrm{Aut}(g)$ consists of the isomorphisms $g→g$.
+A permutation $\sigma$ of the vertices acts on the tables. Extend it by the
+identity to external labels. An isomorphism $\sigma:g\to h$ satisfies
+`h.incoming[i]` $=\sigma($`g.incoming[i]`$)$, $s_h(\sigma v)=\sigma(s_g v)$ and
+$m_h(\sigma v)=\sigma(m_g v)$. $\mathrm{Aut}(g)$ consists of the isomorphisms $g\to g$.
 
 **Claim.** `canonicalise` returns `graph`, `image`, `order`, `orbit` and
 `class` such that
@@ -54,35 +54,35 @@ $m_h(σv)=σ(m_g v)$. $\mathrm{Aut}(g)$ consists of the isomorphisms $g→g$.
 If $m(v)=m(w)$ is a vertex, apply $m$ and use P2. If it is an external
 label, P2 lists it once. QED by `Valid.succ_inj`, `Valid.mate_inj`.
 
-**⟨1⟩2. Rigidity.** Let $σ,τ:g→h$ be isomorphisms with $σ(v)=τ(v)$ for one
-vertex $v$. Then $σ=τ$.
+**⟨1⟩2. Rigidity.** Let $\sigma,\tau:g\to h$ be isomorphisms with $\sigma(v)=\tau(v)$ for one
+vertex $v$. Then $\sigma=\tau$.
 
-> **⟨2⟩1.** Let $S$ be the set where they agree. If $x∈S$ and $s(x)$ is a
-> vertex then $σ(s_gx)=s_h(σx)=s_h(τx)=τ(s_gx)$, so $s(x)∈S$. Conversely
-> $s(x)∈S$ gives $s_h(σx)=s_h(τx)$, and $x∈S$ by ⟨1⟩1. The same holds for $m$.
+> **⟨2⟩1.** Let $S$ be the set where they agree. If $x\in S$ and $s(x)$ is a
+> vertex then $\sigma(s_gx)=s_h(\sigma x)=s_h(\tau x)=\tau(s_gx)$, so $s(x)\in S$. Conversely
+> $s(x)\in S$ gives $s_h(\sigma x)=s_h(\tau x)$, and $x\in S$ by ⟨1⟩1. The same holds for $m$.
 >
-> **⟨2⟩2.** So no internal propagator leaves $S$. Since $v∈S$, P3 gives all
+> **⟨2⟩2.** So no internal propagator leaves $S$. Since $v\in S$, P3 gives all
 > vertices. QED by `Iso.rigid`.
 
 **⟨1⟩3. Two ports reach everything.** Let $S$ be a nonempty set of vertices
-that contains every `incoming[i]`, and contains $s(x)$ and $m(x)$ for $x∈S$
+that contains every `incoming[i]`, and contains $s(x)$ and $m(x)$ for $x\in S$
 whenever these are vertices. Then $S$ contains all vertices.
 
 > **⟨2⟩1.** The $f$ incoming lines and the $|S|$ fermions leaving $S$ have
 > $f+|S|$ distinct targets by P1. All lie in $S$ or among the $f$ outgoing
 > labels. That is a set of the same size, so every vertex of $S$ is such a target.
 >
-> **⟨2⟩2.** Let $s(x)∈S$. By ⟨2⟩1 this value is attained by an
-> incoming line or some $y∈S$. By P1 it is attained only once, so $x=y∈S$.
+> **⟨2⟩2.** Let $s(x)\in S$. By ⟨2⟩1 this value is attained by an
+> incoming line or some $y\in S$. By P1 it is attained only once, so $x=y\in S$.
 >
-> **⟨2⟩3.** If $m(x)∈S$ then $x=m(m(x))∈S$. With ⟨2⟩2 no internal propagator
+> **⟨2⟩3.** If $m(x)\in S$ then $x=m(m(x))\in S$. With ⟨2⟩2 no internal propagator
 > leaves $S$. Use P3. QED by `full`.
 
 ## B. The traversal
 
-`lay(v)` numbers $v,s(v),s^2(v),…$ until it meets a numbered vertex or an
+`lay(v)` numbers $v,s(v),s^2(v),\ldots$ until it meets a numbered vertex or an
 external label. `run(r)` lays all incoming lines in the order of their
-labels, then the line through $r$. For $i=0,1,…$ it lays the line through
+labels, then the line through $r$. For $i=0,1,\ldots$ it lays the line through
 the photon partner of the vertex numbered $i$.
 
 **⟨1⟩4. Coverage.** For every vertex $r$, `run(r)` numbers each vertex once.
@@ -98,16 +98,16 @@ the photon partner of the vertex numbered $i$.
 > the set is closed under $m$, contains all `incoming[i]` and contains $r$.
 > Use ⟨1⟩3. QED by `trace_perm`.
 
-**⟨1⟩5. Naturality.** Let $σ:g→h$ be an isomorphism. If `run(r)` on $g$ gives
-the vertices $v_0,v_1,…$ in order, then `run(σr)` on $h$ gives $σv_0,σv_1,…$.
-The renumbered tables $\mathrm{code}_g(r)$ and $\mathrm{code}_h(σr)$ are equal.
+**⟨1⟩5. Naturality.** Let $\sigma:g\to h$ be an isomorphism. If `run(r)` on $g$ gives
+the vertices $v_0,v_1,\ldots$ in order, then $\mathrm{run}(\sigma r)$ on $h$ gives $\sigma v_0,\sigma v_1,\ldots$.
+The renumbered tables $\mathrm{code}_g(r)$ and $\mathrm{code}_h(\sigma r)$ are equal.
 
 > **⟨2⟩1.** Every test in the traversal asks whether a value is a vertex and
-> whether it was numbered. $σ$ is injective and fixes external labels, so the
+> whether it was numbered. $\sigma$ is injective and fixes external labels, so the
 > answers agree at each step. Induct on the steps (`trace_map`).
 >
 > **⟨2⟩2.** Numbering $g$ by $v_i\mapsto i$ is an isomorphism from $g$ to
-> $\mathrm{code}_g(r)$. Numbering $h$ by $σv_i\mapsto i$ and composing with $σ$
+> $\mathrm{code}_g(r)$. Numbering $h$ by $\sigma v_i\mapsto i$ and composing with $\sigma$
 > gives the same permutation of the vertices of $g$. An isomorphism and its source
 > determine its target. QED by `code_iso`, `rooted_map`.
 
@@ -119,8 +119,8 @@ algorithm keeps the least in the lexicographic order of the three tables.
 A later code replaces it only if strictly smaller. `ties` lists the roots
 that attain it, in ascending order.
 
-**⟨1⟩6.** An isomorphism $σ:g→h$ maps permitted roots onto permitted roots.
-The first two cases follow since $σ$ respects external labels, and
+**⟨1⟩6.** An isomorphism $\sigma:g\to h$ maps permitted roots onto permitted roots.
+The first two cases follow since $\sigma$ respects external labels, and
 the last since it permutes all vertices (`mem_roots`).
 
 **⟨1⟩7. C1 and C2.**
@@ -133,10 +133,10 @@ the last since it permutes all vertices (`mem_roots`).
 > **⟨2⟩3.** If the results agree, compose the first `image` with the inverse
 > of the second. This is what `transporter` returns. QED by `complete`.
 
-**⟨1⟩8. C3 and C5.** Let $r_0$ be the chosen root. The map $σ\mapsto σ(r_0)$ is
+**⟨1⟩8. C3 and C5.** Let $r_0$ be the chosen root. The map $\sigma\mapsto \sigma(r_0)$ is
 a bijection from $\mathrm{Aut}(g)$ to `ties`.
 
-> **⟨2⟩1.** $σ(r_0)$ is permitted by ⟨1⟩6 and has the same code by ⟨1⟩5. So
+> **⟨2⟩1.** $\sigma(r_0)$ is permitted by ⟨1⟩6 and has the same code by ⟨1⟩5. So
 > it is a tie.
 >
 > **⟨2⟩2.** The map is injective by ⟨1⟩2.
@@ -160,37 +160,37 @@ Then `image[0] == 0` holds iff $\mathrm{code}(0)$ is the least code (`zero_iff`)
 
 ## D. The sign
 
-Let $π$ be the permutation of the $f$ external lines and $n$ vertices that sends each to
+Let $\pi$ be the permutation of the $f$ external lines and $n$ vertices that sends each to
 the point where its outgoing propagator ends. An outgoing label $j$ is identified with
-line $j$. Let $ρ$ be the permutation `outgoing` and $ℓ$ the number of
+line $j$. Let $\rho$ be the permutation `outgoing` and $\ell$ the number of
 closed fermion loops.
 
-**⟨1⟩10. Wick's theorem gives the sign $(-1)^n\,\mathrm{sgn}(π)$**, relative
-to the product of the pairs $ψ_j\bar{ψ}_j$ of external fields.
+**⟨1⟩10. Wick's theorem gives the sign $(-1)^n\,\mathrm{sgn}(\pi)$**, relative
+to the product of the pairs $\psi_j\bar{\psi}_j$ of external fields.
 
-> **⟨2⟩1.** Each vertex contributes $\bar{ψ}_vψ_v$, which reorders to
-> $-ψ_v\bar{ψ}_v$. The photon field and the matrices $γ^μ$ do not change this
-> sign. We obtain $(-1)^n$ and one pair $ψ_x\bar{ψ}_x$ for each of the $f+n$ points.
+> **⟨2⟩1.** Each vertex contributes $\bar{\psi}_v\psi_v$, which reorders to
+> $-\psi_v\bar{\psi}_v$. The photon field and the matrices $\gamma^{\mu}$ do not change this
+> sign. We obtain $(-1)^n$ and one pair $\psi_x\bar{\psi}_x$ for each of the $f+n$ points.
 >
-> **⟨2⟩2.** A propagator from $x$ to $π(x)$ contracts $ψ_{π(x)}\bar{ψ}_x$. Pairs
-> commute with each other. Bringing the fields $ψ$ from the order $x$ to the
-> order $π(x)$, with the $\bar{ψ}_x$ fixed, gives $\mathrm{sgn}(π)$. QED.
+> **⟨2⟩2.** A propagator from $x$ to $\pi(x)$ contracts $\psi_{\pi(x)}\bar{\psi}_x$. Pairs
+> commute with each other. Bringing the fields $\psi$ from the order $x$ to the
+> order $\pi(x)$, with the $\bar{\psi}_x$ fixed, gives $\mathrm{sgn}(\pi)$. QED.
 
-**⟨1⟩11. $(-1)^n\,\mathrm{sgn}(π)=(-1)^ℓ\,\mathrm{sgn}(ρ)$.**
+**⟨1⟩11. $(-1)^n\,\mathrm{sgn}(\pi)=(-1)^{\ell}\,\mathrm{sgn}(\rho)$.**
 
-> **⟨2⟩1.** Remove the last vertex $w$. Define $π'$ on the other points by
-> $π'(x)=π(w)$ if $π(x)=w$, and $π'(x)=π(x)$ otherwise.
+> **⟨2⟩1.** Remove the last vertex $w$. Define $\pi'$ on the other points by
+> $\pi'(x)=\pi(w)$ if $\pi(x)=w$, and $\pi'(x)=\pi(x)$ otherwise.
 >
-> **⟨2⟩2.** If $π(w)=w$ then $\mathrm{sgn}(π')=\mathrm{sgn}(π)$. Otherwise $π'$,
-> extended by a fixed point $w$, is $π$ followed by the transposition of $w$
-> and $π(w)$. The sign changes (`bypass`).
+> **⟨2⟩2.** If $\pi(w)=w$ then $\mathrm{sgn}(\pi')=\mathrm{sgn}(\pi)$. Otherwise $\pi'$,
+> extended by a fixed point $w$, is $\pi$ followed by the transposition of $w$
+> and $\pi(w)$. The sign changes (`bypass`).
 >
 > **⟨2⟩3.** In the first case one closed loop disappears. In the second case
 > every orbit keeps its other points and its first return to the external
-> lines. So $(-1)^n\,\mathrm{sgn}(π)\,(-1)^ℓ$ is unchanged in both cases.
+> lines. So $(-1)^n\,\mathrm{sgn}(\pi)\,(-1)^{\ell}$ is unchanged in both cases.
 >
-> **⟨2⟩4.** After $n$ steps $π'$ is the first return to the
-> external lines, which is $ρ$. There are no loops and no vertices. QED by
+> **⟨2⟩4.** After $n$ steps $\pi'$ is the first return to the
+> external lines, which is $\rho$. There are no loops and no vertices. QED by
 > `reduce`, `negative_eq_contraction`.
 
 **⟨1⟩12. The walk.** Following $s$ from `incoming[i]` ends at an outgoing label after
@@ -273,8 +273,8 @@ result of `canonicalise` for that input.
 >
 > **⟨2⟩3.** Without external legs a proposed image $r$ of vertex zero is
 > propagated along $s$ and $m$. If this never conflicts it defines a
-> map $φ$ of the vertices with $φs=sφ$ and $φm=mφ$. Its image is
-> closed under $s$ and $m$, so it is everything by ⟨1⟩3, and $φ$ is an
+> map $\phi$ of the vertices with $\phi s=s\phi$ and $\phi m=m\phi$. Its image is
+> closed under $s$ and $m$, so it is everything by ⟨1⟩3, and $\phi$ is an
 > automorphism. A conflict shows that there is none. So `orbit` is
 > tested in both directions (`endomorphism`, `Iso.rigid`).
 > With an external leg only the identity is accepted, by C3.
@@ -285,7 +285,7 @@ result of `canonicalise` for that input.
 > uniquely by rigidity. With a boundary the orbit is a singleton.
 >
 > **⟨2⟩5.** The lines are followed on the input as well. The sign
-> is also computed from $π$ by ⟨1⟩11, and irreducibility by cutting
+> is also computed from $\pi$ by ⟨1⟩11, and irreducibility by cutting
 > every propagator in turn. QED.
 
 Only ⟨2⟩2 uses the traversal, which it repeats with the same code. In ⟨2⟩5 the

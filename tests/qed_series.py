@@ -63,20 +63,43 @@ def series(exe, f, p, depth, column):
     return table
 
 
-def check_parity(source):
-    # The coefficient of the signed proper propagator is Catalan(L-1).
-    # Insertion of two labelled photons multiplies by (2L-1)2L.
+def square(series, degree, start):
+    """Coefficient of a square whose first possible term is at start."""
+    pairs = sum(series[i] * series[degree-i] for i in range(start, (degree+1)//2))
+    middle = series[degree//2] ** 2 if degree % 2 == 0 else 0
+    return 2 * pairs + middle
+
+
+def check_parity(source, through):
+    # Part T of docs/proofs/qed.md. The unsigned check uses differential
+    # equations in one variable. Computing all orders costs O(depth^2)
+    # integer operations, with no modular arithmetic or interpolation.
+    electron = [1]
+    y = [0, 1]
+    self_energy = [0]
     count = 0
     for row in csv.DictReader(source):
         k = int(row["loops"])
-        proper = int(row["proper_even"]) - int(row["proper_odd"])
-        connected = int(row["connected_even"]) - int(row["connected_odd"])
-        if k != count or proper != k * math.comb(2*k, k) or connected != (2 if k == 0 else 0):
-            raise ValueError(f"parity check failed at {k}")
+        if k != count or int(row["vertices"]) != 2*k + 2:
+            raise ValueError(f"wrong order or size at {count}")
+        if k:
+            electron.append((2*k - 1) * electron[-1] + square(electron, k-1, 0))
+            y.append(k * square(y, k+1, 1))
+            smaller = sum(self_energy[i] * y[k+1-i] for i in range(1, k))
+            self_energy.append(y[k+1] - smaller)
+        # Two labelled insertions, in all gaps or only in internal gaps.
+        for column, total, signed in [
+            ("connected", (2*k + 1) * (2*k + 2) * electron[k], 2 if k == 0 else 0),
+            ("proper", (2*k - 1) * (2*k) * self_energy[k], k * math.comb(2*k, k)),
+        ]:
+            even = int(row[column + "_even"])
+            odd = int(row[column + "_odd"])
+            if even + odd != total or even - odd != signed:
+                raise ValueError(f"{column} parity check failed at {k}")
         count += 1
-    if not count:
-        raise ValueError("empty parity table")
-    print(f"Checked parity differences for orders 0..{count-1}")
+    if count != through + 1:
+        raise ValueError(f"expected {through+1} parity rows, got {count}")
+    print(f"Checked all four parity counts for orders 0..{count-1}")
 
 
 def main():
@@ -84,10 +107,11 @@ def main():
     parser.add_argument("producer", type=Path)
     parser.add_argument("--depth", type=int, default=12)
     parser.add_argument("--parity-file", type=Path, help="output of qed_counts parity 1 2 all N")
+    parser.add_argument("--through", type=int, default=100, help="last parity order N to verify")
     args = parser.parse_args()
     d = args.depth
-    if d < 1:
-        raise ValueError("depth must be positive")
+    if d < 1 or args.through < 0:
+        raise ValueError("depth must be positive and last parity order nonnegative")
     tables = [series(args.producer, 1, 2, d, "proper"),
               series(args.producer, 2, 0, d, "connected")]
     # Degree <= L, so d+1 distinct evaluations determine each polynomial.
@@ -99,10 +123,12 @@ def main():
     print(f"Checked both unrestricted loop polynomials through order {d}")
     if args.parity_file:
         with args.parity_file.open() as file:
-            check_parity(file)
+            check_parity(file, args.through)
     else:
-        text = subprocess.check_output([args.producer, "parity", "1", "2", "all", "100"], text=True)
-        check_parity(io.StringIO(text))
+        text = subprocess.check_output(
+            [args.producer, "parity", "1", "2", "all", str(args.through)], text=True
+        )
+        check_parity(io.StringIO(text), args.through)
 
 
 if __name__ == "__main__":
