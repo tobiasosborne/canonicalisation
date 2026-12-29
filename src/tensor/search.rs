@@ -15,7 +15,7 @@
 //! [Proof](../../../docs/proofs/tensor-model.md)
 
 use std::cmp::Ordering;
-use std::collections::HashMap;
+use std::rc::Rc;
 
 use super::compile::{Arranged, sorts_oddly};
 use super::group::{Elements, SlotGroup, members};
@@ -118,7 +118,7 @@ struct Step {
 struct Level {
     place: usize,
     state: State,
-    choices: Vec<Choice>,
+    choices: Rc<[Choice]>,
     chosen: usize,
     /// Choices whose words are all greater than the least word.
     worse: Vec<bool>,
@@ -360,21 +360,24 @@ impl<'a> Input<'a> {
         let cell = &state.cells[self.root_cells[place]];
         let mut best: Option<Vec<usize>> = None;
         let mut choices: Vec<Choice> = Vec::new();
-        let mut names: HashMap<Vec<usize>, usize> = HashMap::new();
+        // The place that the first label of the best block points to.
+        let mut bound: Option<usize> = None;
         for (index, &factor) in cell.factors.iter().enumerate() {
-            let start = self.arranged.layout.starts[factor];
-            let linked = (start..start + self.groups[factor].rank()).any(|slot| {
-                let partner = self.partner[slot];
-                partner != NONE && self.owner[partner] != factor && self.is_open(state, partner)
-            });
+            let (link, named) = self.first_link(state, factor);
+            // Labels grow with the place of the other end.
+            if !named && bound.zip(link).is_some_and(|(bound, link)| link > bound) {
+                continue;
+            }
             // Without a link to the word so far, the first pattern is least.
-            let elements = if linked {
+            let elements = if link.is_some() {
                 self.groups[factor].all()
             } else if index == 0 {
                 1 << self.relaxed[factor].trailing_zeros()
             } else {
                 continue;
             };
+            // Only choices of the same factor can have the same decisions.
+            let mut own = choices.len();
             for element in members(elements) {
                 match self.try_place(state, factor, element, best.as_deref(), trial) {
                     Ordering::Greater => continue,
@@ -382,16 +385,23 @@ impl<'a> Input<'a> {
                     Ordering::Less => {
                         best = Some(trial.block.clone());
                         choices.clear();
-                        names.clear();
+                        own = 0;
+                        let first = self.arranged.layout.starts[factor];
+                        bound = (self.groups[factor].rank() > 0)
+                            .then(|| first + self.groups[factor].source(element, 0))
+                            .filter(|slot| trial.decisions.first() == Some(slot))
+                            .map(|_| trial.decided[0].1);
                     }
                 }
                 if trial.decisions.is_empty() {
                     continue;
                 }
-                if let Some(&choice) = names.get(&trial.decisions) {
-                    choices[choice].elements |= 1 << element;
+                let known = choices[own..]
+                    .iter_mut()
+                    .find(|choice| choice.decisions == trial.decisions);
+                if let Some(choice) = known {
+                    choice.elements |= 1 << element;
                 } else {
-                    names.insert(trial.decisions.clone(), choices.len());
                     choices.push(Choice {
                         factor,
                         elements: 1 << element,
@@ -407,13 +417,31 @@ impl<'a> Input<'a> {
         }
     }
 
-    /// Whether the factor of a slot has or can have a finished place.
-    fn is_open(&self, state: &State, slot: usize) -> bool {
-        let factor = self.owner[slot];
-        state.places[factor] != NONE || {
-            let cell = &state.cells[state.cell_of[factor]];
-            !cell.places.is_empty() && self.patterns[factor] == self.patterns[cell.factors[0]]
+    /// The first finished place that a contraction of this factor can lead to,
+    /// and whether the factor has a name in some slot.
+    fn first_link(&self, state: &State, factor: usize) -> (Option<usize>, bool) {
+        let mut named = false;
+        let mut first: Option<usize> = None;
+        for &partner in &self.partner[self.arranged.layout.slots(factor)] {
+            if partner == NONE {
+                named = true;
+                continue;
+            }
+            let other = self.owner[partner];
+            let place = if other == factor {
+                None
+            } else if state.places[other] != NONE {
+                Some(state.places[other])
+            } else {
+                let cell = &state.cells[state.cell_of[other]];
+                cell.places
+                    .first()
+                    .copied()
+                    .filter(|_| self.patterns[other] == self.patterns[cell.factors[0]])
+            };
+            first = first.into_iter().chain(place).min();
         }
+        (first, named)
     }
 
     /// Finishes a place with the given labels.
@@ -477,7 +505,7 @@ impl<'a> Input<'a> {
             place,
             state,
             worse: vec![false; choices.len()],
-            choices,
+            choices: choices.into(),
             chosen: 0,
         })
     }
@@ -725,12 +753,15 @@ impl Search<'_> {
     /// Settles all other choices at one level of the path. Returns whether a
     /// smaller word has replaced the best one.
     fn settle(&mut self, depth: usize) -> Result<bool, CosetError> {
-        while let Some(other) = self.next_choice(depth, None) {
+        let choices = Rc::clone(&self.path[depth].choices);
+        let mut classes = self.classes(&choices, depth, &[]);
+        while let Some(other) = classes.unsettled(&self.path[depth]) {
             match self.probe(depth, other)? {
                 Probe::Worse => self.path[depth].worse[other] = true,
                 Probe::Equal(arrangement) => {
                     let factors: Vec<_> = (0..self.input.groups.len()).collect();
                     let fixer = self.input.fixer(&self.arrangement, &arrangement, &factors);
+                    classes.join_images(&fixer);
                     self.retain(fixer);
                 }
                 Probe::Better(levels, state, place) => {
@@ -748,36 +779,27 @@ impl Search<'_> {
         Ok(false)
     }
 
-    /// Returns a choice that no known symmetry takes to a settled one.
-    ///
-    /// Without a branch this concerns the given level of the path. A branch
-    /// consists of another choice there and the levels below it. The question
-    /// is then about the last of these.
-    fn next_choice(&self, depth: usize, branch: Option<(usize, &[Level])>) -> Option<usize> {
-        let path = &self.path[depth];
-        let mut decided: Vec<usize> = Vec::new();
-        let level = if let Some((other, levels)) = branch {
-            let (last, before) = levels.split_last()?;
-            decided.extend(&path.choices[other].decisions);
-            for level in before {
-                decided.extend(&level.choices[level.chosen].decisions);
-            }
-            last
-        } else {
-            path
-        };
-        let mut classes = Classes::new(&level.choices);
+    /// Joins choices by the known symmetries that fix the decisions of the
+    /// path above a level and some further decided slots.
+    fn classes<'a>(&self, choices: &'a [Choice], depth: usize, decided: &[usize]) -> Classes<'a> {
+        let mut classes = Classes::new(choices);
         for (fixer, fixed) in &self.fixers {
             if *fixed >= depth && decided.iter().all(|&slot| image(fixer, slot) == slot) {
                 classes.join_images(fixer);
             }
         }
-        let mut settled = vec![false; level.choices.len()];
-        settled[classes.root(level.chosen)] = true;
-        for choice in 0..settled.len() {
-            settled[classes.root(choice)] |= level.worse[choice];
+        classes
+    }
+
+    /// Returns another choice for the last level of a branch, which starts
+    /// with a given choice at a level of the path.
+    fn next_choice(&self, depth: usize, other: usize, branch: &[Level]) -> Option<usize> {
+        let (last, before) = branch.split_last()?;
+        let mut decided = self.path[depth].choices[other].decisions.clone();
+        for level in before {
+            decided.extend(&level.choices[level.chosen].decisions);
         }
-        (0..settled.len()).find(|&choice| !settled[classes.root(choice)])
+        self.classes(&last.choices, depth, &decided).unsettled(last)
     }
 
     /// Searches below another choice of a level until its outcome is known.
@@ -797,13 +819,16 @@ impl Search<'_> {
                         .proceed(&mut state, place, &step.block, step.choices);
                     levels.extend(next);
                     place += 1;
+                    if let Some(arrangement) = self.rejoin(&state, place) {
+                        return Ok(Probe::Equal(arrangement));
+                    }
                 }
                 Ordering::Greater => loop {
                     let Some(level) = levels.last_mut() else {
                         return Ok(Probe::Worse);
                     };
                     level.worse[level.chosen] = true;
-                    if let Some(next) = self.next_choice(depth, Some((other, &levels))) {
+                    if let Some(next) = self.next_choice(depth, other, &levels) {
                         let level = levels.last_mut().expect("the last level is still there");
                         level.chosen = next;
                         state = self.input.follow(level, next, &self.best);
@@ -815,6 +840,32 @@ impl Search<'_> {
             }
         }
         Ok(Probe::Equal(self.input.arrangement(&state)))
+    }
+
+    /// Completes a state by the best arrangement, if it has used the same
+    /// factors and has put every end that is still open at the same position.
+    /// The remaining labels are then the same as well.
+    fn rejoin(&self, state: &State, place: usize) -> Option<Arrangement> {
+        let used = |factor: usize| {
+            state.places[factor] != NONE || !state.cells[state.cell_of[factor]].places.is_empty()
+        };
+        let count = self.input.groups.len();
+        if (0..count).any(|factor| used(factor) != (self.arrangement.places[factor] < place)) {
+            return None;
+        }
+        let mut arrangement = self.input.arrangement(state);
+        for factor in (0..count).filter(|&factor| !used(factor)) {
+            arrangement.places[factor] = self.arrangement.places[factor];
+            arrangement.elements[factor] = self.arrangement.elements[factor];
+        }
+        let is_alike = |(slot, &partner): (usize, &usize)| {
+            partner == NONE
+                || used(self.input.owner[slot]) == used(self.input.owner[partner])
+                || self.input.target(&arrangement, slot)
+                    == self.input.target(&self.arrangement, slot)
+        };
+        let alike = self.input.partner.iter().enumerate().all(is_alike);
+        alike.then_some(arrangement)
     }
 
     /// Reads the result off the settled path.
@@ -875,28 +926,26 @@ impl Search<'_> {
 /// The choices of a level up to known symmetries.
 struct Classes<'a> {
     choices: &'a [Choice],
-    /// The choice with given decisions. They determine it.
-    names: HashMap<&'a [usize], usize>,
-    /// The choices that involve a slot.
-    by_slot: HashMap<usize, Vec<usize>>,
+    /// The choices sorted by their decisions, which determine them.
+    sorted: Vec<usize>,
+    /// Each decided slot with a choice that involves it, sorted.
+    by_slot: Vec<(usize, usize)>,
     roots: Vec<usize>,
 }
 
 impl<'a> Classes<'a> {
     fn new(choices: &'a [Choice]) -> Self {
-        let mut by_slot: HashMap<usize, Vec<usize>> = HashMap::new();
-        for (index, choice) in choices.iter().enumerate() {
-            for &slot in &choice.decisions {
-                by_slot.entry(slot).or_default().push(index);
-            }
-        }
+        let mut sorted: Vec<_> = (0..choices.len()).collect();
+        sorted.sort_unstable_by_key(|&index| &choices[index].decisions);
+        let mut by_slot: Vec<_> = choices
+            .iter()
+            .enumerate()
+            .flat_map(|(index, choice)| choice.decisions.iter().map(move |&slot| (slot, index)))
+            .collect();
+        by_slot.sort_unstable();
         Self {
             choices,
-            names: choices
-                .iter()
-                .enumerate()
-                .map(|(index, choice)| (&choice.decisions[..], index))
-                .collect(),
+            sorted,
             by_slot,
             roots: (0..choices.len()).collect(),
         }
@@ -909,22 +958,37 @@ impl<'a> Classes<'a> {
         choice
     }
 
+    /// Finds a choice that no symmetry takes to the chosen one or to one
+    /// known to be worse.
+    fn unsettled(&self, level: &Level) -> Option<usize> {
+        let mut settled = vec![false; self.choices.len()];
+        settled[self.root(level.chosen)] = true;
+        for choice in 0..settled.len() {
+            settled[self.root(choice)] |= level.worse[choice];
+        }
+        (0..settled.len()).find(|&choice| !settled[self.root(choice)])
+    }
+
     /// Joins each choice with its image under a symmetry that fixes all
     /// earlier decisions. Returns the choices for which this was new.
     fn join_images(&mut self, fixer: &Symmetry) -> Vec<usize> {
         let mut new = Vec::new();
-        for (slot, _) in &fixer.slots {
-            for &choice in self.by_slot.get(slot).map_or(&[][..], |choices| choices) {
-                let image: Vec<_> = self.choices[choice]
-                    .decisions
-                    .iter()
-                    .map(|&slot| image(fixer, slot))
-                    .collect();
-                let image = *self
-                    .names
-                    .get(&image[..])
+        for &(moved, _) in &fixer.slots {
+            let first = self.by_slot.partition_point(|&(slot, _)| slot < moved);
+            for index in first..self.by_slot.len() {
+                let (slot, choice) = self.by_slot[index];
+                if slot != moved {
+                    break;
+                }
+                let decisions = &self.choices[choice].decisions;
+                let place = self
+                    .sorted
+                    .binary_search_by(|&other| {
+                        let images = decisions.iter().map(|&slot| image(fixer, slot));
+                        self.choices[other].decisions.iter().copied().cmp(images)
+                    })
                     .expect("a symmetry of the state permutes its choices");
-                let roots = [self.root(choice), self.root(image)];
+                let roots = [self.root(choice), self.root(self.sorted[place])];
                 if roots[0] != roots[1] {
                     self.roots[roots[0].max(roots[1])] = roots[0].min(roots[1]);
                     new.push(choice);
