@@ -10,7 +10,7 @@
 //! permutation if they agree with a sum of parities on the generators. No
 //! element can then flip the sign alone.
 
-use std::collections::{BTreeMap, HashMap};
+use std::collections::BTreeMap;
 
 use super::chain::{Images, identity};
 use super::search::{join, root};
@@ -34,26 +34,38 @@ pub(super) fn ceilings(order: &[u32], generators: &[Images]) -> Vec<usize> {
     let size = action.points.len();
 
     let mut result = vec![1; order.len()];
-    let mut classes: Vec<u32> = (0..size)
-        .map(|point| colours[point * size + point])
-        .collect();
-    let mut names = HashMap::new();
+    let mut cells = vec![(0..size).collect()];
+    split(&mut cells, |point| colours[point * size + point]);
     for (length, point) in result.iter_mut().zip(order) {
+        if cells.is_empty() {
+            break;
+        }
         let Ok(base) = action.points.binary_search(point) else {
             continue;
         };
-        let class = classes[base];
-        *length = classes.iter().filter(|&&other| other == class).count();
-        names.clear();
-        for (class, &colour) in classes.iter_mut().zip(&colours[base * size..]) {
-            let next = names.len() as u32;
-            *class = *names.entry((*class, colour)).or_insert(next);
+        if let Some(cell) = cells.iter().find(|cell| cell.contains(&base)) {
+            *length = cell.len();
         }
+        split(&mut cells, |point| colours[base * size + point]);
     }
     if !action.signs_are_parities(&colours, &odd) {
         result[sign] = 2;
     }
     result
+}
+
+/// Divides cells by the colours of their points and drops single points.
+fn split(cells: &mut Vec<Vec<usize>>, colour: impl Fn(usize) -> u32) {
+    let mut result = Vec::with_capacity(cells.len());
+    for mut cell in cells.drain(..) {
+        cell.sort_by_key(|&point| colour(point));
+        result.extend(
+            cell.chunk_by(|&a, &b| colour(a) == colour(b))
+                .filter(|part| part.len() > 1)
+                .map(<[_]>::to_vec),
+        );
+    }
+    *cells = result;
 }
 
 /// The total number of points moved by the generators.
@@ -119,7 +131,10 @@ impl Action {
                 for b in 0..size {
                     let (c, d) = (images[a as usize], images[b as usize]);
                     join(&mut orbits, a * size + b, c * size + d);
-                    join(&mut orbits, b * size + a, d * size + c);
+                    // Pairs of moved points are visited in both orders.
+                    if b == d {
+                        join(&mut orbits, b * size + a, d * size + c);
+                    }
                 }
             }
         }

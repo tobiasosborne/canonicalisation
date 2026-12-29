@@ -376,6 +376,7 @@ impl Chain {
         };
         checked.resize(self.strong.len(), 0);
         let mut residue = vec![0; self.degree()].into_boxed_slice();
+        let mut derivation = Vec::new();
         for (name, strong) in self.strong.iter().enumerate() {
             if strong.depth < level {
                 continue;
@@ -400,11 +401,12 @@ impl Chain {
                 for (&source, &image) in orbit.inverse(from).iter().zip(&strong.images) {
                     residue[source as usize] = target[image as usize];
                 }
-                let mut derivation = vec![
+                derivation.clear();
+                derivation.extend([
                     Factor::Representative(level as u32, from as u32),
                     Factor::Strong(name as u32),
                     Factor::Inverse(level as u32, to as u32),
-                ];
+                ]);
                 if let Some(depth) = self.sift(level + 1, &mut residue, &mut derivation) {
                     self.insert(start, depth, residue, derivation);
                     return Relation::Added(depth);
