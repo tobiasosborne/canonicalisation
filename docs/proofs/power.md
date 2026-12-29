@@ -121,3 +121,56 @@ to a single global sign would identify two moves. To treat components
 in a larger unmarked tensor as independent requires a separate
 decomposition theorem. Rust, parsing and formatting remain outside
 the acceptance theorem.
+
+## Sharing a single sign between components
+
+```sh
+lean/.lake/build/bin/canon-power-check --shared examples/contraction.action target/contraction.coset 250000 +
+```
+
+**Given** a group with sign character and visible homomorphism
+$φ$. Retain each visible move together with its sign. For a subgroup $H$
+let $a=|φ(H)|$ and let $u$ indicate an odd element in $H∩\ker φ$.
+Write $d(u)=2$ for true and $1$ otherwise.
+
+**Claim.** [`SignedImage.Summary.order`](../../lean/Canon/SignedImage.lean)
+counts $a d(u)$ decorated moves. The visible counts multiply in products,
+and flags combine by OR. For $r$ interchangeable copies with visible
+occurrence permutations the corresponding count is
+$a^r r! d(r>0\land u)$.
+
+**⟨1⟩1.** If the kernel is even, sign factors through the image by
+[`sign_descends_iff`](open.md). Mapping each image element to its
+unique decoration preserves length and distinctness. Otherwise left
+multiplication by one odd invisible element toggles the sign of any
+lift. Both decorations occur at every visible move. Count the resulting
+product with the two Boolean values.
+
+**⟨1⟩2.** The product projection has the product image. A kernel pair
+has odd XOR exactly when one component is odd and the other even.
+Each odd invisible move can be paired with identity on the other side.
+This gives the OR law (`Summary.product`).
+
+**⟨1⟩3.** In a power, independent lifts of the visible local moves
+realise every visible vector together with any occurrence permutation.
+Apply `Wreath.order`. A kernel move has identity occurrence permutation
+and invisible local moves. The exchange sign vanishes there. An odd
+XOR requires at least one odd local entry. Conversely one such entry
+suffices when a copy exists (`Summary.power`).
+
+**⟨1⟩4.** For signed word actions forget only the sign. The only possible
+odd invisible element is the bare negative identity. It fixes the input,
+so sifting through the certified stabiliser tests its membership for
+both groups. The kernel consists of identity and exactly this optional
+second element. Divide each base signed order by $d(u)$, by the
+[extension order law](open.md). Apply ⟨1⟩3 to both visible orders,
+using `Wreath.stabiliser_eq` for the stabiliser. This gives
+[`shared_exact`, `power_order`](../../lean/Canon/SharedSign.lean). QED.
+
+The projected output only changes the counts. The set of attained pairs
+of words and global signs is unchanged. For example, with three copies
+of the empty word and one bare negative generator, independent signs
+give $2^3 3!=48$ moves. A single shared sign gives $2·3!=12$. Both
+actions have an odd fixer. The independent small oracle deduplicates
+moves by occurrence permutation, local position and label tables, and
+one XOR bit to check this distinction.
