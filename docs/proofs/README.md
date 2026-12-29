@@ -31,6 +31,8 @@ proofs were unfinished at the checkpoint.
 | Order and sign for a family of alternating cycles | [Cycle symmetries](cycle-symmetry.md) | [CycleSymmetry](../../lean/Canon/CycleSymmetry.lean) · `CycleSymmetry.family_order`, `family_parity`, `transported_odd_iff` |
 | Enumeration, survival counts and the $20!$ sum | [Counting partitions](partitions.md) | [Partitions](../../lean/Canon/Partitions.lean) · `Partitions.count_partitions_ten`, `count_surviving_ten`, `orbitCount_sum_ten` |
 | Stabiliser order and survival for arbitrary paired wirings | [Paired wirings](paired.md) | [Paired](../../lean/Canon/Paired.lean) · `Paired.paired_blocks_exact`, `survivors_ten`, `connected_survivors_ten` |
+| Torus equivalence and dual cycles | [Torus](torus.md) | [Torus](../../lean/Canon/Torus.lean) · `Echelon.classifies`, `Echelon.alternative`; [Elimination](../../lean/Canon/Elimination.lean) · `eliminate`, `echelon`; [Turn](../../lean/Canon/Turn.lean) · `roots`, `klein_classes` |
+| Twisted transporters and SPT classes | [Pointed](pointed.md) | [Pointed](../../lean/Canon/Pointed.lean) · `associativity_iff`, `Klein.classify`, `parity_obstruction`; [Bar](../../lean/Canon/Bar.lean) · `classify`, `classify₃`, `realise` |
 | Exact Ising pentagons, gauges and defect powers | [Ising](ising.md) | [Ising](../../lean/Canon/Ising.lean) · `Ising.pentagon`, `corruption`, `indicator_invariant`, `million`, `no_dimension` |
 
 ## Additional checked Lean results

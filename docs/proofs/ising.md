@@ -66,7 +66,10 @@ Each internal vertex in ⟨1⟩2 cancels with the opposite occurrence,
 leaving identical endpoint phases for both paths and every $j$
 (*short_shift*, *long_shift*). At $(\sigma,\sigma,\sigma;\sigma;1,1)$
 the repeated vertex cancels and the two unit phases vanish
-(*indicator_invariant*). Its phase is $\kappa$ (*distinct*), the
+(*indicator_invariant*). With arbitrary nonzero vertex rescalings the
+extra factor $F(a,1,a;1;a,a)$ cancels the two remaining unit factors
+for any self-dual $a$ (*zigzag*, in additive group notation).
+It equals one on both displayed tables. The corrected scalar's phase is $\kappa$ (*distinct*), the
 Frobenius–Schur indicator in the
 [unitary convention of Teo et al., equation A7](https://arxiv.org/pdf/1503.06812#page=60).
 Multiplying the all-odd block by $-1$ interchanges the signs (*stack_exact*).
