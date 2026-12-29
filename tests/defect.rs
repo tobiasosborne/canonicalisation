@@ -533,33 +533,46 @@ fn four_defects_do_not_distinguish_the_outer_exchanges() {
     assert!(braid(0).difference(&braid(1), VAC).unwrap().is_some());
 }
 
-/// Exchanges two defects by three projections with an auxiliary pair.
+/// Exchanges any two defects by three projections with an auxiliary pair.
 #[test]
 fn projections_with_an_auxiliary_pair_exchange_defects() {
     for (signs, species) in theories() {
         let exchange = Exchange::new(signs, species);
-        for outcomes in 0..8 {
+        for (outcomes, data) in
+            (0..8).flat_map(|k| all_states(exchange, 4).into_iter().map(move |s| (k, s)))
+        {
             let bit = |k: usize| Channel::new(outcomes >> k & 1 == 1);
             // Defects 0 to 3 carry the state. Pair 4, 5 is auxiliary.
-            for data in all_states(exchange, 4) {
-                let pair = DefectState::basis(exchange, &[bit(0)]).unwrap();
+            let pair = DefectState::basis(exchange, &[bit(0)]).unwrap();
+            for (i, j) in (0..4).flat_map(|j| (0..j).map(move |i| (i, j))) {
                 let mut state = data.join(&pair).unwrap();
                 let half = Ok(Dyadic::HALF);
-                assert_eq!(state.project(1, 4, bit(1)), half);
-                assert_eq!(state.project(2, 4, bit(2)), half);
+                assert_eq!(state.project(i, 4, bit(1)), half);
+                assert_eq!(state.project(j, 4, bit(2)), half);
                 assert_eq!(state.project(4, 5, bit(0)), half);
                 let (left, right) = state.separate(0..4).unwrap();
                 assert_eq!(right, pair);
-                // The sign along 1-4-2 is minus the product of both outcomes.
+
+                // The sign along i-4-j is minus the product of both outcomes.
+                // It sends g_i to -y g_j and g_j to y g_i.
                 let positive = bit(1) != bit(2);
-                let mut expected = data.clone();
-                expected
-                    .cross(Crossing {
-                        at: 1,
-                        inverse: positive != (exchange.chirality() == 1),
-                    })
-                    .unwrap();
+                let image = |a: usize| match a {
+                    _ if a == i => (j, positive),
+                    _ if a == j => (i, !positive),
+                    _ => (a, false),
+                };
+                let pairs = data.pairs().map(|(a, b, channel)| {
+                    let ((a, u), (b, v)) = (image(a), image(b));
+                    (a, b, channel ^ Channel::new(u ^ v ^ (a > b)))
+                });
+                let expected = DefectState::from_pairs(exchange, 4, pairs).unwrap();
                 assert_eq!(left, expected, "{outcomes:03b}");
+                if j == i + 1 {
+                    let mut crossed = data.clone();
+                    let inverse = positive != (exchange.chirality() == 1);
+                    crossed.cross(Crossing { at: i, inverse }).unwrap();
+                    assert_eq!(left, crossed);
+                }
             }
         }
     }
