@@ -5,6 +5,7 @@
 //! the input. A successful result includes discovery edges that replay the orbit.
 
 pub mod analysis;
+pub mod assembly;
 pub mod blocks;
 pub mod category;
 pub mod coset;
