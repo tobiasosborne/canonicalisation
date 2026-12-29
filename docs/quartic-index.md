@@ -167,14 +167,51 @@ file. Verification is the Rust full regeneration and byte comparison.
 | `build 12 FILE` | 7.53 | 7.45 | 0.06 | 47,812 |
 | `verify FILE` | 8.28 | 8.16 | 0.06 | 47,812 |
 
-The independent Lean 4.37.1 checker at `e544a1b` with `LEAN_NUM_THREADS=2`
-replayed the degree-ten directory of 950,637 bytes. It reported 67,902
-diagrams, 1,677,445 basis elements and a descriptor for `@1600000` matching
-the Rust lookup. One sample of
-`/usr/bin/time -v lean/.lake/build/bin/quartic-index --progress FILE 1600000`
-took 70.03 s wall, 86.12 s user, 0.09 s system and 24,580 KiB peak.
-These are individual measurements on a shared machine. Rust build and
-replay and the independent Lean checker perform different work.
+### Independent replay of the packed basis
+
+At revision `e544a1b` the compiled Lean 4.37.1 checker accepted every
+packed cell and global coverage at degrees 10 and 12. It regenerated
+each block's entire ordered list of compact basis elements, validating
+the length against the cumulative offset. Each reported descriptor also
+agreed with a separate Rust lookup at that rank.
+
+| Degree | File bytes | Diagrams | Elements | Rank requested | Wall s | User s | System s | Peak KiB |
+|---:|---:|---:|---:|---:|---:|---:|---:|---:|
+| 10 | 950,637 | 67,902 | 1,677,445 | 1,600,000 | 70.03 | 86.12 | 0.09 | 24,580 |
+| 12 | 46,358,921 | 2,897,432 | 309,771,466 | 123,456,789 | 5,073 | 8,370.38 | 8.60 | 261,952 |
+
+These are single observations on the same shared host with two Lean
+threads. The Rust build and byte comparison and the independent checker
+perform different work. To reproduce the large replay after building
+`target/degree-12.idx` above, run the following.
+
+```sh
+export LEAN_NUM_THREADS=2
+(cd lean && lake build quartic-index)
+sha256sum target/degree-12.idx
+/usr/bin/time -v lean/.lake/build/bin/quartic-index --progress \
+  target/degree-12.idx 123456789
+```
+
+The degree-twelve file had SHA-256
+`963811c52f52210fac862dd3e3b653c574d179810c9d6bb7530ebf78b6ab7027`.
+The final two lines on standard output were
+
+```text
+indexed degree 12  diagrams 2897432  basis 309771466
+basis @123456789  diagram 1960280  local 114  descriptor (450, 1, 0, false)
+```
+
+[Directory.certified and Directory.resolve](../lean/Canon/Quartic/Directory.lean)
+connect the typed checks to a complete basis on literal mate words and to
+the selected position. Acceptance covers the compact elements regenerated
+by Lean. The packed file carries no external descriptor list. This run
+therefore does not compare all Rust descriptors or their expanded mate
+words against Lean. The complete graph and dimension checks, kernel
+examples and tests of the two implementations have distinct scopes,
+as detailed in the [proof](proofs/quartic-index.md#independent-packed-file-replay).
+
+### Regressions
 
 The release test `extreme_degree_twelve_blocks` opens two individual keys
 directly. The twelve disjoint double loops have a symmetry order above

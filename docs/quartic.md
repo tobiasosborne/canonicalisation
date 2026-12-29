@@ -20,8 +20,11 @@ symmetry order, block dimension and completeness of the atlas, see the
 
 For sorted scalar and basis ranks, exact sampling and sparse identities,
 see [querying the quartic atlas](quartic-index.md). A compact directory
-at degree twelve fits in 46,358,921 bytes. A single query needs only the
-relevant diagram and its local basis.
+at degree twelve fits in 46,358,921 bytes. An [independent packed
+replay](quartic-index.md#independent-replay-of-the-packed-basis)
+regenerated the complete signed basis of 309,771,466 elements on
+2,897,432 diagrams. A single query needs only the relevant diagram
+and its local basis.
 
 ## Start with a contraction
 
@@ -221,10 +224,14 @@ labelled count divided by $24^n n!$.
   order, graph label or pivot choice is required by the row checker.
   The combined reference harness succeeded through degree 8. Separate
   compiled replays checked topology and dimension exports through degree
-  12, and both the fast compact checker and fast ordinary checker
-  accepted every element through degree 10. The packed checker also
-  reconstructed all degree-ten compact bases and their rank intervals.
-  The producer also emitted all 150,728 ordinary masks at degree 9.
+  12. Both fast text checkers accepted every supplied element through
+  degree 10, including the 1,677,445 ordinary contractions at degree 10.
+* The [packed checker](../lean/Canon/Quartic/Directory.lean) regenerated
+  all compact bases and their rank intervals at degrees 10 and 12.
+  Its typed theorem gives a basis modulo the four signed relations on
+  actual contractions. A successful packed check establishes neither a
+  comparison of every Rust descriptor nor a basis of single contractions.
+  The two text checkers take those respective lists as explicit input.
 * The [Rust tests](../tests/quartic.rs) include labelled totals, flag
   generator closure, transport, pair signs, Bianchi, seeded relabellings,
   expansion followed by reduction, ordinary reconstruction and comparison
