@@ -26,12 +26,14 @@ mod curvature;
 mod graph;
 mod index;
 mod monomial;
+mod sparse;
 
 pub use curvature::{BasisElement, CurvatureBasis, Expansion, Reduction, reduce};
 
 pub use graph::{Topology, canonicalise, visit};
 pub use index::{Atlas, AtlasReader, Key, Position, sample_rank};
-pub use monomial::{Fraction, MAX_MONOMIAL_DEGREE, MonomialBasis, MonomialError};
+pub use monomial::{Fraction, MAX_MONOMIAL_DEGREE, MonomialBasis, MonomialError, OrdinaryBasis};
+pub use sparse::{Separation, Sparse};
 
 use std::fmt;
 
@@ -39,7 +41,7 @@ use std::fmt;
 /// separate interface and do not require enumerating topologies.
 pub const MAX_DEGREE: usize = 12;
 
-/// Failure before enumeration or reduction begins.
+/// Validation or arithmetic failure in the explicit atlas.
 #[derive(Clone, Debug, Eq, PartialEq)]
 pub enum Error {
     /// The requested number of vertices exceeds [`MAX_DEGREE`].
@@ -56,6 +58,12 @@ pub enum Error {
     NoncanonicalTriangle,
     /// The packed endpoints do not describe a sorted quartic graph.
     InvalidKey,
+    /// A rational weight must have positive denominator.
+    Denominator,
+    /// A sparse arithmetic intermediate did not fit in signed 128 bits.
+    Overflow,
+    /// The requested local basis index exceeds the block size.
+    BasisPosition,
 }
 
 impl fmt::Display for Error {
@@ -70,6 +78,9 @@ impl fmt::Display for Error {
             Self::Valence { vertex, actual } => {
                 write!(f, "vertex {vertex} has valence {actual}, expected four")
             }
+            Self::Denominator => write!(f, "expected a positive coefficient denominator"),
+            Self::Overflow => write!(f, "sparse rational arithmetic overflow"),
+            Self::BasisPosition => write!(f, "basis position out of range"),
             Self::InvalidKey => write!(f, "invalid packed quartic key"),
             Self::NoncanonicalTriangle => {
                 write!(f, "triangle is outside the canonical atlas order")

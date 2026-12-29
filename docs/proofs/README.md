@@ -34,6 +34,7 @@ proofs were unfinished at the checkpoint.
 | Quartic graphs, rational curvature bases and ordinary reductions | [Quartic atlas](quartic.md) | [Quartic](../../lean/Canon/Quartic.lean) · `Quartic.extensions_exact`, `Quartic.Tensor.tensor_inverse`, `Quartic.normal_form`, `Quartic.reduction_exact`, `Quartic.verifyBasis_iff`, `Quartic.Ordinary.verify_exact`, `Quartic.Certificate.accepted` |
 | Character after imposing loop and parallel-edge symmetries | [Edge symmetries](quartic-character.md) | [Character](../../lean/Canon/Quartic/Character.lean) · `Character.transport`, `diagonal_invariants`, `cycle_trace` |
 | Compact quartic keys, scalar and basis ranks and uniform draws | [Index](quartic-index.md) | [Index](../../lean/Canon/Quartic/Index.lean) · `Index.quartic_round_trip`, `scalar_inverse`, `inverse`, `order`, `sample_fibre`, `sample_inverse` |
+| Sparse rational identities and separating probes | [Sparse sums](quartic-sparse.md) | [Sparse](../../lean/Canon/Quartic/Sparse.lean) · `Sparse.direct_sum`, `add_scaled`, `identity`, `witness` |
 | Complete quartic atlas, graph symmetry and global dimension | [Atlas checker](quartic-check.md) | [QuarticCheck](../../lean/Canon/QuarticCheck.lean) · `QuarticCheck.check_sound`, `QuarticCheck.Atlas.dimension`, `QuarticCheck.complete_sound` |
 | Quartic character averages, elimination and exact counts | [Quartic counts](quartic-counts.md) | [QuarticCounts](../../lean/Canon/QuarticCounts.lean) · `QuarticCounts.diagram_count`, `curvature_count`, `contraction_dimension` |
 

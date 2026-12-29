@@ -5,7 +5,7 @@ use std::io::{BufWriter, Write, stdout};
 fn main() -> Result<(), Box<dyn std::error::Error>> {
     let mut args = std::env::args().skip(1);
     let command = args.next().ok_or(
-        "expected atlas N, character N, export N, basis N, monomials N, ordinary FLAGS... or reduce FLAGS...",
+        "expected atlas N, character N, export N, basis N, monomials N, ordinary-basis N, ordinary FLAGS... or reduce FLAGS...",
     )?;
     if command == "reduce" || command == "ordinary" {
         let input = args.map(|arg| arg.parse()).collect::<Result<Vec<_>, _>>()?;
@@ -48,11 +48,11 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
     if args.next().is_some()
         || !matches!(
             command.as_str(),
-            "atlas" | "export" | "basis" | "scalar" | "monomials" | "character"
+            "atlas" | "export" | "basis" | "scalar" | "monomials" | "ordinary-basis" | "character"
         )
     {
         return Err(
-            "expected atlas N, character N, export N, basis N, monomials N, scalar N, ordinary FLAGS... or reduce FLAGS..."
+            "expected atlas N, character N, export N, basis N, monomials N, ordinary-basis N, scalar N, ordinary FLAGS... or reduce FLAGS..."
                 .into(),
         );
     }
@@ -76,8 +76,11 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
         if command == "scalar" {
             return;
         }
-        let basis = matches!(command.as_str(), "atlas" | "basis" | "monomials")
-            .then(|| g.curvature_basis());
+        let basis = matches!(
+            command.as_str(),
+            "atlas" | "basis" | "monomials" | "ordinary-basis"
+        )
+        .then(|| g.curvature_basis());
         let d = basis
             .as_ref()
             .map_or_else(|| g.curvature_dimension(), |b| b.dimension());
@@ -85,7 +88,10 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
         if g.components() == 1 {
             connected_dimension += d;
         }
-        if matches!(command.as_str(), "export" | "basis" | "monomials") {
+        if matches!(
+            command.as_str(),
+            "export" | "basis" | "monomials" | "ordinary-basis"
+        ) {
             result = (|| -> std::io::Result<()> {
                 write!(output, "{n}")?;
                 for m in g.triangle() {
@@ -96,6 +102,10 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
                     for element in basis.as_ref().expect("explicit mode").elements() {
                         let (x, a, b, half) = element.descriptor();
                         write!(output, " {x} {a} {b} {}", u8::from(half))?;
+                    }
+                } else if command == "ordinary-basis" {
+                    for mask in basis.as_ref().expect("explicit mode").ordinary_masks() {
+                        write!(output, " {mask}")?;
                     }
                 } else if command == "monomials" {
                     let ordinary = basis
