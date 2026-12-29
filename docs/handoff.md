@@ -1,7 +1,8 @@
 # Handoff · 29 December 2026
 
-**Implementation is paused.** Start the next session with the stability
-discussion below. Leave the interrupted census paused.
+**Library stabilisation is under way.** The current pass connects the
+public result, a calculation on glued quartic vertices and independent
+checks of sparse search. The interrupted sixteen-loop census stays paused.
 
 **The goal is a [compiler for mathematical physics](vision.md).** We want
 the cost of a calculation to follow the amount of genuinely distinct
@@ -16,17 +17,15 @@ The [five research programmes](vision.md#five-research-programmes) explain
 what we want these phases to contribute. The compiler and amplitude
 calculation are future work.
 
-The code checkpoint is `b8bd9de` on `main`, with results reviewed through
-`9c2b7d4`. The previous implementation work has finished. The
+The baseline for this pass is `786c241` on `main`. The
 [original project](../archive/README.md) is unchanged. The active build
-uses Rust 1.85 or later and
-[Lean 4.37.1](../lean/lean-toolchain).
+uses Rust 1.85 or later and [Lean 4.37.1](../lean/lean-toolchain).
 
 ## Phase 1. Stabilise the library
 
-**First conversation.** What must one canonicalisation result preserve
-so that a physicist can use it in the next calculation? Our proposed
-contract is
+**Scope.** Make the following contract available alongside the specialised
+Rust interfaces. Callers should be able to reuse an answer in a second
+calculation without running the search again.
 
 $$
 \operatorname{Canon}(X)=
@@ -38,7 +37,7 @@ the stabiliser, its action on coefficients and the evidence for each
 claim. Only invertible changes of presentation define equivalence.
 Physical fusion can branch into several channels.
 
-**Suggested walkthrough.** Glue two four-slot vertices along four
+**Walkthrough.** Glue two four-slot vertices along four
 parallel edges. Trace the example from [Wick assembly](wick.md) to a
 [quartic topology](quartic.md) and its [coefficient equations](coefficients.md).
 
@@ -53,11 +52,14 @@ parallel edges. Trace the example from [Wick assembly](wick.md) to a
    assumes compatibility with the defining equations. Identify where
    the example establishes that premise and where evidence is missing.
 
-Use the walkthrough to propose a public interface, list the guarantees
-a caller can rely on and identify any work the specialised paths can
-already avoid. Agree the release scope before resuming implementation.
+The [independent reference](../tests/data/README.md) enumerates all 105
+pairings of the eight flags. With four parallel lines it finds 24 gluings
+of the fixed pieces, 24 marked symmetries and 48 full symmetries. The first
+two counts answer different questions. With two parallel lines and a loop
+on each side they become 2 and 8. This second case catches a lost boundary
+kernel that the first example cannot detect.
 
-### Proposed evidence of stability
+### Evidence for this release
 
 1. **One public result.** A caller can distinguish a witness, a lower
    bound and a complete answer. A resource limit leaves an explicit
@@ -73,9 +75,11 @@ already avoid. Agree the release scope before resuming implementation.
    size, peak memory and checker time. Identify the strongest applicable
    external baseline and report any gaps in coverage or performance.
 
-The scope of the stable release and acceptable performance changes
-remain open for discussion. The [algorithm roadmap](plan.md) gives the
-design behind the individual engines.
+Keep existing entry points and file formats working. In particular, keep
+the fast sparse path available when a caller wants a witness. Measure a
+separate coverage proof on the same input. If two algorithms choose
+different representative orders, compare the transported objects and
+symmetries. The [algorithm roadmap](plan.md) explains the individual engines.
 
 ## Phase 2. Compute a physical amplitude
 
@@ -161,7 +165,7 @@ measurements distinguish finding an answer from checking it.
 
 ## Verification
 
-The integrated Rust suite passed 480 tests, including 37 documentation
+At the baseline, the Rust suite passed 480 tests, including 37 documentation
 tests, on both the default toolchain and Rust 1.85. Eight opt-in tests
 were skipped in each default run. The Lean audit covered 20,861 declarations
 across 266 modules. The fresh kernel replay passed. The full derivative

@@ -18,8 +18,10 @@ and reduces systems of identities. It keeps the maps and symmetry groups
 needed for later calculations. Lean independently checks the results
 listed in the [proof index](docs/proofs/README.md).
 
-**Next** we will [stabilise the library](docs/handoff.md), then tackle
-[three-loop photon scattering in massive QED](docs/qed-programme.md).
+**We are testing** a [common result for the library](docs/handoff.md)
+on [two glued quartic vertices](tests/data/README.md),
+where forgetting which side was which can change the symmetry factor.
+Next comes [three-loop photon scattering in massive QED](docs/qed-programme.md).
 We seek a closed-form generating function for any even number of photons.
 Our [QED tools](docs/qed.md) currently work at the diagram level.
 
