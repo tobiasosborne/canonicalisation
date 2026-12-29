@@ -10,7 +10,7 @@ import Canon.CrossedGauge
 import Canon.CrossedGauging
 import Canon.CycleSymmetry
 import Canon.DefectBorn
-import Canon.DefectPower
+import Canon.DefectSector
 import Canon.Cyclic
 import Canon.Elimination
 import Canon.Embedding
