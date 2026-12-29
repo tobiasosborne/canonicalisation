@@ -1,8 +1,44 @@
-//! Exact canonicalisation of words under signed permutations of positions and labels.
+//! Canonicalise tensors and diagrams, keeping the maps needed to use the result.
 //!
-//! The search visits the signed orbit of the input in breadth-first order. The
-//! caller supplies a bound on the number of distinct signed states, including
-//! the input. A successful result includes discovery edges that replay the orbit.
+//! Two expressions may have the same representative and opposite signs.
+//! A negative symmetry fixing one expression even forces it to vanish over
+//! the rationals. Keep the representative and the symmetry in that case.
+//!
+//! ```
+//! use canonicalisation::{Generator, Sign, canonicalise};
+//!
+//! // Exchange the two slots of an antisymmetric tensor with equal labels.
+//! let swap = Generator { negative: true, positions: vec![1, 0], labels: vec![0] };
+//! let result = canonicalise(&[0, 0], 1, &[swap], 2)?;
+//! assert_eq!(result.word(), &[0, 0]);
+//! assert_eq!(result.sign(), Sign::Zero);
+//! assert!(result.transporter().is_empty());
+//! assert_eq!(result.opposite_transporter(), Some(vec![0]));
+//! # Ok::<(), Box<dyn std::error::Error>>(())
+//! ```
+//!
+//! # Select a representation
+//!
+//! - For signed words, [`canonicalise`] explores a bounded orbit breadth
+//!   first. Use [`coset::certify`] for a compact search certificate and
+//!   the full input stabiliser. Compare two results with [`transport`].
+//! - For written [`tensor`] products, specify the slot actions, types and
+//!   allowed factor exchanges. [`sparse`] offers a graph order when a
+//!   lexicographic minimum is unnecessary.
+//! - For diagrams, [`network`] describes ports and wires. [`wick`] assembles
+//!   diagrams, [`paired`] classifies two-sided pair wirings and [`qed`]
+//!   streams labelled scattering diagrams up to internal relabelling.
+//! - For linear identities, [`lines`] handles scalar phase relations and
+//!   [`linear`] handles rational systems. [`quartic`] reduces curvature
+//!   contractions on a fixed topology. [`quartic_counts`] counts dimensions
+//!   without enumerating the topologies.
+//!
+//! # Evidence
+//!
+//! A path establishes reachability. Proving minimality or that a set of
+//! generators gives every symmetry requires coverage as well. The
+//! [proof index](https://github.com/tobiasosborne/canonicalisation/blob/main/docs/proofs/README.md)
+//! lists the scope of each independent Lean check and its assumptions.
 
 pub mod analysis;
 pub mod blocks;
