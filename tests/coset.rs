@@ -821,6 +821,43 @@ fn interchangeable_slots_sort_the_word() {
 }
 
 #[test]
+fn labels_that_never_occur_leave_no_trace() {
+    // Label 5 is absent and fixed, while 7 and 8 are absent but exchanged.
+    let generators = [
+        Generator {
+            negative: true,
+            positions: vec![1, 0, 2],
+            labels: vec![0, 1, 2, 3, 4, 5, 6, 8, 7, 9],
+        },
+        Generator {
+            negative: false,
+            positions: vec![0, 1, 2],
+            labels: vec![0, 1, 6, 3, 4, 5, 2, 7, 8, 9],
+        },
+    ];
+    let claim = check_exhaustively(&[9, 6, 6], 10, &generators).unwrap();
+    assert_eq!((claim.word, claim.sign), (vec![2, 9, 2], '-'));
+    assert_eq!(claim.group.to_string(), "4");
+    assert_eq!(claim.stabiliser, Order::one());
+
+    // Gaps between used labels have to survive in both directions.
+    let mut random = Random(0x5eed_0008);
+    for _ in 0..100 {
+        let (n, m) = (1 + random.below(5), 20 + random.below(20));
+        let pool = [random.below(m), random.below(m), random.below(m)];
+        let input: Vec<_> = (0..n).map(|_| pool[random.below(3)]).collect();
+        let generators: Vec<_> = (0..2)
+            .map(|_| Generator {
+                negative: random.below(3) == 0,
+                positions: swap(n, &[(random.below(n), random.below(n))]),
+                labels: swap(m, &[(pool[random.below(3)], random.below(m))]),
+            })
+            .collect();
+        check_exhaustively(&input, m, &generators).unwrap();
+    }
+}
+
+#[test]
 fn a_changed_token_cannot_change_an_accepted_claim() {
     let four_cycle = matching([(0, 2), (3, 4), (5, 6), (7, 1)].into_iter(), 8);
     let cases = [

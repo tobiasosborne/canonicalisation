@@ -7,9 +7,9 @@
 
 use std::io::{self, Write};
 
-use super::chain::{Chain, Images, Presentation, Step};
+use super::chain::{Chain, Presentation, Step};
 use super::search::{Proof, Search, Split};
-use super::{Answer, CosetError, SearchStats};
+use super::{Answer, CosetError, Embedded, SearchStats};
 use crate::order::Order;
 use crate::{Generator, Sign};
 
@@ -89,23 +89,22 @@ impl Certificate {
     /// Turns a finished search into a certificate.
     pub(super) fn new(
         mut search: Search,
-        generators: &[Images],
-        decode: impl Fn(&[u32]) -> Result<Generator, CosetError>,
+        action: &Embedded,
         budget: usize,
     ) -> Result<Self, CosetError> {
+        let generators = action.tables();
         search.complete_base();
         let order = search.chain.order.clone();
         let chain = Chain::build(
             order.clone(),
-            generators,
+            &generators,
             Some(&search.chain.orbit_lengths()),
         );
-        let group = Presentation::new(&chain, generators.len());
+        let mut group = Presentation::new(&chain, generators.len());
         drop(chain);
 
         // Repeat the search with the representatives that a reader will use.
-        let input: Vec<_> = search.input_word();
-        let mut trace = Search::new(&input, group.to_chain(order), budget);
+        let mut trace = Search::new(&search.input, group.to_chain(order), budget);
         let transport = search.transport().clone();
         trace.retrace(&search.best, &transport, std::mem::take(&mut search.fixers))?;
         drop(search);
@@ -141,12 +140,11 @@ impl Certificate {
         trace.fixers = fixers;
 
         let nodes = preorder(trace.path_splits(), &trace.proofs);
-        let stabiliser_generators = trace
-            .fixers
-            .iter()
-            .map(|fixer| decode(fixer))
-            .collect::<Result<_, _>>()?;
-        let answer = Answer::new(&trace, decode(trace.transport())?, stabiliser_generators);
+        let answer = action.answer(&trace, &trace.fixers)?;
+        // A reader knows the base points by their place among all points.
+        for level in group.levels.iter_mut().chain(&mut stabiliser.levels) {
+            level.base = action.points[level.base as usize] as u32;
+        }
         Ok(Self {
             answer,
             group,

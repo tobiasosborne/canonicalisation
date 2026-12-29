@@ -126,27 +126,6 @@ struct Answer {
     stats: SearchStats,
 }
 
-impl Answer {
-    fn new(search: &Search, transporter: Generator, fixers: Vec<Generator>) -> Self {
-        // The sign is a character, so an odd fixer exists exactly if one of
-        // the generators is odd.
-        let sign = if fixers.iter().any(|fixer| fixer.negative) {
-            Sign::Zero
-        } else if transporter.negative {
-            Sign::Negative
-        } else {
-            Sign::Positive
-        };
-        Self {
-            word: search.best.iter().map(|&label| label as usize).collect(),
-            sign,
-            transporter,
-            stabiliser_generators: fixers,
-            stats: search.stats,
-        }
-    }
-}
-
 /// The least word, its signed transport, and the full input stabiliser.
 #[derive(Debug)]
 pub struct CosetCanonicalisation {
@@ -204,14 +183,14 @@ impl CosetCanonicalisation {
     /// Returns whether the group contains an element that only flips the sign.
     pub(crate) fn has_odd_identity(&self) -> bool {
         // The sign points stay last in every base order used by the search.
-        self.group_lengths.get(self.degree - 2) == Some(&2)
+        self.group_lengths.iter().rev().nth(1) == Some(&2)
     }
 
     /// Returns the orbit lengths of the group and of the stabiliser at every
     /// base point except the sign.
     pub(crate) fn unsigned_factors(&self) -> [&[usize]; 2] {
         [&self.group_lengths, &self.stabiliser_lengths]
-            .map(|lengths| lengths.get(..self.degree - 2).unwrap_or_default())
+            .map(|lengths| &lengths[..lengths.len().saturating_sub(2)])
     }
 
     /// Returns the exact number of distinct unsigned words in the orbit.
@@ -323,12 +302,8 @@ pub fn canonicalise(
     let search = action.search(input, node_budget)?;
     let mut fixers = search.fixers.clone();
     fixers.sort_unstable();
-    let fixers = fixers
-        .iter()
-        .map(|fixer| action.decode(fixer))
-        .collect::<Result<_, _>>()?;
     Ok(CosetCanonicalisation {
-        answer: Answer::new(&search, action.decode(search.transport())?, fixers),
+        answer: action.answer(&search, &fixers)?,
         degree: action.embedding.degree,
         group_lengths: search.chain.orbit_lengths(),
         stabiliser_lengths: search.stabiliser_lengths(),
@@ -358,18 +333,17 @@ pub fn certify(
 ) -> Result<Certificate, CosetError> {
     let action = Embedded::new(input, label_count, generators, node_budget)?;
     let search = action.search(input, node_budget)?;
-    Certificate::new(
-        search,
-        &action.tables(),
-        |images| action.decode(images),
-        node_budget,
-    )
+    Certificate::new(search, &action, node_budget)
 }
 
 /// The caller's generators as permutations of position, label and sign points.
 struct Embedded {
     embedding: Embedding,
     generators: Vec<Permutation>,
+    /// The points used in dense tables, in order. A label is left out if no
+    /// generator moves it and the input does not contain it. No reachable word
+    /// contains it either, and the others keep their order.
+    points: Vec<usize>,
 }
 
 impl Embedded {
@@ -389,41 +363,105 @@ impl Embedded {
         for generator in generators {
             embedded.push(embedding.encode(generator)?);
         }
+        let mut used = vec![false; label_count];
+        for &label in input {
+            used[label] = true;
+        }
+        for generator in generators {
+            for (label, &image) in generator.labels.iter().enumerate() {
+                used[label] |= label != image;
+            }
+        }
+        let labels = (0..label_count).filter(|&label| used[label]);
+        let points = (0..input.len())
+            .chain(labels.map(|label| input.len() + label))
+            .chain([embedding.degree - 2, embedding.degree - 1])
+            .collect();
         Ok(Self {
             embedding,
             generators: embedded,
+            points,
         })
+    }
+
+    /// The name of a used point in the dense tables.
+    fn name(&self, point: usize) -> u32 {
+        self.points
+            .binary_search(&point)
+            .expect("generators preserve the used points") as u32
     }
 
     fn tables(&self) -> Vec<Images> {
         self.generators
             .iter()
             .map(|generator| {
-                let images = generator.images().iter();
-                images.map(|&image| image as u32).collect()
+                self.points
+                    .iter()
+                    .map(|&point| self.name(generator.images()[point]))
+                    .collect()
             })
             .collect()
     }
 
     fn search(&self, input: &[usize], node_budget: usize) -> Result<Search, CosetError> {
-        let degree = self.embedding.degree;
-        // The largest value marks a missing table entry.
-        let Ok(points) = u32::try_from(degree) else {
+        // Certificates and tables name points by `u32`. The largest value marks
+        // a missing table entry.
+        if u32::try_from(self.embedding.degree).is_err() {
             return Err(AnalysisError::UnsupportedDegree {
                 position_count: input.len(),
-                label_count: degree - 2 - input.len(),
+                label_count: self.embedding.degree - 2 - input.len(),
             }
             .into());
-        };
-        let chain = Chain::build((0..points).collect(), &self.tables(), None);
-        let mut search = Search::new(input, chain, node_budget);
+        }
+        let word: Vec<_> = input
+            .iter()
+            .map(|label| self.name(input.len() + label) - input.len() as u32)
+            .collect();
+        let chain = Chain::build(
+            (0..self.points.len() as u32).collect(),
+            &self.tables(),
+            None,
+        );
+        let mut search = Search::new(&word, chain, node_budget);
         search.run()?;
         Ok(search)
     }
 
+    fn answer(&self, search: &Search, fixers: &[Images]) -> Result<Answer, CosetError> {
+        let transporter = self.decode(search.transport())?;
+        let stabiliser_generators: Vec<_> = fixers
+            .iter()
+            .map(|fixer| self.decode(fixer))
+            .collect::<Result<_, _>>()?;
+        // The sign is a character, so an odd fixer exists exactly if one of
+        // the generators is odd.
+        let sign = if stabiliser_generators.iter().any(|fixer| fixer.negative) {
+            Sign::Zero
+        } else if transporter.negative {
+            Sign::Negative
+        } else {
+            Sign::Positive
+        };
+        let length = search.best.len();
+        Ok(Answer {
+            word: search
+                .best
+                .iter()
+                .map(|&label| self.points[length + label as usize] - length)
+                .collect(),
+            sign,
+            transporter,
+            stabiliser_generators,
+            stats: search.stats,
+        })
+    }
+
     fn decode(&self, images: &[u32]) -> Result<Generator, CosetError> {
-        let images = images.iter().map(|&image| image as usize).collect();
-        Ok(self.embedding.decode(&Permutation::new(images)?)?)
+        let mut result: Vec<_> = (0..self.embedding.degree).collect();
+        for (&point, &image) in self.points.iter().zip(images) {
+            result[point] = self.points[image as usize];
+        }
+        Ok(self.embedding.decode(&Permutation::new(result)?)?)
     }
 }
 

@@ -17,3 +17,7 @@ overflow-checks = true
 [[bench]]
 name = "orbit"
 harness = false
+
+[[bench]]
+name = "coset"
+harness = false
