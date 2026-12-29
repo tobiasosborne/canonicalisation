@@ -1,6 +1,6 @@
 name = "canonicalisation"
 version = "0.1.0"
-defaultTargets = ["Canon", "canon-check", "canon-reference", "canon-block-reference", "canon-gluing-check", "canon-power-check"]
+defaultTargets = ["Canon", "canon-check", "canon-reference", "canon-block-reference", "canon-gluing-check", "canon-power-check", "canon-defect-check"]
 
 [leanOptions]
 autoImplicit = false
@@ -36,6 +36,10 @@ root = "GluingMain"
 [[lean_exe]]
 name = "canon-power-check"
 root = "PowerMain"
+
+[[lean_exe]]
+name = "canon-defect-check"
+root = "DefectReplay"
 
 [[lean_exe]]
 name = "quartic-compact"

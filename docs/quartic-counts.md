@@ -15,8 +15,11 @@ them.
 
 `make tables-check` computes all 404 rows again and compares the bytes.
 An independent [multiset expansion](../tools/quartic_tables.py) recovers
-each total from the connected column using binomial coefficients. This
-checks the relation between the two columns. For an independent check
+each total from the connected column using binomial coefficients. Lean's
+kernel then checks a [proof of the relation](proofs/connected.md) for all
+four tables. The connected column is the unique solution for those totals.
+Inspect the literal inputs in `target/QuarticTables.lean` after the run.
+For an independent check
 of the totals, `make deep-check` also compares every scalar and Riemann
 entry modulo 1,000,003 using a [NumPy implementation](../tests/quartic_residues.py).
 The [proof status](proofs/quartic-counts.md) distinguishes these checks from

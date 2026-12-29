@@ -142,7 +142,12 @@ cargo build --locked --example defect
 target/debug/examples/defect --trace 8 > target/small.trace
 target/debug/examples/defect --check < target/small.trace
 python3 tests/defect_oracle.py - < target/small.trace
+make lean
+lean/.lake/build/bin/canon-defect-check < target/small.trace
 ```
+
+Run `make defect-check MILLION=1` for the calibration, damaged traces,
+small independent calculations and the full million-defect replay.
 
 The format is a sequence of tokens. All numbers are decimal and count from zero.
 

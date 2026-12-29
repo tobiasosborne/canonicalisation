@@ -30,7 +30,8 @@ $$
 |---|---|
 | A and E | Paper proof and Lean theorems for every $n$ |
 | Tables through $n=7$ (scalar) and $n=8$ (curvature) | Lean kernel evaluation |
-| L, C, Z and M | Paper proof here, with tests of the implementation |
+| C, inversion of the multiset counts | [Paper and Lean](connected.md) for every degree and kernel replay of four pairs of columns through degree 100 |
+| L, the symmetric algebra identification in C, Z and M | Paper proof here, with tests of the implementation |
 | Correspondence of the Rust code with these formulas | Tests only |
 
 Lean names below are in `Canon.QuarticCounts`. The Lean elimination is an
@@ -352,6 +353,9 @@ determines $c_n$ from $a_0,\dots,a_n$.
 > coefficients. Since $a_0=1$, the equation at $n$ gives $b_n$, and then $n\,c_n$ is
 > $b_n$ minus the terms of the proper divisors. The engine checks that
 > every subtraction is nonnegative and that $n$ divides the result. QED.
+
+[Recovering the connected part](connected.md) proves the same result directly
+for exponent vectors, including the converse for any finite prefix.
 
 ## Z. Exact integers from residues
 

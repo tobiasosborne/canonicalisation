@@ -10,7 +10,7 @@ import subprocess
 
 ROOT = Path(__file__).resolve().parents[1]
 RUST = ["cargo", "run", "--quiet", "--locked", "--example", "defect", "--"]
-LEAN = ["lake", "env", "lean", "--run", "DefectReplay.lean"]
+LEAN = [str(ROOT / "lean/.lake/build/bin/canon-defect-check")]
 
 
 def check(text: str, expected: str | None) -> None:
@@ -30,8 +30,11 @@ def check(text: str, expected: str | None) -> None:
 def main() -> None:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--million", action="store_true")
+    parser.add_argument("--producer", type=Path, help="already built defect example")
     args = parser.parse_args()
-    subprocess.run(["lake", "build", "Canon.DefectTrace"], cwd=ROOT / "lean", check=True)
+    if args.producer:
+        RUST[:] = [str(args.producer.resolve())]
+    subprocess.run(["lake", "build", "canon-defect-check"], cwd=ROOT / "lean", check=True)
     # Independent calibration. Crossing 1 produces equal amplitudes in magnitude.
     # Selecting the fermion on the first pair forces it on the other one.
     known = "defect-v1 4 + + + - 2\n0 0\n+ 1\nm 0 1 1 1\nfinal 1\n0 1 1\n2 3 1\n"

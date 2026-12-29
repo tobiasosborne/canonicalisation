@@ -61,6 +61,9 @@ The optimisations of a separate Rust producer have their own paper proofs.
 | Sorting repeated blocks, signs and multiplicities | [Sorting](block-sort.md) · [Reference](block-reference.md) | [Blocks](../../lean/Canon/Blocks.lean) · `Blocks.blocks_exact`, [protocol](../../lean/Canon/BlockProtocol.lean) · `Blocks.run_exact` for shapes without cells |
 | Complete lists of marked gluings and their stabilisers | [Open networks](open.md) | [OpenReplay](../../lean/Canon/OpenReplay.lean) · `Open.Replay.check_verified`, `Open.typed_gluings_exhaust` |
 | Repetition with exchange of identical factors | [Wreath powers](power.md) | [Power](../../lean/Canon/Power.lean) · `Power.check_verified` |
+| Projecting local sign changes to one shared sign | [Projection](power.md) | [SharedSign](../../lean/Canon/SharedSign.lean) · `SignedImage.shared_exact`, `SignedImage.power_order` |
+| Exact connected counts and inversion from totals | [Multisets](connected.md) | [Connected](../../lean/Canon/Connected.lean) · `Connected.check_iff`, `unique`, `certificate_sound`, `has_certificate` |
+| Signed defect traces, measurement and charge sectors | [Defects](defect.md) | [DefectTrace](../../lean/Canon/DefectTrace.lean) · `Defect.check_sound`, `Defect.run_exact`, [DefectSector](../../lean/Canon/DefectSector.lean) · `Defect.million_scalar` |
 
 See the [handoff](../handoff.md) for the limits of these results.
 
@@ -71,6 +74,8 @@ See the [handoff](../handoff.md) for the limits of these results.
 - `make replay` replays the library and its dependencies in a fresh kernel
   environment. This uses the same kernel implementation.
 - `make check` runs the local audit, Rust tests and cross-language tests.
+- `make tables-check` generates and kernel-checks the connected-count
+  certificates for the four [published tables](../data/quartic-counts.csv).
 
 The axiom audit covers the declarations imported by [Canon](../../lean/Canon.lean).
 It also rejects any source under `lean/Canon/` absent from the import graph.

@@ -8,6 +8,7 @@ import Canon.Category
 import Canon.Chain
 import Canon.ChainProof
 import Canon.Composition
+import Canon.Connected
 import Canon.Coset
 import Canon.CosetBound
 import Canon.CosetProtocol

@@ -11,9 +11,9 @@ BLOCK_REFERENCE := lean/.lake/build/bin/canon-block-reference
 GLUING_CHECKER := lean/.lake/build/bin/canon-gluing-check
 POWER_CHECKER := lean/.lake/build/bin/canon-power-check
 
-.PHONY: check build rust lean rust-test audit replay roundtrip coset-check block-check paired-check power-check open-check network-check fusion-check pointed-check quartic-check atlas-check tables-check deep-check demo book
+.PHONY: check build rust lean rust-test audit replay roundtrip coset-check block-check paired-check power-check open-check network-check fusion-check pointed-check defect-check quartic-check atlas-check tables-check deep-check demo book
 
-check: rust-test audit roundtrip coset-check block-check paired-check power-check open-check network-check fusion-check pointed-check quartic-check
+check: rust-test audit roundtrip coset-check block-check paired-check power-check open-check network-check fusion-check pointed-check defect-check quartic-check
 
 build: rust lean
 
@@ -61,15 +61,23 @@ fusion-check:
 pointed-check: lean
 	python3 tests/pointed_replay.py
 
+defect-check: lean
+	cargo build --locked --example defect
+	python3 tests/defect_oracle.py "$(CARGO_TARGET_DIR)/debug/examples/defect"
+	python3 tests/defect_replay.py --producer "$(CARGO_TARGET_DIR)/debug/examples/defect" $(if $(filter 1,$(MILLION)),--million)
+
 quartic-check:
 	cargo build --locked --example quartic_counts
 	python3 tests/quartic_counts.py "$(CARGO_TARGET_DIR)/debug/examples/quartic_counts"
 
 tables-check:
 	cargo build --locked --release --example quartic_counts
-	python3 tools/quartic_tables.py "$(CARGO_TARGET_DIR)/release/examples/quartic_counts"
+	python3 tools/quartic_tables.py "$(CARGO_TARGET_DIR)/release/examples/quartic_counts" \
+		--proof "$(CARGO_TARGET_DIR)/QuarticTables.lean"
+	cd lean && lake build Canon.Connected && lake env lean "$(CARGO_TARGET_DIR)/QuarticTables.lean"
 
 # Optional larger independent checks. The residue oracle uses NumPy.
+deep-check: MILLION = 1
 deep-check: check atlas-check tables-check
 	python3 tests/quartic_check.py lean/.lake/build/bin/quartic-check \
 		"$(CARGO_TARGET_DIR)/release/examples/quartic" --degree "$(ATLAS_DEGREE)"
