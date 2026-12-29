@@ -86,6 +86,7 @@ def parseSystem (text : String) : Except String System :=
   parseAll (do
     expect "linear-v1"
     let n ← natural "column count"
+    unless n ≤ 4294967294 do throw "too many columns"
     let rows ← natural "row count"
     let stages ← natural "stage count"
     unless 0 < stages do throw "expected at least one stage"
