@@ -1,0 +1,335 @@
+{
+  "labelled_pairings_total": 105,
+  "fixtures": [
+    {
+      "crossing_edges": 4,
+      "representative_mates": [
+        4,
+        5,
+        6,
+        7,
+        0,
+        1,
+        2,
+        3
+      ],
+      "gluing": {
+        "left": [
+          null,
+          null,
+          null,
+          null
+        ],
+        "right": [
+          null,
+          null,
+          null,
+          null
+        ],
+        "joining": [
+          0,
+          1,
+          2,
+          3
+        ]
+      },
+      "child_boundary": {
+        "labelled_partial_matchings": 1,
+        "boundary_image_order": 24,
+        "boundary_kernel_order": 1,
+        "alternating_negative_kernel_count": 0
+      },
+      "labelled_gluings_per_fixed_children": 24,
+      "labelled_pairings": 24,
+      "scalar": {
+        "marked_order": 24,
+        "full_order": 48,
+        "cut_left_vertex_choices": [
+          0,
+          1
+        ],
+        "side_exchange_witness_pushforward": [
+          4,
+          5,
+          6,
+          7,
+          0,
+          1,
+          2,
+          3
+        ],
+        "symmetry_weight": "1/48"
+      },
+      "alternating_slots": {
+        "negative_stabiliser_count": 0,
+        "representative_sign": 1
+      },
+      "alternating_vertex_exchange": {
+        "negative_stabiliser_count": 24,
+        "representative_sign": 0
+      },
+      "alternating_left_symmetric_right": {
+        "order_before_and_after_forgetting_cut": 24,
+        "cut_left_vertex_choices": [
+          0
+        ],
+        "negative_stabiliser_count": 12,
+        "odd_witness_pushforward": [
+          0,
+          1,
+          3,
+          2,
+          4,
+          5,
+          7,
+          6
+        ],
+        "vanishes": true
+      },
+      "curvature": {
+        "dimension_before_bianchi": 2,
+        "dimension": 1,
+        "basis_mates": [
+          [
+            4,
+            5,
+            6,
+            7,
+            0,
+            1,
+            2,
+            3
+          ]
+        ],
+        "ordinary_basis_masks": [
+          1
+        ],
+        "representative_ordinary_coordinates": [
+          "-2"
+        ],
+        "crossed_mates": [
+          4,
+          7,
+          5,
+          6,
+          0,
+          2,
+          3,
+          1
+        ],
+        "crossed_coordinates": [
+          "-1/2"
+        ]
+      }
+    },
+    {
+      "crossing_edges": 2,
+      "representative_mates": [
+        1,
+        0,
+        4,
+        5,
+        2,
+        3,
+        7,
+        6
+      ],
+      "gluing": {
+        "left": [
+          1,
+          0,
+          null,
+          null
+        ],
+        "right": [
+          null,
+          null,
+          3,
+          2
+        ],
+        "joining": [
+          0,
+          1
+        ]
+      },
+      "child_boundary": {
+        "labelled_partial_matchings": 6,
+        "boundary_image_order": 2,
+        "boundary_kernel_order": 2,
+        "alternating_negative_kernel_count": 1
+      },
+      "labelled_gluings_per_fixed_children": 2,
+      "labelled_pairings": 72,
+      "scalar": {
+        "marked_order": 8,
+        "full_order": 16,
+        "cut_left_vertex_choices": [
+          0,
+          1
+        ],
+        "side_exchange_witness_pushforward": [
+          6,
+          7,
+          4,
+          5,
+          2,
+          3,
+          0,
+          1
+        ],
+        "symmetry_weight": "1/16"
+      },
+      "alternating_slots": {
+        "negative_stabiliser_count": 8,
+        "representative_sign": 0
+      },
+      "alternating_vertex_exchange": {
+        "negative_stabiliser_count": 8,
+        "representative_sign": 0
+      },
+      "alternating_left_symmetric_right": {
+        "order_before_and_after_forgetting_cut": 8,
+        "cut_left_vertex_choices": [
+          0
+        ],
+        "negative_stabiliser_count": 4,
+        "odd_witness_pushforward": [
+          0,
+          1,
+          3,
+          2,
+          5,
+          4,
+          6,
+          7
+        ],
+        "vanishes": true
+      },
+      "curvature": {
+        "dimension_before_bianchi": 1,
+        "dimension": 1,
+        "basis_mates": [
+          [
+            2,
+            4,
+            0,
+            6,
+            1,
+            7,
+            3,
+            5
+          ]
+        ],
+        "ordinary_basis_masks": [
+          3
+        ],
+        "representative_ordinary_coordinates": [
+          "0"
+        ]
+      }
+    },
+    {
+      "crossing_edges": 0,
+      "representative_mates": [
+        1,
+        0,
+        3,
+        2,
+        5,
+        4,
+        7,
+        6
+      ],
+      "gluing": {
+        "left": [
+          1,
+          0,
+          3,
+          2
+        ],
+        "right": [
+          1,
+          0,
+          3,
+          2
+        ],
+        "joining": []
+      },
+      "child_boundary": {
+        "labelled_partial_matchings": 3,
+        "boundary_image_order": 1,
+        "boundary_kernel_order": 8,
+        "alternating_negative_kernel_count": 4
+      },
+      "labelled_gluings_per_fixed_children": 1,
+      "labelled_pairings": 9,
+      "scalar": {
+        "marked_order": 64,
+        "full_order": 128,
+        "cut_left_vertex_choices": [
+          0,
+          1
+        ],
+        "side_exchange_witness_pushforward": [
+          4,
+          5,
+          6,
+          7,
+          0,
+          1,
+          2,
+          3
+        ],
+        "symmetry_weight": "1/128"
+      },
+      "alternating_slots": {
+        "negative_stabiliser_count": 64,
+        "representative_sign": 0
+      },
+      "alternating_vertex_exchange": {
+        "negative_stabiliser_count": 64,
+        "representative_sign": 0
+      },
+      "alternating_left_symmetric_right": {
+        "order_before_and_after_forgetting_cut": 64,
+        "cut_left_vertex_choices": [
+          0
+        ],
+        "negative_stabiliser_count": 32,
+        "odd_witness_pushforward": [
+          0,
+          1,
+          3,
+          2,
+          4,
+          5,
+          6,
+          7
+        ],
+        "vanishes": true
+      },
+      "curvature": {
+        "dimension_before_bianchi": 1,
+        "dimension": 1,
+        "basis_mates": [
+          [
+            2,
+            3,
+            0,
+            1,
+            6,
+            7,
+            4,
+            5
+          ]
+        ],
+        "ordinary_basis_masks": [
+          3
+        ],
+        "representative_ordinary_coordinates": [
+          "0"
+        ]
+      }
+    }
+  ]
+}
