@@ -44,6 +44,7 @@ PROOFS = {
     "fixed.md": "Fixed words",
     "cyclic.md": "Actions with one generator",
     "composition.md": "Successive stabilisers",
+    "skeleton.md": "Transport between inputs",
     "schreier.md": "Schreier generators",
     "chain.md": "Stabiliser chains",
     "build-chain.md": "Building a stabiliser chain",

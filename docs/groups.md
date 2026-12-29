@@ -96,6 +96,37 @@ The result includes a concrete signed permutation as transporter, the
 input stabiliser and search statistics. The [handoff](handoff.md) describes
 the current gap between this Rust path and the Lean certificate rules.
 
+## Every transport between two inputs
+
+Take two independently canonicalised words. Once both reach the same
+minimum, you can get from the first input to the second by following
+the first witness and undoing the second. Call this new witness $w$.
+Every other way to do it consists of a symmetry of the first input
+followed by $w$. The group may be huge, yet the two endpoint results
+already contain all the information you need.
+
+```rust
+use canonicalisation::{Generator, Sign, coset};
+
+let swap = Generator { negative: true, positions: vec![1, 0], labels: vec![0, 1] };
+let moves = std::slice::from_ref(&swap);
+let a = coset::canonicalise(&[1, 0], 2, moves, 16).unwrap();
+let b = coset::canonicalise(&[0, 1], 2, moves, 16).unwrap();
+let arrows = a.transporters_to(&b).unwrap().unwrap();
+assert_eq!(arrows.order_decimal(), "1");
+assert_eq!(arrows.sign(), Sign::Negative);
+assert!(arrows.contains(&swap).unwrap());
+```
+
+The [transporter query](../src/transport.rs) checks that the domains and
+signed groups agree. The two generating lists can differ. Distinct orbits
+give `Ok(None)`. Both signs in one nonempty set give `Sign::Zero`.
+To test a candidate $g$, check whether $gw^{-1}$ belongs to the source
+stabiliser. This takes one sift, even when many group elements act the
+same way on a particular word. The [proof](proofs/skeleton.md) also
+explains when transporting more general data gives a path-independent
+answer.
+
 ## What is checked today
 
 The `orbit-v1` checker verifies the canonical word, its signs, paths and
