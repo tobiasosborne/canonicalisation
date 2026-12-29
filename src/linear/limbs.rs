@@ -104,6 +104,26 @@ pub(super) fn mul_add_word(left: &mut Vec<u64>, factor: u64, addend: u64) {
     trim(left);
 }
 
+/// Adds `right * factor` in place, for a sum that fits.
+pub(super) fn add_multiple(left: &mut [u64], right: &[u64], factor: u64) {
+    let (low, high) = left.split_at_mut(right.len());
+    let mut carry = 0;
+    for (slot, &limb) in low.iter_mut().zip(right) {
+        let value = u128::from(limb) * u128::from(factor) + u128::from(*slot) + u128::from(carry);
+        *slot = value as u64;
+        carry = (value >> 64) as u64;
+    }
+    for slot in high {
+        if carry == 0 {
+            break;
+        }
+        let (value, overflow) = slot.overflowing_add(carry);
+        *slot = value;
+        carry = u64::from(overflow);
+    }
+    debug_assert_eq!(carry, 0);
+}
+
 pub(super) fn mul(left: &[u64], right: &[u64]) -> Vec<u64> {
     let (left, right) = (trimmed(left), trimmed(right));
     if left.is_empty() || right.is_empty() {
@@ -124,21 +144,7 @@ fn accumulate_product(out: &mut [u64], left: &[u64], right: &[u64]) {
     };
     if short.len() < KARATSUBA {
         for (i, &a) in short.iter().enumerate() {
-            let mut carry = 0;
-            for (slot, &b) in out[i..].iter_mut().zip(long) {
-                let value = u128::from(a) * u128::from(b) + u128::from(*slot) + u128::from(carry);
-                *slot = value as u64;
-                carry = (value >> 64) as u64;
-            }
-            for slot in &mut out[i + long.len()..] {
-                if carry == 0 {
-                    break;
-                }
-                let (value, overflow) = slot.overflowing_add(carry);
-                *slot = value;
-                carry = u64::from(overflow);
-            }
-            debug_assert_eq!(carry, 0);
+            add_multiple(&mut out[i..], long, a);
         }
         return;
     }

@@ -63,8 +63,8 @@ pub use check::{Certificate, Checker, Comparison, Rejection, Rule, verify};
 pub use family::Family;
 pub use integer::{Integer, ParseError};
 pub use protocol::{
-    check_system, read_answers, read_certificate, read_system, read_vectors, write_answers,
-    write_certificate, write_system, write_vectors,
+    check_system, read_answers, read_certificate, read_rows, read_system, read_vectors,
+    write_answers, write_certificate, write_rows, write_system, write_vectors,
 };
 pub use prover::Prover;
 pub use quotient::Quotient;

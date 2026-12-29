@@ -99,6 +99,7 @@ fn discovery_order(system: &System, rows: Range<usize>) -> Vec<usize> {
 /// of primes.
 struct Lifted {
     residues: Residues,
+    primes: usize,
     // For each rule its stage, its column and its terms by ascending column.
     rules: Vec<LiftedRule>,
     // The rule and term that failed last.
@@ -109,7 +110,8 @@ struct LiftedRule {
     stage: usize,
     column: u32,
     columns: Vec<u32>,
-    values: Vec<Vec<u64>>,
+    // One limb per prime and term.
+    limbs: Vec<u64>,
 }
 
 impl Lifted {
@@ -119,11 +121,12 @@ impl Lifted {
                 stage,
                 column: rule.column,
                 columns: Vec::new(),
-                values: Vec::new(),
+                limbs: Vec::new(),
             })
         });
         Self {
             residues: Residues::new(),
+            primes: 0,
             rules: rules.collect(),
             doubtful: (0, 0),
         }
@@ -134,38 +137,48 @@ impl Lifted {
         let step = self.residues.step(field);
         let images = image.stages.iter().flat_map(|stage| &stage.rules);
         for (rule, image) in self.rules.iter_mut().zip(images) {
-            let known = std::mem::take(&mut rule.columns)
-                .into_iter()
-                .zip(std::mem::take(&mut rule.values));
-            let mut known = known.peekable();
+            let columns = std::mem::take(&mut rule.columns);
+            let limbs = std::mem::take(&mut rule.limbs);
+            let mut known = columns.iter().enumerate().peekable();
             let mut new = image.columns.iter().zip(&image.values).rev().peekable();
+            let terms = columns.len().max(image.columns.len());
+            rule.columns.reserve(terms);
+            rule.limbs.reserve(terms * (self.primes + 1));
             // A coefficient that vanishes modulo a prime is missing there.
-            while let Some(c) = [known.peek().map(|t| t.0), new.peek().map(|t| *t.0)]
+            while let Some(c) = [known.peek().map(|t| *t.1), new.peek().map(|t| *t.0)]
                 .into_iter()
                 .flatten()
                 .min()
             {
-                let mut value = known.next_if(|t| t.0 == c).map_or(Vec::new(), |t| t.1);
+                let start = rule.limbs.len();
+                match known.next_if(|t| *t.1 == c) {
+                    Some((i, _)) => rule
+                        .limbs
+                        .extend_from_slice(&limbs[i * self.primes..(i + 1) * self.primes]),
+                    None => rule.limbs.resize(start + self.primes, 0),
+                }
+                rule.limbs.push(0);
                 let residue = new.next_if(|t| *t.0 == c).map_or(0, |t| *t.1);
-                self.residues.lift(&step, &mut value, residue);
+                self.residues.lift(&step, &mut rule.limbs[start..], residue);
                 rule.columns.push(c);
-                rule.values.push(value);
             }
         }
+        self.primes += 1;
         self.residues.extend(field.prime());
     }
 
     /// Guesses the rational rules, or `None` if this needs more primes.
     fn reconstruct(&mut self, stages: usize) -> Option<Vec<Vec<Rule>>> {
         let (rule, term) = self.doubtful;
-        if let Some(value) = self.rules.get(rule).and_then(|rule| rule.values.get(term)) {
+        if let Some(rule) = self.rules.get(rule).filter(|rule| !rule.columns.is_empty()) {
+            let value = &rule.limbs[term * self.primes..(term + 1) * self.primes];
             self.residues.fraction(value, &mut Integer::ONE.clone())?;
         }
         let mut result = vec![Vec::new(); stages];
         for (i, rule) in self.rules.iter().enumerate() {
             let mut denominator = Integer::ONE;
-            let mut numerators: Vec<Integer> = Vec::with_capacity(rule.values.len());
-            for (j, value) in rule.values.iter().enumerate() {
+            let mut numerators: Vec<Integer> = Vec::with_capacity(rule.columns.len());
+            for (j, value) in rule.limbs.chunks(self.primes).enumerate() {
                 let Some((numerator, extra)) = self.residues.fraction(value, &mut denominator)
                 else {
                     self.doubtful = (i, j);

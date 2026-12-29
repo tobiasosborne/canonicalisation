@@ -288,6 +288,27 @@ pub fn read_answers(input: impl BufRead) -> Result<Vec<Comparison>, String> {
     Ok(answers)
 }
 
+/// Reads the row indices of a `linear-rows-v1` compact proof for
+/// [`System::solve_from_rows`].
+///
+/// # Errors
+///
+/// Returns a diagnostic for malformed text and for rows that do not ascend.
+pub fn read_rows(input: impl BufRead) -> Result<Vec<usize>, String> {
+    let mut tokens = Tokens::new(input, "linear-rows-v1")?;
+    let count: usize = tokens.number("number of rows")?;
+    let mut rows = Vec::new();
+    for _ in 0..count {
+        let row = tokens.number("row")?;
+        if rows.last().is_some_and(|&last| last >= row) {
+            return Err(format!("row {row} is out of order"));
+        }
+        rows.push(row);
+    }
+    tokens.end()?;
+    Ok(rows)
+}
+
 fn write_terms<T: Display>(
     output: &mut impl Write,
     terms: impl ExactSizeIterator<Item = (usize, T)>,
@@ -347,6 +368,16 @@ pub fn write_certificate(output: &mut impl Write, certificate: &Certificate) -> 
         writeln!(output, "{row} {column}")?;
     }
     Ok(())
+}
+
+/// Writes ascending row indices as a `linear-rows-v1` compact proof.
+///
+/// # Errors
+///
+/// Propagates errors from the writer.
+pub fn write_rows(output: &mut impl Write, rows: &[usize]) -> io::Result<()> {
+    writeln!(output, "linear-rows-v1 {}", rows.len())?;
+    rows.iter().try_for_each(|row| writeln!(output, "{row}"))
 }
 
 /// Writes `linear-vectors-v1` vectors.
