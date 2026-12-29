@@ -5,11 +5,17 @@ use super::{Gluing, Piece};
 use crate::sparse::{Flag, Graph};
 
 fn graph(mates: impl Iterator<Item = Option<usize>>, left: usize, pin: bool) -> Graph {
+    let mut leg = 0;
     let flags: Vec<_> = mates
         .enumerate()
         .map(|(i, mate)| Flag {
             owner: i / 4,
-            colour: if pin && mate.is_none() { 1 + i } else { 0 },
+            colour: if pin && mate.is_none() {
+                leg += 1;
+                leg
+            } else {
+                0
+            },
             mate,
         })
         .collect();
@@ -47,8 +53,9 @@ impl Piece {
         graph(self.mates().iter().copied(), self.mates().len() / 4, false)
     }
 
-    /// Pin each free leg by a distinct colour. The automorphisms of
-    /// this graph form precisely the pointwise boundary kernel.
+    /// Pin free leg `k` by colour `3 + k`, using its rank in [`Piece::legs`].
+    /// The graph remembers leg numbers through changes of slot coordinates.
+    /// Its automorphisms form precisely the pointwise boundary kernel.
     pub fn pinned_graph(&self) -> Graph {
         graph(self.mates().iter().copied(), self.mates().len() / 4, true)
     }

@@ -60,6 +60,26 @@ fn compare_piece(piece: &Piece) {
 }
 
 #[test]
+fn pinning_follows_the_leg_number_through_slot_changes() {
+    let a = Piece::new(&[None, None, Some(3), Some(2)]).unwrap();
+    let b = Piece::new(&[Some(1), Some(0), None, None]).unwrap();
+    let (a, b) = (a.pinned_graph(), b.pinned_graph());
+    assert_eq!(a.colours(), [0, 3, 4, 2, 2]);
+    assert_eq!(b.colours(), [0, 2, 2, 3, 4]);
+    assert_eq!(a.relabel(&[0, 3, 4, 1, 2]).unwrap(), b);
+    // Swapping the two free legs is a legal unpinned move only.
+    assert_ne!(a.relabel(&[0, 4, 3, 1, 2]).unwrap(), b);
+    assert_eq!(
+        SparseAnswer::solve(&a).canon().representative(),
+        SparseAnswer::solve(&b).canon().representative()
+    );
+    assert_eq!(
+        a.canonicalise_covered(10).unwrap().representative(),
+        b.canonicalise_covered(10).unwrap().representative()
+    );
+}
+
+#[test]
 fn all_small_quartic_topologies_in_two_graph_orders() {
     for n in 0..=4 {
         quartic::visit(n, |topology| {
