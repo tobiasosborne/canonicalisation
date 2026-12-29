@@ -318,7 +318,8 @@ def jones(strands, word):
         if c:
             shifted = exponent - 3 * writhe
             assert shifted % 2 == 0
-            result[-shifted // 2] = (-1) ** writhe * c
+            # A negative integer exponent in Python would produce a float.
+            result[-shifted // 2] = -c if writhe % 2 else c
     return result
 
 
@@ -327,39 +328,57 @@ def read(lines):
     values = {name: {} for name in ("dimension", "twist", "link", "spin", "charge")}
     target = None
     ended = False
+
+    def put(mapping, key, value):
+        assert key not in mapping, f"duplicate entry {key}"
+        mapping[key] = value
+        return value
+
     for line in lines:
         assert not ended
         kind, *words = line.split()
         field = RADICAL if target is not None and target[1] == "unitary" else CYCLOTOMIC
         if kind == "system":
-            target = data["system"].setdefault(words[0], {}), words[0]
-            assert not target[0]
+            name, = words
+            target = put(data[kind], name, {}), name
         elif kind == "gauge":
-            target = data["gauge"].setdefault(tuple(words), {}), words
+            assert len(words) == 2
+            target = put(data[kind], tuple(words), {}), words
         elif kind == "braiding":
-            target = data["braiding"].setdefault(int(words[0]), {}), words
+            k, = map(int, words)
+            target = put(data[kind], k, {}), words
         elif kind == "generator":
-            target = data["generator"].setdefault(tuple(map(int, words[:3])), []), words
+            k, total, index, size = map(int, words)
+            assert size == len(paths(5, total))
+            target = put(data[kind], (k, total, index), []), words
         elif kind == "closure":
-            target = data["closure"].setdefault(tuple(map(int, words)), {}), words
-        elif kind in "fgr":
+            strands, *word = map(int, words)
+            assert strands > 0 and all(0 < abs(i) < strands for i in word)
+            target = put(data[kind], (strands, *word), {}), words
+        elif kind in ("f", "g", "r"):
             size = {"f": 6, "g": 3, "r": 3}[kind]
             key = tuple(map(int, words[:size]))
-            assert key not in target[0]
-            target[0][key] = scalar(field, words[size:])
+            put(target[0], key, scalar(field, words[size:]))
         elif kind == "m":
             target[0].append([scalar(field, words[i : i + 4]) for i in range(0, len(words), 4)])
         elif kind == "jones":
-            target[0][int(words[0])] = scalar(field, words[1:])
+            put(target[0], int(words[0]), scalar(field, words[1:]))
         elif kind in ("spin", "charge"):
-            values[kind][int(words[0])] = Fraction(words[1])
+            k, value = words
+            put(values[kind], int(k), Fraction(value))
         elif kind in values:
             size = {"dimension": 2, "twist": 2, "link": 3}[kind]
-            values[kind][tuple(map(int, words[:size]))] = scalar(CYCLOTOMIC, words[size:])
+            put(values[kind], tuple(map(int, words[:size])), scalar(CYCLOTOMIC, words[size:]))
         else:
-            assert kind == "end", line
+            assert kind == "end" and not words, line
             ended = True
     assert ended, "truncated input"
+    assert {k: len(v) for k, v in data.items()} == {
+        "system": 11, "gauge": 4, "braiding": 4, "generator": 32, "closure": 19,
+    }
+    assert {k: len(v) for k, v in values.items()} == {
+        "dimension": 8, "twist": 8, "link": 16, "spin": 4, "charge": 4,
+    }
     return data, values
 
 
@@ -375,6 +394,7 @@ def check_systems(systems, gauges):
         assert pentagons(q, systems[f"{name}-corrupt"]) == (50, 4)
         changed = {m for m in MOVES if table[m] != systems[f"{name}-corrupt"][m]}
         assert changed == {corner}
+        assert systems[f"{name}-corrupt"][corner] == q.scale(-1, table[corner])
         moved = systems[f"{name}-moved"]
         assert pentagons(q, moved) == (50, 0) and moved != table
         for source, target in ((name, f"{name}-moved"), (f"{name}-moved", name)):
@@ -399,12 +419,22 @@ def check_systems(systems, gauges):
             assert inner == (s.one if e == g else s.zero)
 
 
+def matches_phase(turns, root, order, expected):
+    """Test a phase in [0,1) without projecting onto the nearest root."""
+    exponent = order * turns
+    return (
+        0 <= turns < 1 and exponent.denominator == 1
+        and CYCLOTOMIC.power(root, exponent.numerator) == expected
+    )
+
+
 def check_braidings(data, values):
     q = CYCLOTOMIC
     classes = Counter()
     for k in range(1, 5):
         table, crossing = data["system"][f"braided-{k}"], data["braiding"][k]
         assert sorted(crossing) == VERTICES and pentagons(q, table) == (50, 0)
+        assert crossing[1, 1, 1] == q.scale(-1, q.power(q.x, k))
         inverse = {(a, b, c): q.inverse(crossing[b, a, c]) for a, b, c in VERTICES}
         assert hexagons(q, table, crossing) == (15, 0) == hexagons(q, table, inverse)
         for vertex in ((1, 1, 0), (1, 1, 1)):
@@ -445,10 +475,13 @@ def check_braidings(data, values):
         # exp(2 pi i h) is the twist. The ratio of Gauss sums is exp(2 pi i c / 4).
         spin, charge = values["spin"][k], values["charge"][k]
         zeta, reverse = q.x, q.add(*(q.mul(x, x, q.inverse(t)) for x, t in zip(d, twists)))
-        assert 0 <= spin < 1 and q.power(zeta, int(spin * 5)) == twists[1]
+        assert matches_phase(spin, zeta, 5, twists[1])
         tenth = q.scale(-1, q.power(zeta, 3))
-        assert (charge * 5).denominator == 1 and 0 <= charge < 4
-        assert q.mul(q.power(tenth, int(charge / 4 * 10)), reverse) == gauss
+        ratio = q.mul(gauss, q.inverse(reverse))
+        assert matches_phase(charge / 4, tenth, 10, ratio)
+        # Truncating the exponent used to accept both of these mutations.
+        assert not matches_phase(spin + Fraction(1, 100), zeta, 5, twists[1])
+        assert not matches_phase((charge + Fraction(1, 5)) / 4, tenth, 10, ratio)
     assert classes == {"fibonacci": 2, "yang-lee": 2}
 
 
@@ -488,6 +521,7 @@ def check_links(closures):
     }
     for (strands, *word), printed in closures.items():
         polynomial = jones(strands, word)
+        assert all(isinstance(c, int) for c in polynomial.values())
         assert known.get((strands, *word), polynomial) == polynomial
         assert sorted(printed) == [1, 2, 3, 4]
         for k, value in printed.items():
