@@ -499,6 +499,11 @@ pub struct OpenAnalysis {
 }
 
 impl OpenAnalysis {
+    /// Boundary convention used to compute this representative and its symmetries.
+    pub fn boundary(&self) -> Boundary {
+        self.boundary
+    }
+
     /// Returns the input network.
     pub fn network(&self) -> &OpenNetwork {
         &self.network
