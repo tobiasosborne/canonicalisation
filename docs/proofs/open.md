@@ -254,3 +254,33 @@ numbers allocated to each colour. For a colour with $u,v$ available legs
 and $s$ assigned pairs, choose both $s$-subsets and their bijection in
 $\binom us\binom vs s!$ ways. Multiply across colours and add over allocations
 totalling $k$. The Lean count provides an independent check of that calculation.
+
+## Checking a whole list
+
+**Given** a typed interface with the two sets of signed generators,
+numbering and requested pair count, plus proposals consisting of
+matchings and compact coset proofs. **Claim.** Acceptance implies
+[`Open.Replay.Verified`](../../lean/Canon/OpenReplay.lean), including
+pairwise inequivalence and coverage of all allowed matchings.
+
+**⟨1⟩1.** By induction on the proposals, every returned entry has the
+right types and number of pairs and is certified for the reconstructed
+word action. The empty list has no obligations. For a nonempty list
+`allowed` establishes the two restrictions and
+[`CompactCoset.check_verified`](coset-replay.md) establishes the head
+claim and counts. Use induction on the strict tail (`replay_ok`).
+
+**⟨1⟩2.** The checker requires pairwise distinct minimum words. If
+two entries were equivalent, `pair_generated` would express their move
+in the supplied product group. By `word_moves` it takes one mate word
+to the other. Then `same_image_iff` equates the two accepted minima,
+a contradiction.
+
+**⟨1⟩3.** Generator colour checks and the independently computed total,
+together with ⟨1⟩1–2, meet every premise of `typed_gluings_exhaust`.
+Thus every typed gluing occurs in one class (`check_verified`). QED.
+
+The [reader](../../lean/Canon/OpenProtocol.lean) checks both directions
+of the partial matching, ranges and permutation tables. The theorem
+starts with the resulting typed data. File parsing, Rust's construction
+of the original pieces and the choice of caller input lie outside it.

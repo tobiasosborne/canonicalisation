@@ -77,7 +77,7 @@ enum Bound {
 
 pub(super) struct Search {
     pub(super) chain: Chain,
-    input: Word,
+    pub(super) input: Word,
     stages: Vec<Stage>,
     residuals: Vec<Residual>,
     pub(super) best: Vec<u32>,
@@ -98,8 +98,8 @@ pub(super) struct Search {
 }
 
 impl Search {
-    pub(super) fn new(input: &[usize], chain: Chain, budget: usize) -> Self {
-        let input: Word = input.iter().map(|&label| label as u32).collect();
+    pub(super) fn new(input: &[u32], chain: Chain, budget: usize) -> Self {
+        let input: Word = input.into();
         let root = Vertex {
             transport: Rc::new(identity(chain.degree())),
             word: Rc::clone(&input),
@@ -749,10 +749,6 @@ impl Search {
             lengths[stage.at] = length;
         }
         lengths
-    }
-
-    pub(super) fn input_word(&self) -> Vec<usize> {
-        self.input.iter().map(|&label| label as usize).collect()
     }
 
     /// Base points in level order, as seen from the input word.

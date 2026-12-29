@@ -1,6 +1,7 @@
 import Canon.Alternating
 import Canon.Bar
 import Canon.BarDescent
+import Canon.BlockAction
 import Canon.BlockProtocol
 import Canon.BuildChain
 import Canon.Category
