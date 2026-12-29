@@ -1,0 +1,366 @@
+//! Fourier coordinates for the local Bianchi relation. Internal arithmetic
+//! is in Z[w], w^2 + w + 1 = 0. External coordinates are rational.
+
+use super::{Error, Topology, canonicalise};
+
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+struct Scalar(i32, i32);
+
+impl Scalar {
+    const ONE: Self = Self(1, 0);
+
+    fn times(self, Self(c, d): Self) -> Self {
+        let Self(a, b) = self;
+        Self(a * c - b * d, a * d + b * c - b * d)
+    }
+
+    fn trace(self) -> i32 {
+        2 * self.0 - self.1
+    }
+
+    fn minus(self, other: Self) -> Self {
+        Self(self.0 - other.0, self.1 - other.1)
+    }
+}
+
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+struct Phase {
+    power: u8,
+    negative: bool,
+}
+
+impl Phase {
+    fn scalar(self) -> Scalar {
+        let a = if self.negative { -1 } else { 1 };
+        match self.power {
+            0 => Scalar(a, 0),
+            1 => Scalar(0, a),
+            _ => Scalar(-a, -a),
+        }
+    }
+
+    fn divide(self, other: Self) -> Self {
+        Self {
+            power: (self.power + 3 - other.power) % 3,
+            negative: self.negative ^ other.negative,
+        }
+    }
+}
+
+// On the three cyclic pairings a local permutation induces j ↦ a + t*j.
+// XOR identifies a pairing by the partner of slot zero. Parity is t.
+#[derive(Clone, PartialEq, Eq)]
+struct Action {
+    flip: usize,
+    ones: usize,
+    twos: usize,
+    moved: Vec<(usize, usize)>,
+}
+
+impl Action {
+    fn new(flags: &[usize]) -> Self {
+        let mut action = Self {
+            flip: 0,
+            ones: 0,
+            twos: 0,
+            moved: Vec::new(),
+        };
+        for (i, slots) in flags.chunks_exact(4).enumerate() {
+            let j = slots[0] / 4;
+            if i != j {
+                action.moved.push((i, j));
+            }
+            let a = (slots[0] ^ slots[1]) - 1;
+            let b = (slots[0] ^ slots[2]) - 1;
+            if (a + 1) % 3 != b {
+                action.flip |= 1 << j;
+            }
+            if a == 1 {
+                action.ones |= 1 << j;
+            }
+            if a == 2 {
+                action.twos |= 1 << j;
+            }
+        }
+        action
+    }
+
+    // The output bit encodes the output frequency: zero is +1, one is -1.
+    fn apply(&self, x: usize) -> (usize, Phase) {
+        let mut target = x ^ self.flip;
+        for &(i, j) in &self.moved {
+            target ^= (((x >> i) ^ (x >> j)) & 1) << j;
+        }
+        let power = ((self.ones.count_ones()
+            + (self.ones & target).count_ones()
+            + 2 * (self.twos.count_ones() + (self.twos & target).count_ones()))
+            % 3) as u8;
+        (
+            target,
+            Phase {
+                power,
+                negative: self.flip.count_ones() % 2 == 1,
+            },
+        )
+    }
+}
+
+/// One explicit rational basis vector, relative to a topology's representative.
+/// [`Self::expand`] gives ordinary contractions. The compact descriptor and
+/// its ordering are deterministic, including under changes of lift.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct BasisElement {
+    degree: usize,
+    root: usize,
+    scalar: Scalar,
+    half: bool,
+}
+
+/// Common-denominator expansion of a basis element in actual contractions.
+/// Each pair is a bit mask and a signed numerator. Bit `i` set means use
+/// `R_acdb` at vertex `i`, otherwise use `R_abcd`. The letters are the four
+/// successive flags in [`Topology::mates`].
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct Expansion {
+    pub denominator: i32,
+    pub terms: Vec<(usize, i32)>,
+}
+
+impl BasisElement {
+    /// Frequency mask, multiplier `a+b*w`, and whether the trace is halved.
+    /// See the quartic proof for the explicit Fourier convention.
+    pub fn descriptor(&self) -> (usize, i32, i32, bool) {
+        (self.root, self.scalar.0, self.scalar.1, self.half)
+    }
+
+    /// Expand into at most `2^n` ordinary monomials using Bianchi at every vertex.
+    pub fn expand(&self) -> Expansion {
+        let mut coefficients = Vec::with_capacity(1 << self.degree);
+        coefficients.push(self.scalar);
+        for i in 0..self.degree {
+            let s = if self.root & (1 << i) == 0 { 1 } else { 2 };
+            let w = Phase {
+                power: s,
+                negative: false,
+            }
+            .scalar();
+            let a = Scalar::ONE.minus(w);
+            let b = w.times(w).minus(w);
+            for j in 0..1 << i {
+                let c = coefficients[j];
+                coefficients.push(c.times(b));
+                coefficients[j] = c.times(a);
+            }
+        }
+        let terms = coefficients
+            .into_iter()
+            .enumerate()
+            .filter_map(|(x, z)| (z.trace() != 0).then_some((x, z.trace())))
+            .collect();
+        Expansion {
+            denominator: 3_i32.pow(self.degree as u32) * if self.half { 2 } else { 1 },
+            terms,
+        }
+    }
+}
+
+#[derive(Clone, Copy, Debug)]
+struct Block {
+    start: usize,
+    end: usize,
+    self_conjugate: Option<Phase>,
+}
+
+/// Explicit rational basis of one topology, including a reusable reduction
+/// table. A contradictory phase around a cycle kills its entire orbit.
+#[derive(Clone, Debug)]
+pub struct CurvatureBasis {
+    n: usize,
+    elements: Vec<BasisElement>,
+    blocks: Vec<Block>,
+    // Each block stores one orbit. For a conjugate pair the other
+    // orbit follows by conjugation and is never needed independently.
+    words: Vec<(usize, Phase)>,
+}
+
+impl Topology {
+    /// Solve the quotient by all local Bianchi and flag relations over Q.
+    /// The reduction table has at most `2^n` entries.
+    pub fn curvature_basis(&self) -> CurvatureBasis {
+        let mut actions = self
+            .flag_generators()
+            .iter()
+            .map(|p| Action::new(p))
+            .collect::<Vec<_>>();
+        actions.dedup();
+        CurvatureBasis::new(self.degree(), &actions)
+    }
+}
+
+impl CurvatureBasis {
+    fn new(n: usize, actions: &[Action]) -> Self {
+        let size = 1 << n;
+        let mut basis = Self {
+            n,
+            elements: Vec::new(),
+            blocks: Vec::new(),
+            words: Vec::with_capacity(size),
+        };
+        let mut seen = vec![None; size];
+        let complement = size - 1;
+        for root in 0..size {
+            if seen[root].is_some() || seen[root ^ complement].is_some() {
+                continue;
+            }
+            let start = basis.words.len();
+            basis.words.push((root, Phase::default()));
+            seen[root] = Some(Phase::default());
+            let mut consistent = true;
+            let mut index = start;
+            while index < basis.words.len() {
+                let (x, label) = basis.words[index];
+                index += 1;
+                for g in actions {
+                    let (y, phase) = g.apply(x);
+                    let proposed = label.divide(phase);
+                    if let Some(previous) = seen[y] {
+                        consistent &= proposed == previous;
+                    } else {
+                        seen[y] = Some(proposed);
+                        basis.words.push((y, proposed));
+                    }
+                }
+            }
+            if !consistent {
+                basis.words.truncate(start);
+                continue;
+            }
+            let self_conjugate = seen[root ^ complement];
+            let end = basis.words.len();
+            basis.blocks.push(Block {
+                start,
+                end,
+                self_conjugate,
+            });
+            let mut push = |scalar| {
+                basis.elements.push(BasisElement {
+                    degree: n,
+                    root,
+                    scalar,
+                    half: self_conjugate.is_some(),
+                })
+            };
+            if let Some(eta) = self_conjugate {
+                // bar(root) = eta * root. Choose lambda = eta * bar(lambda).
+                let mu = Phase {
+                    power: (2 * eta.power) % 3,
+                    negative: false,
+                }
+                .scalar();
+                push(if eta.negative {
+                    mu.times(Scalar(1, 2))
+                } else {
+                    mu
+                });
+            } else {
+                push(Scalar::ONE);
+                push(Scalar(0, 1));
+            }
+        }
+        basis
+    }
+
+    /// Ordered basis for this topology.
+    pub fn elements(&self) -> &[BasisElement] {
+        &self.elements
+    }
+
+    /// Rational dimension after imposing the algebraic curvature relations.
+    pub fn dimension(&self) -> usize {
+        self.elements.len()
+    }
+
+    /// Reduce a monomial on this topology. Entry `0`, `1` or `2` at a vertex
+    /// selects `R_abcd`, `R_acdb` or `R_adbc` respectively. Wrong length or
+    /// any other entry gives `None`. Results are integral in this basis.
+    pub fn coordinates(&self, pairings: &[u8]) -> Option<Vec<i32>> {
+        if pairings.len() != self.n || pairings.iter().any(|&x| x > 2) {
+            return None;
+        }
+        let mut ones = 0;
+        let mut twos = 0;
+        for (i, &x) in pairings.iter().enumerate() {
+            if x == 1 {
+                ones |= 1 << i;
+            }
+            if x == 2 {
+                twos |= 1 << i;
+            }
+        }
+        Some(self.project(ones, twos, false))
+    }
+
+    fn project(&self, ones: usize, twos: usize, negative: bool) -> Vec<i32> {
+        let mut output = Vec::with_capacity(self.dimension());
+        let base = ones.count_ones() + 2 * twos.count_ones();
+        for block in &self.blocks {
+            let mut z = Scalar::default();
+            for &(x, label) in &self.words[block.start..block.end] {
+                let power = ((base
+                    + (ones & x).count_ones()
+                    + 2 * (twos & x).count_ones()
+                    + u32::from(label.power))
+                    % 3) as u8;
+                let term = Phase {
+                    power,
+                    negative: negative ^ label.negative,
+                }
+                .scalar();
+                z.0 += term.0;
+                z.1 += term.1;
+            }
+            if let Some(eta) = block.self_conjugate {
+                let t = z.times(
+                    Phase {
+                        power: eta.power,
+                        negative: false,
+                    }
+                    .scalar(),
+                );
+                assert_eq!(t.1, if eta.negative { 2 * t.0 } else { 0 });
+                output.push(t.0);
+            } else {
+                output.extend([z.0, z.1]);
+            }
+        }
+        output
+    }
+}
+
+/// A canonical topology, the input-to-representative flag map and exact
+/// coordinates of an arbitrary Riemann contraction in the indicated basis.
+#[derive(Clone, Debug)]
+pub struct Reduction {
+    pub topology: Topology,
+    pub transport: Vec<usize>,
+    pub basis: CurvatureBasis,
+    pub coordinates: Vec<i32>,
+}
+
+/// Interpret each input quartet as `R_abcd`. Reduce modulo dummy renaming,
+/// factor exchange, pair antisymmetry, pair exchange and algebraic Bianchi.
+///
+/// # Errors
+/// Returns the validation errors of [`canonicalise`].
+pub fn reduce(input: &[usize]) -> Result<Reduction, Error> {
+    let (topology, transport) = canonicalise(input)?;
+    let local = Action::new(&transport);
+    let basis = topology.curvature_basis();
+    let coordinates = basis.project(local.ones, local.twos, local.flip.count_ones() % 2 == 1);
+    Ok(Reduction {
+        topology,
+        transport,
+        basis,
+        coordinates,
+    })
+}

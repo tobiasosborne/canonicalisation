@@ -12,6 +12,7 @@ pub mod order;
 pub mod paired;
 pub mod protocol;
 pub mod quartic;
+pub mod quartic_counts;
 pub mod transport;
 
 use std::cmp::Ordering;
