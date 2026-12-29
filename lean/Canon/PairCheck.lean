@@ -186,7 +186,7 @@ private theorem allows_report (parts : List Nat) (bit s : Bool) :
     (report parts bit).allows s = true ↔ s = bit ∨ Partitions.survives parts = false := by
   cases h : Partitions.survives parts <;> cases bit <;> cases s <;> simp [h, report, Sign.allows]
 
-private theorem sign_ext {a b : Sign}
+theorem sign_ext {a b : Sign}
     (h : ∀ s, a.allows s = true ↔ b.allows s = true) : a = b := by
   have pos := h false
   have neg := h true

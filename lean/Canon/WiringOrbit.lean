@@ -82,7 +82,7 @@ private theorem enumerate (h : Size α k) :
   · exact (List.nodup_finRange k).map _ fun _ _ ne eq => ne (e.symm.inj eq)
   · exact fun x => List.mem_map.mpr ⟨e x, List.mem_finRange _, e.left x⟩
 
-private theorem size_unique (a : Size α k) (b : Size α s) : k = s := by
+theorem size_unique (a : Size α k) (b : Size α s) : k = s := by
   obtain ⟨xs, dx, cx, rfl⟩ := enumerate a
   obtain ⟨ys, dy, cy, rfl⟩ := enumerate b
   exact ((List.perm_ext_iff_of_nodup dx dy).mpr

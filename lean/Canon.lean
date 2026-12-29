@@ -24,6 +24,7 @@ import Canon.OpenCut
 import Canon.OpenGlue
 import Canon.Order
 import Canon.PairCheck
+import Canon.PairVerify
 import Canon.Paired
 import Canon.Partitions
 import Canon.Pointed
