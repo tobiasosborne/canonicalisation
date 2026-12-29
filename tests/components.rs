@@ -17,6 +17,9 @@ use canonicalisation::network::glue::{Legs, classify_gluings, glue};
 use canonicalisation::network::open::{Boundary, OpenKind, OpenNetwork, PortType};
 use canonicalisation::network::{Exchange, Move, Port, Shape, SlotGenerator, Wire};
 
+#[path = "components/parts.rs"]
+mod parts;
+
 const BUDGET: usize = 100_000;
 const EVEN: Exchange = Exchange::Exchangeable { negative: false };
 const ODD: Exchange = Exchange::Exchangeable { negative: true };

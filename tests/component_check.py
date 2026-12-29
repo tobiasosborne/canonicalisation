@@ -97,6 +97,17 @@ def main():
         empty = "network-v1 0 0 0 free types 0 factors marks 0 ends 0 word"
         accept("empty",empty,"components-v1 0 0 0",
                b"verified trivial 0 components in 0 classes\nsymmetries 1\nkernel 1\n")
+        # All components have the same local proof and distinct pinned names.
+        # This exposes accidental quadratic duplicate tests and accidental
+        # whole-component permutations in the pointwise kernel.
+        n = 4096
+        pinned = (f"network-v1 1 {n} {n} pinned types 1 0 kind 1 - 0 0 factors "
+                  + "0 " * n + "marks 0 ends 0 word " + " ".join(map(str,range(n,2*n))))
+        shared = (f"components-v1 1 1 {n} move 0 0 class 1 0 0 1 0\n" + identity([1],3)
+                  + "".join(f"component 0 {i} 0\n" for i in range(n)))
+        expected = (f"verified trivial {n} components in 1 classes\nsymmetries 1"
+                    + " * 1^1 * 1!" * n + "\nkernel 1" + " * 1^1" * n + "\n")
+        accept("many pinned components",pinned,shared,expected.encode())
         print(f"component checker: {sum(signs.values())} accepted {dict(signs)}, "
               f"{sum(failures.values())} rejected across {len(failures)} mutations")
 

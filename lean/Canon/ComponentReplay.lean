@@ -73,9 +73,8 @@ def groups : List Block → Model
   | [] => .unit
   | b::bs => b.model.product (groups bs)
 
-def combine : List Block → Stats
-  | [] => .unit
-  | b::bs => b.stats.product (combine bs)
+def combine (bs : List Block) : Stats :=
+  bs.foldr (fun b t => b.stats.product t) .unit
 
 theorem combine_exact (bs : List Block) : Exact (groups bs) (combine bs) := by
   induction bs with
