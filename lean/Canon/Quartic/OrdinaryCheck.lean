@@ -186,7 +186,8 @@ def checkRow (n : Nat) (row : QuarticCheck.Row) (masks : List Nat) : Option Entr
 the diagram of that row. -/
 theorem checkRow_sound {row : QuarticCheck.Row} {masks : List Nat} {e : Entry}
     (h : checkRow n row masks = some e) : QuarticCheck.checkRow n row = some e ∧
-      ∃ M : Matching n, row.Describes M ∧ masks.length = row.dim ∧ Basis M masks := by
+      ∃ M : Matching n, (realise n row.edges).map Subtype.val = some M ∧ row.Describes M ∧
+        masks.length = row.dim ∧ Basis M masks := by
   rw [checkRow] at h
   split at h
   · rename_i hn
@@ -206,7 +207,8 @@ theorem checkRow_sound {row : QuarticCheck.Row} {masks : List Nat} {e : Entry}
           have gen := symmetries_exact hs
           have signed : HasDim (Riemann (F := Rat) M.val) masks.length := len ▸
             riemann_rational (dimension_eis ⟨Eis.omega_spec, Eis.three_ne_zero⟩ gen.1 dim)
-          refine ⟨?_, M.val, ⟨hn, M.property.symm, order ▸ gen.2, dimension_exact gen.1 dim⟩, len,
+          refine ⟨?_, M.val, by rw [hM]; rfl,
+            ⟨hn, M.property.symm, order ▸ gen.2, dimension_exact gen.1 dim⟩, len,
             independent_basis gen.1 good signed free⟩
           rw [QuarticCheck.checkRow, ite_eq_left hn, hM]
           dsimp only
