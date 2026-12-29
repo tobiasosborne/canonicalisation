@@ -24,11 +24,28 @@ variable {α : Type} {m : Nat}
 
 instance : CoeFun (Vector α m) (fun _ => Fin m → α) := ⟨Table.get⟩
 
-/-- Store the values of a function. -/
-@[inline] def tab (f : Fin m → α) : Vector α m := Vector.ofFn f
+/-- Push the last `i` values of a function. This is the loop of `Array.ofFn`,
+repeated here so that the compiler can specialise it. -/
+@[specialize] def tabLoop (f : Fin m → α) (acc : Array α) : (i : Nat) → i ≤ m → Array α
+  | i + 1, h => tabLoop f (acc.push (f ⟨m - i - 1, by omega⟩)) i (Nat.le_of_succ_le h)
+  | 0, _ => acc
 
-@[simp] theorem tab_apply (f : Fin m → α) (i : Fin m) : (tab f) i = f i :=
-  Vector.getElem_ofFn i.isLt
+theorem tabLoop_eq (f : Fin m → α) (acc : Array α) (i : Nat) (h : i ≤ m) :
+    tabLoop f acc i h = Array.ofFn.go f acc i h := by
+  induction i generalizing acc with
+  | zero => rfl
+  | succ i ih => exact ih _ _
+
+/-- Store the values of a function. -/
+@[inline] def tab (f : Fin m → α) : Vector α m :=
+  ⟨tabLoop f (Array.emptyWithCapacity m) m (Nat.le_refl m), by
+    rw [tabLoop_eq]
+    exact Array.size_ofFn⟩
+
+@[simp] theorem tab_apply (f : Fin m → α) (i : Fin m) : (tab f) i = f i := by
+  have : tab f = Vector.ofFn f := Vector.toArray_inj.mp (tabLoop_eq f _ m (Nat.le_refl m))
+  rw [this]
+  exact Vector.getElem_ofFn i.isLt
 
 theorem Table.ext {s t : Vector α m} (h : ∀ i, s i = t i) : s = t :=
   Vector.ext fun i hi => h ⟨i, hi⟩

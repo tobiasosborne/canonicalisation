@@ -25,9 +25,9 @@ theorem allFin_iff {m : Nat} {p : Fin m → Bool} : allFin m p = true ↔ ∀ i,
   exact ⟨fun h i => h i (List.mem_finRange i), fun h i _ => h i⟩
 
 /-- The first index passing a test. -/
-def findFin {m : Nat} (p : Fin m → Bool) : Option (Fin m) := go 0 m
+@[inline] def findFin {m : Nat} (p : Fin m → Bool) : Option (Fin m) := go 0 m
 where
-  go (i : Nat) : Nat → Option (Fin m)
+  @[specialize] go (i : Nat) : Nat → Option (Fin m)
     | 0 => none
     | fuel + 1 => if h : i < m then if p ⟨i, h⟩ then some ⟨i, h⟩ else go (i + 1) fuel else none
 

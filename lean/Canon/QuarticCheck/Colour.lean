@@ -34,13 +34,23 @@ def ends (M : Matching n) : Vector (Fin n) (4 * n) := tab fun s => vertex (M s)
 
 /-- The multiplicity of the edge at a slot, with loops marked separately. -/
 def kind (t : Vector (Fin n) (4 * n)) : Vector UInt64 (4 * n) := tab fun s =>
-  let k := blockSum fun i => if t (slot (vertex s) i) = t s then 1 else 0
+  let v := vertex s
+  let u := t s
+  let k := blockSum fun i => if t (slot v i) = u then 1 else 0
   if t s = vertex s then k + 8 else k
+
+/-- What a slot contributes to the next colour of its vertex. -/
+@[inline] def look (t : Vector (Fin n) (4 * n)) (e : Vector UInt64 (4 * n)) (c : Vector UInt64 n)
+    (s : Slot n) : UInt64 := mix (e s) (c (t s))
 
 /-- One round of neighbourhood hashing with fixed slot colours `e`. -/
 def round (t : Vector (Fin n) (4 * n)) (e : Vector UInt64 (4 * n)) (c : Vector UInt64 n) :
     Vector UInt64 n :=
-  tab fun v => mix (c v) (blockSum fun i => mix (e (slot v i)) (c (t (slot v i))))
+  tab fun v => mix (c v) (look t e c (slot v 0) + look t e c (slot v 1) + look t e c (slot v 2) +
+    look t e c (slot v 3))
+
+/-- Enough rounds to separate the slots in practice. The proofs allow any number. -/
+def rounds (n : Nat) : Nat := n / 2 + 2
 
 def refine (t : Vector (Fin n) (4 * n)) (e : Vector UInt64 (4 * n)) :
     Nat → Vector UInt64 n → Vector UInt64 n
@@ -50,7 +60,7 @@ def refine (t : Vector (Fin n) (4 * n)) (e : Vector UInt64 (4 * n)) :
 /-- Mark one vertex, refine, and record what its four slots see. -/
 def view (t : Vector (Fin n) (4 * n)) (k : Vector UInt64 (4 * n)) (w : Fin n) :
     Vector UInt64 4 :=
-  let c := refine t k n (tab fun v => if v = w then 1 else 0)
+  let c := refine t k (rounds n) (tab fun v => if v = w then 1 else 0)
   let f := mix (c w) (sumFin n fun v => mix (c v) 1)
   tab fun i => mix (mix f (k (slot w i))) (c (t (slot w i)))
 
@@ -80,7 +90,7 @@ def marked (M : Matching n) (d : Vector UInt64 (4 * n)) (p : List (Slot n)) :
 def colour (M : Matching n) (t : Vector (Fin n) (4 * n)) (d : Vector UInt64 (4 * n))
     (p : List (Slot n)) : Vector UInt64 (4 * n) :=
   let e := marked M d p
-  let x := refine t e n (tab fun _ => 0)
+  let x := refine t e (rounds n) (tab fun _ => 0)
   tab fun s => mix (mix (e s) (x (vertex s))) (x (t s))
 
 /-! ## Relabelling -/
@@ -137,8 +147,8 @@ theorem round_moved {e e' : Vector UInt64 (4 * n)} (he : ∀ s, e' (g s) = e s)
     {c c' : Vector UInt64 n} (hc : ∀ v, c' (g.on v) = c v) (v : Fin n) :
     round (ends N) e' c' (g.on v) = round (ends M) e c v := by
   rw [round, round, tab_apply, tab_apply, hc]
-  exact congrArg _ (blockSum_moved g v (f := fun s => mix (e s) (c (ends M s)))
-    (f' := fun s => mix (e' s) (c' (ends N s))) fun s => by rw [ends_moved hg, hc, he])
+  exact congrArg _ (blockSum_moved g v (f := look (ends M) e c) (f' := look (ends N) e' c')
+    fun s => by rw [look, look, ends_moved hg, hc, he])
 
 theorem refine_moved {e e' : Vector UInt64 (4 * n)} (he : ∀ s, e' (g s) = e s) (r : Nat)
     {c c' : Vector UInt64 n} (hc : ∀ v, c' (g.on v) = c v) (v : Fin n) :
@@ -150,13 +160,13 @@ theorem refine_moved {e e' : Vector UInt64 (4 * n)} (he : ∀ s, e' (g s) = e s)
 theorem strong_moved (s : Slot n) : strong (ends N) (g s) = strong (ends M) s := by
   have on_eq (v w : Fin n) : g.on v = g.on w ↔ v = w := ⟨g.on_inj, congrArg _⟩
   have hk := kind_moved hg
-  have hr (w : Fin n) := refine_moved hg hk n
+  have hr (w : Fin n) := refine_moved hg hk (rounds n)
     (c := tab fun v => if v = w then 1 else 0)
     (c' := tab fun v => if v = g.on w then 1 else 0)
     fun v => by simp only [tab_apply, on_eq]
   have hsum (w : Fin n) := sumFin_moved (e := g.on) (fun _ _ => g.on_inj)
-    (f := fun v => mix (refine (ends M) (kind (ends M)) n (tab fun v => if v = w then 1 else 0) v) 1)
-    (g := fun v => mix (refine (ends N) (kind (ends N)) n
+    (f := fun v => mix (refine (ends M) (kind (ends M)) (rounds n) (tab fun v => if v = w then 1 else 0) v) 1)
+    (g := fun v => mix (refine (ends N) (kind (ends N)) (rounds n)
       (tab fun v => if v = g.on w then 1 else 0) v) 1)
     fun v => congrArg (mix · 1) (hr w v)
   simp only [strong, view, tab_apply, Move.vertex_apply, slot_eta, hk, ends_moved hg, hr]
@@ -184,7 +194,7 @@ theorem colour_moved {d d' : Vector UInt64 (4 * n)} (hd : ∀ s, d' (g s) = d s)
     (p : List (Slot n)) (s : Slot n) :
     colour N (ends N) d' (p.map fun s => g s) (g s) = colour M (ends M) d p s := by
   have he := marked_moved hg hd p
-  have hr := refine_moved hg he n (c := tab fun _ => 0) (c' := tab fun _ => 0) fun v => by
+  have hr := refine_moved hg he (rounds n) (c := tab fun _ => 0) (c' := tab fun _ => 0) fun v => by
     simp only [tab_apply]
   simp only [colour]
   rw [tab_apply, tab_apply, he, Move.vertex_apply, ends_moved hg, hr, hr]
