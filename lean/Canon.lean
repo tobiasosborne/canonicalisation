@@ -44,6 +44,7 @@ import Canon.GaugeDescent
 import Canon.InvariantMass
 import Canon.Ising
 import Canon.IsingClass
+import Canon.LineProtocol
 import Canon.Linear.Protocol
 import Canon.Network
 import Canon.OpenBoundary

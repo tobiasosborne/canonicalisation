@@ -15,9 +15,9 @@ VECTOR_CHECKER := lean/.lake/build/bin/canon-vector-check
 TENSOR_PRODUCER := $(CARGO_TARGET_DIR)/debug/canon-tensor
 VECTOR_PRODUCER := $(CARGO_TARGET_DIR)/debug/canon-vector
 
-.PHONY: check build rust lean rust-test audit replay roundtrip coset-check block-check paired-check power-check tensor-check vector-check components-check open-check network-check fusion-check pointed-check defect-check qed-check quartic-check atlas-check tables-check frontier-check qed-full-check deep-check demo book
+.PHONY: check build rust lean rust-test audit replay roundtrip coset-check block-check paired-check power-check tensor-check vector-check components-check sparse-check linear-check lines-check open-check network-check fusion-check pointed-check defect-check qed-check quartic-check atlas-check tables-check frontier-check qed-full-check deep-check demo book
 
-check: rust-test audit roundtrip coset-check block-check paired-check power-check tensor-check vector-check components-check open-check network-check fusion-check pointed-check defect-check qed-check quartic-check
+check: rust-test audit roundtrip coset-check block-check paired-check power-check tensor-check vector-check components-check sparse-check linear-check lines-check open-check network-check fusion-check pointed-check defect-check qed-check quartic-check
 
 build: rust lean
 
@@ -71,6 +71,17 @@ defect-check: lean
 	cargo build --locked --example defect
 	python3 tests/defect_oracle.py "$(CARGO_TARGET_DIR)/debug/examples/defect"
 	python3 tests/defect_replay.py --producer "$(CARGO_TARGET_DIR)/debug/examples/defect" $(if $(filter 1,$(MILLION)),--million)
+
+sparse-check: build
+	python3 tests/sparse_replay.py "$(CARGO_TARGET_DIR)/debug/canon-sparse" lean/.lake/build/bin/canon-sparse-check
+
+linear-check: build
+	python3 tests/linear_replay.py "$(CARGO_TARGET_DIR)/debug/canon-linear" lean/.lake/build/bin/canon-linear-check
+
+lines-check: build
+	cargo build --locked --example coefficients
+	python3 tests/line_replay.py "$(CARGO_TARGET_DIR)/debug/canon-lines" lean/.lake/build/bin/canon-lines-check \
+		"$(CARGO_TARGET_DIR)/debug/examples/coefficients"
 
 qed-check: lean
 	cargo build --locked --example qed --example qed_counts

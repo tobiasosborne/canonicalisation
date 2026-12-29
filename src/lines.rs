@@ -379,7 +379,7 @@ impl System {
     /// Parse reduced phases in [0,1). The caller bounds the number of
     /// variables before any work arrays are allocated.
     pub fn parse(text: &str, max_variables: usize) -> Result<Self, Error> {
-        let mut words = text.split_whitespace();
+        let mut words = text.split_ascii_whitespace();
         if words.next() != Some("lines-v1") {
             return Err(Error::Syntax);
         }
@@ -417,7 +417,7 @@ impl Certificate {
 
     /// Decode untrusted evidence. Use [`System::replay`] to check it.
     pub fn parse(text: &str) -> Result<Self, Error> {
-        let mut words = text.split_whitespace();
+        let mut words = text.split_ascii_whitespace();
         if words.next() != Some("line-forest-v1") {
             return Err(Error::Syntax);
         }
