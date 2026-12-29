@@ -7,8 +7,10 @@
 
 mod bar;
 mod descent;
+mod inertia;
 mod torus;
 use bar::Bar;
+pub use inertia::{Centre, Commutator, Inertia};
 pub use torus::{Certificate, Phase};
 
 type Result<T> = std::result::Result<T, Error>;
@@ -78,6 +80,13 @@ impl Group {
 
     pub fn order(&self) -> usize {
         self.mul.len()
+    }
+
+    fn inverses(&self) -> Vec<usize> {
+        self.mul
+            .iter()
+            .map(|row| row.iter().position(|&i| i == 0).expect("validated group"))
+            .collect()
     }
 
     pub fn product(&self, g: usize, h: usize) -> Option<usize> {

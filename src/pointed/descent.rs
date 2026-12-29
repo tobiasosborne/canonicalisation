@@ -27,11 +27,7 @@ impl Module {
         let action = &self.action;
         let group = action.group();
         let n = group.order();
-        let inverses: Vec<_> = group
-            .mul
-            .iter()
-            .map(|row| row.iter().position(|&i| i == 0).expect("validated group"))
-            .collect();
+        let inverses = group.inverses();
         let mut path = vec![None; action.objects()];
         let mut result = vec![Phase::ZERO; action.objects() * n];
         let index = |x: usize, g: usize, h: usize| (x * n + g) * n + h;
