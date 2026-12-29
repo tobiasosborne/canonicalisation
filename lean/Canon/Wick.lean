@@ -354,4 +354,3 @@ theorem split_glue (hl : Valid dual τ l) (hr : Valid dual σ r) (C : Cut l r) :
 end Wires
 
 end Canon.Wick
-

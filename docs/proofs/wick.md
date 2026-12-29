@@ -140,4 +140,3 @@ the implementation of pair closure are justified above and exercised by
 tests. The in-memory catalogue is not itself a Lean certificate. In
 particular, arithmetic checks alone would not exclude duplicated
 representatives replacing a missing orbit of the same size.
-
