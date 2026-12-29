@@ -4,9 +4,9 @@ import Canon.QuarticCheck.Small
 /-!
 # Compact bases evaluated by the kernel
 
-At degrees one and two the kernel runs the checker itself. These theorems do
-not depend on compiled code. The rejected claims change one field of a correct
-claim.
+At degree one the kernel runs the checker itself. These theorems do not depend
+on compiled code. The rejected claims change one field of a correct claim.
+[CompactSquares](CompactSquares.lean) does the same at degree two.
 -/
 
 namespace Canon.Quartic.Compact
@@ -33,21 +33,8 @@ theorem checkSmall_sound {n : Nat} {cs : List Claim} (h : checkSmall n cs = true
 /-- The double loop. The multiplier is `1 + 2 ω`. -/
 def scalar : Claim := ⟨⟨1, [2], 8, 1⟩, [⟨0, 1, 2, true⟩]⟩
 
-/-- The squares of the scalar, Ricci and Riemann tensors. -/
-def squares : List Claim :=
-  [⟨⟨2, [2, 0, 2], 128, 1⟩, [⟨0, 1, 0, true⟩]⟩,
-   ⟨⟨2, [1, 2, 1], 16, 1⟩, [⟨0, 1, 0, true⟩]⟩,
-   ⟨⟨2, [0, 4, 0], 48, 1⟩, [⟨1, 1, 0, true⟩]⟩]
-
 /-- The scalar curvature spans the contractions of one curvature tensor. -/
 theorem basis_one : ∃ M, Complete (n := 1) [scalar] M := checkSmall_sound (by decide +kernel)
-
-/-- The three squares are a basis of the contractions of two curvature tensors. -/
-theorem basis_two : ∃ M, Complete (n := 2) squares M := checkSmall_sound (by decide +kernel)
-
-theorem quadratic : HasDim (Curved (F := Rat) (n := 2)) 3 := by
-  obtain ⟨_, h⟩ := basis_two
-  exact h.dimension
 
 /-! ## Rejected claims -/
 
