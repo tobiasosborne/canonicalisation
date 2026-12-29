@@ -184,7 +184,7 @@ theorem check_gauged (s : Signs) : checkGauged s = true := by
   rcases s with ⟨schur, electric, fermion⟩
   cases schur <;> cases electric <;> cases fermion <;> decide +kernel
 
-theorem check_layer : checkLayer = true := by decide +kernel
+theorem check_ising_layer : checkLayer = true := by decide +kernel
 
 theorem check_word (s : Signs) :
     checkWord (spin s minus) = true ∧ checkWord (spin s plus) = true := by
@@ -302,7 +302,7 @@ theorem pair_product (f g : Ising → A) :
 theorem layer_square (a b : Ising) :
     isingAll.foldr (fun c sum => w.value (isingS a c) * w.value (isingS c b) + sum) 0 =
       (if a = b then 1 else 0 : A) := by
-  have h := check_layer
+  have h := check_ising_layer
   simp only [checkLayer, List.all_eq_true, Bool.and_eq_true] at h
   have := w.same_sound (h a (mem_isingAll a) b (mem_isingAll b)).1
   simp only [layerSum, w.value_sum, w.value_mul] at this
@@ -312,7 +312,7 @@ theorem layer_square (a b : Ising) :
 theorem layer_verlinde (a b x : Ising) :
     w.value (isingS a x) * w.value (isingS b x) = w.value (isingS .one x) *
       isingAll.foldr (fun c sum => (isingFusion a b c : A) * w.value (isingS c x) + sum) 0 := by
-  have h := check_layer
+  have h := check_ising_layer
   simp only [checkLayer, List.all_eq_true, Bool.and_eq_true] at h
   have := w.same_sound ((h a (mem_isingAll a) b (mem_isingAll b)).2 x (mem_isingAll x))
   simpa only [layerSum, w.value_sum, w.value_mul, w.value_replicate] using this
