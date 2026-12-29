@@ -123,7 +123,9 @@ private def member {x : Network} (l : Layout x) (cs : Array (Class x.ctx))
     if a : compatible c.form rows then
       let qs := ports l rows
       if b : wires x c.form qs then
-        if e : marks x c.form qs then return ⟨i,c,h,rows,a,b,e⟩
+        if e : marks x c.form qs then
+          if o : ownership l c.form rows then return ⟨i,c,h,rows,a,o,b,e⟩
+          else throw "port owner mismatch"
         else throw "end marks disagree"
       else throw "component incidence disagrees"
     else throw "inconsistent frames"

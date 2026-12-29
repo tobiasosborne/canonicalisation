@@ -41,6 +41,7 @@ structure Solution (e : Evidence x) where
   valid : x.valid = true
   distinct : (e.classes.toList.map Class.key).Nodup
   partitioned : e.parts.flatten.Perm (List.range x.kinds.size)
+  ported : (e.members.flatMap Member.globals).Perm (List.range x.word.size)
   covered : e.ids.Perm (List.range e.classes.size)
   uses : List (Use (x := x) e.classes)
   grouped : Grouping e.keys (uses.map Use.run)
@@ -52,7 +53,10 @@ def check (x : Network) (e : Evidence x) : Option (Solution e) := do
         if hc : checkPerm e.classes.size e.ids then
           let us ← (runs e.keys).mapM e.select
           if hg : checkRuns e.keys (us.map Use.run) then
-            return ⟨hv,hd,partition_iff.mp hp,checkPerm_iff.mp hc,us,checkRuns_sound hg⟩
+            if hq : checkPerm x.word.size (e.members.flatMap Member.globals) then
+              return ⟨hv,hd,partition_iff.mp hp,checkPerm_iff.mp hq,checkPerm_iff.mp hc,
+                us,checkRuns_sound hg⟩
+            else none
           else none
         else none
       else none
