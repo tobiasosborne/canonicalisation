@@ -1,4 +1,4 @@
-import Canon.Covariant.Queries
+import Canon.Covariant.Coordinates
 
 /-! Marked-source input for nondual contractions with full commutators. -/
 namespace Canon.Covariant
@@ -57,5 +57,32 @@ def parse (text : String) : Except String Problem :=
       let len ← natural "row count"
       readMany (source i) len
     return ⟨columns, stages⟩) text
+
+def parseQueries (text : String) : Except String (List Expression) :=
+  parseAll (do
+    expect "covariant-queries-v1"
+    let count ← natural "query count"
+    readMany (do
+      expect "query"
+      let len ← natural "term count"
+      readMany (do
+        let some q := Linear.rational (← nextToken "coefficient").toString
+          | throw "invalid nonzero coefficient"
+        return (← word false,q)) len) count) text
+
+def projectMany (p : Problem) (xs : List Expression) : Option (List Linear.Row) := do
+  let d ← register ∅ p.columns.zipIdx
+  xs.mapM (terms d)
+
+theorem project_many {p : Problem} {xs : List Expression} {rs : List Linear.Row}
+    (ok : projectMany p xs = some rs) :
+    xs.mapM (project p) = some rs := by
+  obtain ⟨d,hd,h⟩ := Option.bind_eq_some_iff.mp ok
+  have eq : project p = terms d := by
+    funext x
+    rw [project,hd]
+    rfl
+  rw [eq]
+  exact h
 
 end Canon.Covariant
