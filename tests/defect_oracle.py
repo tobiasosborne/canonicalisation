@@ -288,7 +288,16 @@ def main():
                 require(len(set(verdicts)) == 1, f"{verdicts} for {changed}")
                 rejected += not verdicts[0]
     for seed in range(16):
-        arcs(*parse(trace(1000, seed)))
+        text = trace(1000, seed)
+        arcs(*parse(text))
+        # Reverse the species and hence the chirality. Small traces can hide
+        # this, but these do not.
+        header, rest = text.split("\n", 1)
+        fields = header.split()
+        fields[5] = "-" if fields[5] == "+" else "+"
+        changed = " ".join(fields) + "\n" + rest
+        require(not verdict(arcs, changed), "the chirality has no effect")
+        require(not accepted(changed), "the chirality has no effect in Rust")
     print(f"defect traces: {checked} exact, 16 large, {rejected} corruptions rejected")
 
 

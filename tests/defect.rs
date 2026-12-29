@@ -871,6 +871,19 @@ fn opposite_chirality_reverses_channels_at_even_distance() {
     }
 }
 
+/// The smallest calculation in which the chirality is visible.
+#[test]
+fn one_exchange_of_two_vacuum_pairs_shows_the_chirality() {
+    for (signs, species) in theories() {
+        let exchange = Exchange::new(signs, species);
+        let mut state = DefectState::vacuum(exchange, 2).unwrap();
+        state.cross(Crossing::positive(1)).unwrap();
+        let negative = Channel::new(exchange.chirality() == 1);
+        let pairs: Vec<_> = state.pairs().collect();
+        assert_eq!(pairs, [(0, 2, negative), (1, 3, negative ^ FER)]);
+    }
+}
+
 /// Every row matters for the final channels, and so does the chirality.
 fn small_trace() -> Trace {
     let signs = Signs {
