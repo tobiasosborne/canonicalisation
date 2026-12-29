@@ -1,2 +1,1 @@
-import Canon.FlagIncidence.Generators
-import Canon.FlagIncidence.Words
+import Canon.FlagIncidence.Replay
