@@ -168,7 +168,10 @@ def chapters():
     }
     for path in sorted(ROOT.glob("docs/proofs/*.md")):
         proofs.setdefault(path.relative_to(ROOT), "")
-    for group, files in (("Guide", guide), ("Proofs", proofs)):
+    measurements = {
+        path.relative_to(ROOT): "" for path in sorted(ROOT.glob("docs/measurements/*.md"))
+    }
+    for group, files in (("Guide", guide), ("Proofs", proofs), ("Measurements", measurements)):
         for path, label in files.items():
             yield Chapter.read(path, label, group)
 
@@ -304,7 +307,7 @@ def source_html(source, page, content):
 
 def copy_file(root, source, as_text):
     target = ROOT / source
-    if as_text:
+    if as_text and source.suffix != ".csv":
         page = (Path("sources") / source).with_name(source.name + ".html")
         if (root / page).exists():
             return page

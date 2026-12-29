@@ -4,8 +4,9 @@ Start with [the verifier contract](answer.md). The producer can change
 without changing what acceptance means. Each paper proof uses nested
 Lamport steps. Read the top level first, then descend into a step to
 inspect its dependencies. The names in the last column are in `Canon`.
-The second table lists recovered Lean results whose separate written
-proofs were unfinished at the checkpoint.
+Each link to Lean gives a place to start checking the precise statement
+and its hypotheses. A proof of a checker covers the result it accepts.
+The optimisations of a separate Rust producer have their own paper proofs.
 
 | Result or algorithm | Structured proof | Lean module and entry points |
 |---|---|---|
@@ -54,6 +55,10 @@ proofs were unfinished at the checkpoint.
 | Character after imposing loop and parallel-edge symmetries | [Edge symmetries](quartic-character.md) | [Character](../../lean/Canon/Quartic/Character.lean) · `Character.transport`, `diagonal_invariants`, `cycle_trace` |
 | Complete quartic atlas, graph symmetry and global dimension | [Atlas checker](quartic-check.md) | [QuarticCheck](../../lean/Canon/QuarticCheck.lean) · `QuarticCheck.check_sound`, `QuarticCheck.Atlas.dimension`, `QuarticCheck.complete_sound` |
 | Quartic character averages, elimination and exact counts | [Quartic counts](quartic-counts.md) | [QuarticCounts](../../lean/Canon/QuarticCounts.lean) · `QuarticCounts.diagram_count`, `curvature_count`, `contraction_dimension` |
+| Coset pruning and transport of stabilisers | [Search tree](coset-search.md) | [CompactCoset](../../lean/Canon/CompactCoset.lean) · `CompactCoset.check_verified` for the emitted certificate |
+| Sorting repeated blocks, signs and multiplicities | [Sorting](block-sort.md) · [Reference](block-reference.md) | [Blocks](../../lean/Canon/Blocks.lean) · `Blocks.blocks_exact`, [protocol](../../lean/Canon/BlockProtocol.lean) · `Blocks.run_exact` for shapes without cells |
+| Complete lists of marked gluings and their stabilisers | [Open networks](open.md) | [OpenReplay](../../lean/Canon/OpenReplay.lean) · `Open.Replay.check_verified`, `Open.typed_gluings_exhaust` |
+| Repetition with exchange of identical factors | [Wreath powers](power.md) | [Power](../../lean/Canon/Power.lean) · `Power.check_verified` |
 
 See the [handoff](../handoff.md) for the limits of these results.
 

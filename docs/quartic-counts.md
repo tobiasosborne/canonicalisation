@@ -7,6 +7,21 @@ separate totals for connected ones. The [proofs](proofs/quartic-counts.md)
 derive the method and state what Lean checks. For representatives and
 bases use the [quartic atlas](quartic.md).
 
+[Download the complete tables through degree 100](data/quartic-counts.csv).
+Each row gives a model, degree, total and connected count, starting with
+the empty diagram in degree zero. Read the last two columns as decimal
+strings or arbitrary-precision integers. A spreadsheet can silently round
+them.
+
+`make tables-check` computes all 404 rows again and compares the bytes.
+An independent [multiset expansion](../tools/quartic_tables.py) recovers
+each total from the connected column using binomial coefficients. This
+checks the relation between the two columns. For an independent check
+of the totals, `make deep-check` also compares every scalar and Riemann
+entry modulo 1,000,003 using a [NumPy implementation](../tests/quartic_residues.py).
+The [proof status](proofs/quartic-counts.md) distinguishes these checks from
+evaluation in Lean's kernel.
+
 ```sh
 export CARGO_BUILD_JOBS=3
 cargo run --release --locked --example quartic_counts

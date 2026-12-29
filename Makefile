@@ -11,7 +11,7 @@ BLOCK_REFERENCE := lean/.lake/build/bin/canon-block-reference
 GLUING_CHECKER := lean/.lake/build/bin/canon-gluing-check
 POWER_CHECKER := lean/.lake/build/bin/canon-power-check
 
-.PHONY: check build rust lean rust-test audit replay roundtrip coset-check block-check paired-check power-check open-check network-check fusion-check pointed-check quartic-check atlas-check demo book
+.PHONY: check build rust lean rust-test audit replay roundtrip coset-check block-check paired-check power-check open-check network-check fusion-check pointed-check quartic-check atlas-check tables-check deep-check demo book
 
 check: rust-test audit roundtrip coset-check block-check paired-check power-check open-check network-check fusion-check pointed-check quartic-check
 
@@ -64,6 +64,16 @@ pointed-check: lean
 quartic-check:
 	cargo build --locked --example quartic_counts
 	python3 tests/quartic_counts.py "$(CARGO_TARGET_DIR)/debug/examples/quartic_counts"
+
+tables-check:
+	cargo build --locked --release --example quartic_counts
+	python3 tools/quartic_tables.py "$(CARGO_TARGET_DIR)/release/examples/quartic_counts"
+
+# Optional larger independent checks. The residue oracle uses NumPy.
+deep-check: check atlas-check tables-check
+	python3 tests/quartic_check.py lean/.lake/build/bin/quartic-check \
+		"$(CARGO_TARGET_DIR)/release/examples/quartic" --degree "$(ATLAS_DEGREE)"
+	python3 tests/quartic_residues.py "$(CARGO_TARGET_DIR)/release/examples/quartic_counts" --degree 100
 
 # Compare the two bases with independent coverage and mass checks on the same rows.
 ATLAS_DEGREE ?= 7
