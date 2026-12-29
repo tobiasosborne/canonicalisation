@@ -1,3 +1,4 @@
+import Canon.PairProtocol
 import Canon.CosetProtocol
 import Canon.Protocol
 
@@ -11,10 +12,21 @@ private def signText : Sign → String
 def main (args : List String) : IO UInt32 := do
   try
     let [input, proof] := args
-      | throw (IO.userError "usage: canon-check <input.action> <proof>")
-    let problem ← IO.ofExcept ((parseProblem (← IO.FS.readFile input)).mapError
-      (fun error => s!"{input}: {error}"))
+      | throw (IO.userError "usage: canon-check <input> <proof>")
+    let source ← IO.FS.readFile input
     let text ← IO.FS.readFile proof
+    if PairCheck.isWiring source then
+      let (n, xs) ← IO.ofExcept ((PairCheck.parseWiring source).mapError
+        (fun error => s!"{input}: {error}"))
+      let c ← IO.ofExcept ((PairCheck.parseProof n text).mapError
+        (fun error => s!"{proof}: {error}"))
+      unless PairCheck.verify n xs c do
+        throw (IO.userError "paired verification failed")
+      IO.println (s!"verified {signText c.sign} {c.image} " ++
+        s!"(parts {c.parts}, stabiliser {c.stabiliser}, orbit {c.orbit})")
+      return 0
+    let problem ← IO.ofExcept ((parseProblem source).mapError
+      (fun error => s!"{input}: {error}"))
     if isCosetProof text then
       let q ← IO.ofExcept ((parseCoset problem.n problem.m text).mapError
         (fun error => s!"{proof}: {error}"))
