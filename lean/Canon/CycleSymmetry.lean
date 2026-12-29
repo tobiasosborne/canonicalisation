@@ -918,7 +918,7 @@ theorem inversions_map (rank : β → Nat) (f : α → β) (xs : List α) :
   | nil => rfl
   | cons x xs ih => rw [List.map_cons, inversions, ih, List.map_map]; rfl
 
-private theorem inv_swap {rank : α → Nat} (hr : Function.Injective rank)
+theorem inv_swap {rank : α → Nat} (hr : Function.Injective rank)
     {x y : α} (ne : x ≠ y) (xs : List α) :
     inversions rank (y :: x :: xs) = !inversions rank (x :: y :: xs) := by
   have diff : rank x ≠ rank y := fun e => ne (hr e)

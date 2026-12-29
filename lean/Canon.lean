@@ -1,4 +1,5 @@
 import Canon.Alternating
+import Canon.Antisymmetriser
 import Canon.Bar
 import Canon.BarDescent
 import Canon.BlockAction
