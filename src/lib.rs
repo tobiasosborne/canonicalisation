@@ -13,6 +13,7 @@ pub mod order;
 pub mod paired;
 pub mod power;
 pub mod protocol;
+pub mod tensor;
 
 use std::cmp::Ordering;
 use std::collections::{HashSet, VecDeque};
