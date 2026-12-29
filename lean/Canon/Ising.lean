@@ -128,6 +128,12 @@ theorem long_shift (u : Vertex P) (p : Cell) (j : Charge) :
     shift u p.a p.b p.c p.f p.e j + shift u p.a j p.d p.t p.f p.h +
     shift u p.b p.c p.d p.h j p.g = boundary u p := by unfold shift boundary; grind
 
+/-- The correction for non-strict unit bases is a second F-symbol. -/
+theorem zigzag (u : Vertex P) (a : Charge) :
+    shift u a a a a one one + shift u a one a one a a = 0 := by
+  unfold shift
+  grind
+
 theorem indicator_invariant (u : Vertex P) (left : u one sigma sigma = 0)
     (right : u sigma one sigma = 0) : shift u sigma sigma sigma sigma one one = 0 := by
   unfold shift

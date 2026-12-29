@@ -1,4 +1,5 @@
 import Canon.Alternating
+import Canon.Bar
 import Canon.BuildChain
 import Canon.Chain
 import Canon.Composition
