@@ -911,6 +911,37 @@ fn malformed_requests_are_rejected() {
 }
 
 #[test]
+fn cubic_torsion_is_resolved_or_refused() {
+    let names = (0..9).map(|a| a.to_string());
+    let ring = FusionRing::new(names, |a, b| {
+        vec![(a / 3 + b / 3) % 3 * 3 + (a % 3 + b % 3) % 3]
+    });
+    let ring = Arc::new(ring.unwrap());
+    let trivial = FusionSystem::new(Arc::clone(&ring), |_| Surd::one());
+    let lattice = GaugeLattice::new(&trivial).unwrap();
+    assert_eq!(lattice.torsion(), [3]);
+    assert!(lattice.sign_stabilisers::<Surd>().is_empty());
+    assert_eq!(trivial.canonicalise().unwrap().system, trivial);
+
+    // Each factor two changes the cubic monomial by a power of eight.
+    let mut refused = 0;
+    for &vertex in ring.vertices() {
+        let gauge = Gauge::new(Arc::clone(&ring), |v| {
+            Surd::integer(1 + i64::from(v == vertex))
+        });
+        let moved = trivial.transform(&gauge.unwrap()).unwrap();
+        match moved.canonicalise() {
+            Ok(canonical) => assert_eq!(canonical.system, trivial),
+            Err(error) => {
+                assert_eq!(error, FusionError::UnsupportedTorsion { degree: 3 });
+                refused += 1;
+            }
+        }
+    }
+    assert!(refused > 0);
+}
+
+#[test]
 fn zero_entries_belong_to_the_gauge_class() {
     let system = ising(Indicator::Positive);
     let hollow = system.with_symbol(LOWER_RIGHT, Surd::zero()).unwrap();

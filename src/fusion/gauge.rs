@@ -483,6 +483,9 @@ fn least_degree(rows: &[Row]) -> Option<(usize, u64)> {
 
 /// The root of `value` of the given degree, or `None` if the field has none.
 fn root<S: Scalar>(value: &S, degree: u64) -> Result<Option<S>, FusionError> {
+    if value.is_one() {
+        return Ok(Some(S::one()));
+    }
     match degree {
         1 => Ok(Some(value.clone())),
         2 => Ok(value.square_root()?),

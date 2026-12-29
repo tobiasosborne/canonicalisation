@@ -52,7 +52,7 @@ use std::fmt;
 pub use gauge::{Equivalence, Gauge};
 pub use ring::FusionRing;
 pub use scalar::{Complex, Rational, Scalar, ScalarError, Surd};
-pub use system::FusionSystem;
+pub use system::{FusionSystem, Indicator};
 
 /// Malformed fusion data, or an exact calculation that could not finish.
 #[derive(Clone, Debug, Eq, PartialEq)]
