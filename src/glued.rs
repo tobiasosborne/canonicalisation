@@ -5,12 +5,14 @@
 //! A negative sign that moves a leg of an open piece does not force zero.
 //!
 //! ```
-//! use canonicalisation::glued::Gluing;
+//! use canonicalisation::{Sign, glued::Gluing};
 //! let g = Gluing::new(&[None; 4], &[None; 4], &[0, 1, 2, 3])?;
 //! let a = g.analyse()?;
 //! assert_eq!((a.matchings(), a.marked_order(), a.placements()), (24, 24, 2));
 //! assert_eq!(a.topology().flag_order(), 48);
-//! assert_eq!((a.alternating(), a.exchange(), a.marked_mixed()), (1, 0, 0));
+//! assert_eq!(a.alternating(), Sign::Positive);
+//! assert_eq!(a.exchange(), Sign::Zero);
+//! assert_eq!(a.marked_mixed(), Sign::Zero);
 //! assert_eq!(a.masks(), &[1]);
 //! assert_eq!(a.coordinates()[0].numerator, -2);
 //! # Ok::<(), Box<dyn std::error::Error>>(())
@@ -19,12 +21,15 @@
 //! The stable curvature quotient imposes the four relations of
 //! [`crate::quartic`]. All generators and transports are pushforwards.
 
+mod incidence;
 mod marked;
 mod piece;
 mod protocol;
 
 pub use piece::Piece;
 
+use crate::Sign;
+use crate::answer::{Canon, Convention, FlagCanon, Size};
 use crate::quartic::{self, CurvatureBasis, Fraction, MAX_DEGREE, MonomialError, Topology};
 use std::fmt;
 
@@ -111,13 +116,17 @@ fn exchange(g: &[usize]) -> bool {
     odd(&marked::vertices(g))
 }
 
-fn sign(transport: &[usize], generators: &[Vec<usize>], negative: impl Fn(&[usize]) -> bool) -> i8 {
+fn sign(
+    transport: &[usize],
+    generators: &[Vec<usize>],
+    negative: impl Fn(&[usize]) -> bool,
+) -> Sign {
     if generators.iter().any(|g| negative(g)) {
-        0
+        Sign::Zero
     } else if negative(transport) {
-        -1
+        Sign::Negative
     } else {
-        1
+        Sign::Positive
     }
 }
 
@@ -273,9 +282,9 @@ impl Gluing {
     }
 }
 
-/// All readings of one gluing. The signed readings use +1 or −1 for the
-/// unique transport sign, and 0 if an odd symmetry forces cancellation
-/// over the rationals. A marked reading transports the cut as well.
+/// All readings of one gluing. [`Sign::Zero`] means an odd symmetry
+/// forces cancellation over the rationals. A marked reading transports
+/// the cut as well.
 #[derive(Clone, Debug)]
 pub struct Analysis {
     left: Piece,
@@ -285,14 +294,68 @@ pub struct Analysis {
     transport: Vec<usize>,
     generators: Vec<Vec<usize>>,
     marked: Vec<Vec<usize>>,
-    signs: [i8; 5],
+    signs: [Sign; 5],
     placements: u128,
     basis: CurvatureBasis,
     masks: Vec<usize>,
     coordinates: Vec<Fraction>,
 }
 
+/// Three readings that survive forgetting the cut. The mixed character,
+/// which depends on the choice of left side, stays on [`Analysis`].
+#[derive(Clone, Copy, Debug)]
+pub struct Readings<'a> {
+    /// Weight for identical commuting scalar vertices with factorial normalisation.
+    pub scalar_weight: Fraction,
+    /// Product of slot signs with commuting vertices.
+    pub alternating: Sign,
+    /// Vertex permutation sign with symmetric slots.
+    pub exchange: Sign,
+    /// Pairing space on the representative modulo the algebraic curvature identities.
+    pub basis: &'a CurvatureBasis,
+    /// Ordinary contractions, identified by [`Topology::monomial`] masks.
+    pub masks: &'a [usize],
+    /// Rational coordinates of the input in the same order as [`Self::masks`].
+    pub coordinates: &'a [Fraction],
+}
+
 impl Analysis {
+    /// Borrow the unmarked answer. Its stabiliser acts on the input flags.
+    /// A zero in one coefficient reading leaves all transports available.
+    ///
+    /// ```
+    /// use canonicalisation::{Sign, glued::Gluing};
+    /// let g = Gluing::new(&[None; 4], &[None; 4], &[0, 1, 2, 3])?;
+    /// let answer = g.analyse()?;
+    /// let view = answer.canon();
+    /// assert_eq!(view.coefficient().scalar_weight.denominator, 48);
+    /// assert_eq!(view.coefficient().exchange, Sign::Zero);
+    /// assert!(view.transports()?.contains(&[4, 5, 6, 7, 0, 1, 2, 3])?);
+    /// # Ok::<(), Box<dyn std::error::Error>>(())
+    /// ```
+    pub fn canon(&self) -> FlagCanon<'_, Readings<'_>> {
+        let order = self.topology.flag_order();
+        Canon::produced(
+            Convention::Quartic,
+            self.representative(),
+            self.transport(),
+            self.generators(),
+            Size::Small(order),
+            Readings {
+                scalar_weight: Fraction {
+                    numerator: 1,
+                    // The entire move group has at most 12! * 24^12 elements.
+                    denominator: i128::try_from(order).expect("bounded quartic degree"),
+                },
+                alternating: self.alternating(),
+                exchange: self.exchange(),
+                basis: self.basis(),
+                masks: self.masks(),
+                coordinates: self.coordinates(),
+            },
+        )
+    }
+
     /// Scalar graph. Its flag order is the denominator of the unmarked
     /// symmetry factor for identical commuting symmetric vertices.
     pub fn topology(&self) -> &Topology {
@@ -347,28 +410,28 @@ impl Analysis {
     }
 
     /// Product of local slot signs, with commuting identical vertices.
-    pub fn alternating(&self) -> i8 {
+    pub fn alternating(&self) -> Sign {
         self.signs[0]
     }
 
     /// Sign of the vertex permutation, with symmetric slots.
-    pub fn exchange(&self) -> i8 {
+    pub fn exchange(&self) -> Sign {
         self.signs[1]
     }
 
     /// Local slot signs with the ordered cut retained.
-    pub fn marked_alternating(&self) -> i8 {
+    pub fn marked_alternating(&self) -> Sign {
         self.signs[2]
     }
 
     /// Vertex permutation sign with the ordered cut retained.
-    pub fn marked_exchange(&self) -> i8 {
+    pub fn marked_exchange(&self) -> Sign {
         self.signs[3]
     }
 
     /// Alternating left slots and symmetric right slots. This character
     /// requires the marking. Its sign is relative to the transported cut.
-    pub fn marked_mixed(&self) -> i8 {
+    pub fn marked_mixed(&self) -> Sign {
         self.signs[4]
     }
 

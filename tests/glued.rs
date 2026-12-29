@@ -1,6 +1,7 @@
 //! Check the composition against the existing Wick, lines and quartic engines.
 
 use canonicalisation::{
+    Sign::{Negative, Positive, Zero},
     glued::{Analysis, Error, Gluing, Piece},
     group::{Permutation, StabilizerChain},
     network::{
@@ -98,9 +99,9 @@ fn four_parallel_edges() {
     );
     assert_eq!(
         (a.marked_alternating(), a.alternating(), a.marked_mixed()),
-        (1, 1, 0)
+        (Positive, Positive, Zero)
     );
-    assert_eq!((a.marked_exchange(), a.exchange()), (1, 0));
+    assert_eq!((a.marked_exchange(), a.exchange()), (Positive, Zero));
     assert_eq!(a.masks(), &[1]);
     assert_eq!(
         a.coordinates(),
@@ -112,7 +113,7 @@ fn four_parallel_edges() {
     check(&g, &a);
 
     let odd = side.join(&side, &[1, 0, 2, 3]).unwrap().analyse().unwrap();
-    assert_eq!(odd.alternating(), -1);
+    assert_eq!(odd.alternating(), Negative);
     assert_eq!(odd.coordinates()[0].numerator, 2);
 }
 

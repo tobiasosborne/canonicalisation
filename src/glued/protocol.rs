@@ -1,4 +1,5 @@
 use super::{Analysis, Gluing, Piece, inverse};
+use crate::Sign;
 use std::io::{self, Write};
 
 fn row(
@@ -93,9 +94,9 @@ impl Analysis {
                 out,
                 " {}",
                 match sign {
-                    -1 => "-",
-                    0 => "0",
-                    _ => "+",
+                    Sign::Negative => "-",
+                    Sign::Zero => "0",
+                    Sign::Positive => "+",
                 }
             )?;
         }

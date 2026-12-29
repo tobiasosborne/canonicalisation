@@ -1,9 +1,9 @@
 use std::sync::OnceLock;
 
 use crate::Sign;
-use crate::sparse::{Graph, Labelling};
+use crate::sparse::{Coverage, Graph, Labelling};
 
-use super::{Canon, Coefficient, Convention, Replay, Size, Subject, Support};
+use super::{Canon, Coefficient, Convention, Exhausted, Outcome, Replay, Size, Subject, Support};
 
 /// A graph and vertex pushforwards. Its ordering differs from the signed
 /// word order and can also differ from the sparse coverage order.
@@ -40,7 +40,7 @@ impl<'a> SparseAnswer<'a> {
                 .relabel(&self.labelling.image)
                 .expect("the sparse solver returns a permutation")
         });
-        view(representative, &self.labelling)
+        view(Convention::Sparse, representative, &self.labelling)
     }
 
     /// Check the displayed witnesses. Canonicality and generation of the
@@ -52,9 +52,44 @@ impl<'a> SparseAnswer<'a> {
     }
 }
 
-fn view<'a>(representative: &'a Graph, labelling: &'a Labelling) -> SparseCanon<'a> {
+impl Coverage {
+    /// Borrow the covered search result. Having a proof to replay does
+    /// not imply that it has been checked against the caller's graph.
+    pub fn canon(&self) -> SparseCanon<'_> {
+        view(
+            Convention::SparseCoverage,
+            self.representative(),
+            self.labelling(),
+        )
+    }
+
+    /// Validate the displayed maps and subgroup order against `input`.
+    /// This does not inspect the search tree. The separate Lean checker
+    /// replays that part of the proof.
+    pub fn check_witnesses<'a>(&'a self, input: &'a Graph) -> Option<SparseCanon<'a>> {
+        let mut result = check_sparse(input, self.representative(), self.labelling())?;
+        result.convention = Convention::SparseCoverage;
+        result.evidence.origin = Support::Produced;
+        Some(result)
+    }
+}
+
+/// Run [`Graph::canonicalise_covered`] with the same exhaustion convention
+/// as the [word solver](super::Word::solve).
+pub fn covered(input: &Graph, node_budget: usize) -> Outcome<Coverage> {
+    match input.canonicalise_covered(node_budget) {
+        Ok(proof) => Outcome::Answer(proof),
+        Err(_) => Outcome::Inconclusive(Exhausted::Nodes { limit: node_budget }),
+    }
+}
+
+fn view<'a>(
+    convention: Convention,
+    representative: &'a Graph,
+    labelling: &'a Labelling,
+) -> SparseCanon<'a> {
     Canon::produced(
-        Convention::Sparse,
+        convention,
         representative,
         &labelling.image,
         &labelling.generators,
@@ -75,7 +110,7 @@ pub fn check_sparse<'a>(
     if !labelling.check_witnesses(input, representative) {
         return None;
     }
-    let mut result = view(representative, labelling);
+    let mut result = view(Convention::Sparse, representative, labelling);
     result.evidence.origin = Support::Claimed;
     result.evidence.replay = Replay::Witnesses {
         subject: Subject::Sparse(input),

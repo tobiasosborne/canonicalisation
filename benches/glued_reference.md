@@ -4,7 +4,7 @@ Run from the repository root on Linux with Python, SymPy, GNU time and an
 existing dreadnaut. The example uses the local nauty 2.8.8 distribution.
 
 ```sh
-ref=/home/tobias/Projects/canonicalisation/target/frontier/reference/usr
+ref="$PWD/target/frontier/reference/usr"
 export LD_LIBRARY_PATH="$ref/lib/x86_64-linux-gnu:$ref/lib"
 mkdir -p target
 python3 benches/glued_reference.py --dreadnaut "$ref/bin/dreadnaut" \

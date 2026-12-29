@@ -25,7 +25,7 @@ mod sparse;
 mod word;
 
 pub use membership::Transports;
-pub use sparse::{SparseAnswer, SparseCanon, check_sparse};
+pub use sparse::{SparseAnswer, SparseCanon, check_sparse, covered};
 pub use word::{Check, Request, Strategy, Submission, Word, WordAnswer, WordError};
 
 use crate::coset::{Certificate, CosetCanonicalisation};

@@ -9,7 +9,7 @@ use super::group::SlotGroup;
 use super::{Factor, Layout, Metric, Monomial, Space, TensorError, Transport};
 use crate::group::{Permutation, StabilizerChain};
 use crate::order::Order;
-use crate::sparse::{Graph, Labelling};
+use crate::sparse::{Flag, Graph, Labelling};
 use crate::{Generator, Sign};
 use std::fmt;
 
@@ -219,7 +219,7 @@ impl<'a> Encoding<'a> {
         } else {
             // Fixed labels decorate flags. A directed pair marks its
             // polarity. Pair type is already determined by the owner kind.
-            let mut edges = Vec::new();
+            let mut flags = Vec::with_capacity(input.word.len());
             for i in 0..n {
                 for j in input.layout.slots(i) {
                     let x = input.word[j];
@@ -227,20 +227,26 @@ impl<'a> Encoding<'a> {
                         3 + x
                     } else {
                         let end = x - input.names;
-                        owner[x] = n + j;
+                        owner[x] = j;
                         if metrics[end / 2] == Metric::None {
                             1 + end % 2
                         } else {
                             0
                         }
                     };
-                    colours.push(n + colour);
-                    edges.push((i, n + j));
+                    flags.push(Flag {
+                        owner: i,
+                        colour,
+                        mate: None,
+                    });
                 }
             }
-            edges.extend(owner[input.names..].chunks_exact(2).map(|p| (p[0], p[1])));
-            let graph =
-                Graph::new(colours, &edges).expect("each contraction joins distinct flags once");
+            for pair in owner[input.names..].chunks_exact(2) {
+                flags[pair[0]].mate = Some(pair[1]);
+                flags[pair[1]].mate = Some(pair[0]);
+            }
+            let graph = Graph::from_flags(&colours, n, &flags)
+                .expect("each contraction joins distinct flags once");
             (graph, (n..n + input.word.len()).collect())
         };
         let mut by_neighbour: Vec<_> = (0..input.word.len()).collect();

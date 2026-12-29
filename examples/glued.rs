@@ -1,8 +1,16 @@
 //! One gluing, three readings. Run with no arguments, or export any
 //! small closed quartic word and its ordered cut for independent replay.
 
-use canonicalisation::glued::Gluing;
+use canonicalisation::{Sign, glued::Gluing};
 use std::error::Error;
+
+fn signed(sign: Sign) -> &'static str {
+    match sign {
+        Sign::Positive => "+1",
+        Sign::Negative => "-1",
+        Sign::Zero => "0",
+    }
+}
 
 fn main() -> Result<(), Box<dyn Error>> {
     let args: Vec<_> = std::env::args().skip(1).collect();
@@ -27,6 +35,8 @@ fn main() -> Result<(), Box<dyn Error>> {
     }
     let g = Gluing::new(&[None; 4], &[None; 4], &[0, 1, 2, 3])?;
     let a = g.analyse()?;
+    let view = a.canon();
+    let readings = view.coefficient();
     println!(
         "{} boundary matchings, {} placements of the cut",
         a.matchings(),
@@ -35,19 +45,19 @@ fn main() -> Result<(), Box<dyn Error>> {
     println!(
         "scalar symmetry factor 1/{} marked, 1/{} unmarked",
         a.marked_order(),
-        a.topology().flag_order()
+        readings.scalar_weight.denominator
     );
     println!(
-        "alternating slots {:+}, alternating left alone {}",
-        a.alternating(),
-        a.marked_mixed()
+        "alternating slots {}, alternating left alone {}",
+        signed(readings.alternating),
+        signed(a.marked_mixed())
     );
     println!(
-        "alternating vertex exchange {:+} marked, {} unmarked",
-        a.marked_exchange(),
-        a.exchange()
+        "alternating vertex exchange {} marked, {} unmarked",
+        signed(a.marked_exchange()),
+        signed(readings.exchange)
     );
-    for (&mask, c) in a.masks().iter().zip(a.coordinates()) {
+    for (&mask, c) in readings.masks.iter().zip(readings.coordinates) {
         println!(
             "curvature {}/{} times {:?}",
             c.numerator,

@@ -87,14 +87,14 @@ pub struct Generator {
     pub labels: Vec<usize>,
 }
 
-/// The signs with which the least word is reachable from the positive input.
+/// The signs with which the chosen representative is reachable from the positive input.
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
 pub enum Sign {
-    /// The least word is reachable with positive sign only.
+    /// The representative is reachable with positive sign only.
     Positive,
-    /// The least word is reachable with negative sign only.
+    /// The representative is reachable with negative sign only.
     Negative,
-    /// The least word is reachable with both signs.
+    /// The representative is reachable with both signs.
     Zero,
 }
 
