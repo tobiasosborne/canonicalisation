@@ -12,14 +12,19 @@ pub use ordinary::OrdinaryBasis;
 /// The optional monomial conversion stores a dense matrix on binary words.
 pub const MAX_MONOMIAL_DEGREE: usize = 9;
 
-/// Failures of the additional rational elimination step.
+/// Failures of the conversion to ordinary contractions.
 #[derive(Clone, Debug, Eq, PartialEq)]
 pub enum MonomialError {
-    /// The matrix would exceed the supported degree.
+    /// The matrix of [`CurvatureBasis::monomial_basis`] would exceed the
+    /// supported degree.
     Degree(usize),
-    /// A primitive row could not be stored exactly.
+    /// The exact result does not fit. A primitive row of
+    /// [`CurvatureBasis::monomial_basis`] needs more than 64 bits, or a
+    /// coefficient of [`OrdinaryBasis::solve`] needs more than 62 bits, or its
+    /// check by a common denominator needs more than 128 bits.
     Overflow,
-    /// The supplied coordinate functionals did not have full row rank.
+    /// The coordinate functionals do not have full row rank, or the number of
+    /// supplied coordinates differs from the dimension.
     Rank,
 }
 
@@ -27,8 +32,8 @@ impl fmt::Display for MonomialError {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         match self {
             Self::Degree(n) => write!(f, "monomial degree {n} exceeds {MAX_MONOMIAL_DEGREE}"),
-            Self::Overflow => write!(f, "a primitive row exceeded signed 64-bit storage"),
-            Self::Rank => write!(f, "curvature coordinates do not have full row rank"),
+            Self::Overflow => write!(f, "an exact coefficient exceeded the supported integers"),
+            Self::Rank => write!(f, "curvature coordinates have the wrong rank or number"),
         }
     }
 }

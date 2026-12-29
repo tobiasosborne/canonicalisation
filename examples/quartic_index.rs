@@ -1,7 +1,7 @@
 //! Build and check an index once, then query it by rank or raw mate words.
 //! The query commands assume an unchanged file from build or verify.
 use canonicalisation::quartic::{
-    Atlas, AtlasReader, Fraction, Position, Sparse, Topology, sample_rank,
+    Atlas, AtlasReader, Fraction, Sparse, Topology, canonicalise, sample_rank,
 };
 use std::fs::File;
 use std::io::{BufRead, BufReader, BufWriter, Write, stdin};
@@ -22,15 +22,6 @@ fn weight(value: &str) -> Result<Fraction> {
     })
 }
 
-fn global(reader: &mut AtlasReader<File>, p: Position) -> Result<usize> {
-    let rank = reader.rank(p.key)?.ok_or("diagram is missing")?;
-    let (_, range) = reader.entry(rank)?.ok_or("diagram is missing")?;
-    range
-        .into_iter()
-        .nth(p.local)
-        .ok_or("position is missing".into())
-}
-
 fn expressions(reader: &mut AtlasReader<File>) -> Result<()> {
     let mut sides = [Sparse::default(), Sparse::default()];
     let mut side = 0;
@@ -49,14 +40,10 @@ fn expressions(reader: &mut AtlasReader<File>) -> Result<()> {
         let words = fields.collect::<Vec<_>>();
         if let [rank] = words.as_slice() {
             if let Some(r) = rank.strip_prefix('@') {
-                let (g, local, _) = reader.basis(r.parse()?)?.ok_or("basis rank out of range")?;
-                sides[side].add_basis(
-                    coefficient,
-                    Position {
-                        key: g.key(),
-                        local,
-                    },
-                )?;
+                let p = reader
+                    .position(r.parse()?)?
+                    .ok_or("basis rank out of range")?;
+                sides[side].add_basis(coefficient, p)?;
                 continue;
             }
         }
@@ -71,7 +58,9 @@ fn expressions(reader: &mut AtlasReader<File>) -> Result<()> {
     }
     let [mut left, right] = sides;
     if let Some(witness) = left.separate(&right) {
-        let i = global(reader, witness.position)?;
+        let i = reader
+            .basis_rank(witness.position)?
+            .ok_or("position is missing")?;
         println!(
             "separating @{i}  {}/{} != {}/{}",
             witness.left.numerator,
@@ -80,14 +69,26 @@ fn expressions(reader: &mut AtlasReader<File>) -> Result<()> {
             witness.right.denominator
         );
         left.add_scaled(weight("-1")?, &right)?;
+        // Sorted keys keep each diagram contiguous. Seek once per block.
+        let mut current = None;
+        let mut block = 0..0;
         for (p, q) in left.terms() {
-            println!("{}/{} @{}", q.numerator, q.denominator, global(reader, p)?);
+            if current != Some(p.key) {
+                let row = reader.rank(p.key)?.ok_or("diagram is missing")?;
+                block = reader.entry(row)?.ok_or("diagram is missing")?.1;
+                current = Some(p.key);
+            }
+            let rank = block.clone().nth(p.local).ok_or("position is missing")?;
+            println!("{}/{} @{rank}", q.numerator, q.denominator);
         }
     } else {
         println!("identity");
     }
     Ok(())
 }
+
+const USAGE: &str = "expected build DEGREE FILE, verify FILE, compare FILE, rank FILE FLAGS..., \
+    diagram|basis|expand FILE RANK or sample|sample-diagram FILE WORD";
 
 fn main() -> Result<()> {
     let args = std::env::args().skip(1).collect::<Vec<_>>();
@@ -97,28 +98,70 @@ fn main() -> Result<()> {
             let mut out = BufWriter::new(File::create_new(file)?);
             atlas.write(&mut out)?;
             out.flush()?;
-            println!("degree {}  diagrams {}  basis {}", atlas.degree(), atlas.len(), atlas.dimension());
+            println!(
+                "degree {}  diagrams {}  basis {}",
+                atlas.degree(),
+                atlas.len(),
+                atlas.dimension()
+            );
         }
         [cmd, file] if cmd == "verify" => {
             let atlas = Atlas::verify(BufReader::new(File::open(file)?))?;
-            println!("verified degree {}  diagrams {}  basis {}", atlas.degree(), atlas.len(), atlas.dimension());
+            println!(
+                "verified degree {}  diagrams {}  basis {}",
+                atlas.degree(),
+                atlas.len(),
+                atlas.dimension()
+            );
         }
-        [cmd, file] if cmd == "compare" => expressions(&mut AtlasReader::open_trusted(File::open(file)?)?)?,
-        [cmd, file, arg] if matches!(cmd.as_str(),"diagram"|"basis"|"expand"|"sample"|"sample-diagram") => {
+        [cmd, file] if cmd == "compare" => {
+            expressions(&mut AtlasReader::open_trusted(File::open(file)?)?)?
+        }
+        [cmd, file, flags @ ..] if cmd == "rank" => {
             let mut reader = AtlasReader::open_trusted(File::open(file)?)?;
-            let scalar = matches!(cmd.as_str(),"diagram"|"sample-diagram");
+            let mates = flags
+                .iter()
+                .map(|x| x.parse())
+                .collect::<std::result::Result<Vec<usize>, _>>()?;
+            let (g, transport) = canonicalise(&mates)?;
+            let rank = reader
+                .rank(g.key())?
+                .ok_or("diagram is not in this degree")?;
+            let (_, r) = reader.entry(rank)?.ok_or("diagram is missing")?;
+            println!("diagram {rank}  basis {}..{}", r.start, r.end);
+            diagram(&g);
+            println!("transport {transport:?}");
+        }
+        [cmd, file, arg]
+            if matches!(
+                cmd.as_str(),
+                "diagram" | "basis" | "expand" | "sample" | "sample-diagram"
+            ) =>
+        {
+            let mut reader = AtlasReader::open_trusted(File::open(file)?)?;
+            let scalar = matches!(cmd.as_str(), "diagram" | "sample-diagram");
             let rank = if cmd.starts_with("sample") {
-                let size = if scalar { reader.len() } else { reader.dimension() };
-                sample_rank(size, arg.parse()?).ok_or("rejected word, retry with a fresh independent u64")?
-            } else { arg.parse()? };
+                let size = if scalar {
+                    reader.len()
+                } else {
+                    reader.dimension()
+                };
+                sample_rank(size, arg.parse()?)
+                    .ok_or("rejected word, retry with a fresh independent u64")?
+            } else {
+                arg.parse()?
+            };
             if scalar {
-                let (g,r) = reader.entry(rank)?.ok_or("diagram rank out of range")?;
-                println!("diagram {rank}  basis {}..{}",r.start,r.end);
+                let (g, r) = reader.entry(rank)?.ok_or("diagram rank out of range")?;
+                println!("diagram {rank}  basis {}..{}", r.start, r.end);
                 diagram(&g);
             } else {
-                let (g,local,e) = reader.basis(rank)?.ok_or("basis rank out of range")?;
+                let (g, local, e) = reader.basis(rank)?.ok_or("basis rank out of range")?;
                 let row = reader.rank(g.key())?.ok_or("diagram is missing")?;
-                println!("basis @{rank}  diagram {row}  local {local}  descriptor {:?}", e.descriptor());
+                println!(
+                    "basis @{rank}  diagram {row}  local {local}  descriptor {:?}",
+                    e.descriptor()
+                );
                 diagram(&g);
                 if cmd == "expand" {
                     let expansion = e.expand();
@@ -132,7 +175,7 @@ fn main() -> Result<()> {
                 }
             }
         }
-        _ => return Err("expected build DEGREE FILE, verify FILE, compare FILE, diagram|basis|expand FILE RANK or sample|sample-diagram FILE WORD".into()),
+        _ => return Err(USAGE.into()),
     }
     Ok(())
 }

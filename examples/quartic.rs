@@ -2,15 +2,23 @@
 use canonicalisation::quartic::{reduce, visit};
 use std::io::{BufWriter, Write, stdout};
 
+const USAGE: &str = "expected atlas|character|export|basis|monomials|ordinary-basis|scalar N \
+    or ordinary|ordinary-reduce|reduce FLAGS...";
+
 fn main() -> Result<(), Box<dyn std::error::Error>> {
     let mut args = std::env::args().skip(1);
-    let command = args.next().ok_or(
-        "expected atlas N, character N, export N, basis N, monomials N, ordinary-basis N, ordinary FLAGS... or reduce FLAGS...",
-    )?;
-    if command == "reduce" || command == "ordinary" {
+    let command = args.next().ok_or(USAGE)?;
+    if matches!(command.as_str(), "reduce" | "ordinary" | "ordinary-reduce") {
         let input = args.map(|arg| arg.parse()).collect::<Result<Vec<_>, _>>()?;
         let r = reduce(&input)?;
-        let ordinary = (command == "ordinary").then(|| r.monomials()).transpose()?;
+        let ordinary = match command.as_str() {
+            "ordinary" => {
+                let (basis, coords) = r.monomials()?;
+                Some((basis.masks().to_vec(), coords))
+            }
+            "ordinary-reduce" if r.coordinates.iter().any(|&v| v != 0) => Some(r.ordinary()?),
+            _ => None,
+        };
         println!(
             "mates {:?}\ntransport {:?}",
             r.topology.mates(),
@@ -20,8 +28,8 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
             println!("zero");
             return Ok(());
         }
-        if let Some((basis, coords)) = ordinary {
-            for (&mask, c) in basis.masks().iter().zip(coords) {
+        if let Some((masks, coords)) = ordinary {
+            for (mask, c) in masks.into_iter().zip(coords) {
                 if c.numerator != 0 {
                     println!(
                         "{}/{} * {:?}",
@@ -51,10 +59,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
             "atlas" | "export" | "basis" | "scalar" | "monomials" | "ordinary-basis" | "character"
         )
     {
-        return Err(
-            "expected atlas N, character N, export N, basis N, monomials N, ordinary-basis N, scalar N, ordinary FLAGS... or reduce FLAGS..."
-                .into(),
-        );
+        return Err(USAGE.into());
     }
     if command == "monomials" && n > canonicalisation::quartic::MAX_MONOMIAL_DEGREE {
         return Err(canonicalisation::quartic::MonomialError::Degree(n).into());

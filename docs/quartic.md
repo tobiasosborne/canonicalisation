@@ -57,10 +57,13 @@ slots are read as $acdb$ instead of $abcd$. Vertex zero is the low bit.
 
 ## Fast basis replay
 
-The two new checkers reconstruct the basis of **actual mate words** modulo
+The [compact checker](proofs/quartic-compact.md) and
+[ordinary checker](proofs/quartic-ordinary.md) reconstruct the basis
+of **actual mate words** modulo
 factor exchange, antisymmetry, pair exchange and algebraic Bianchi.
-Both validate global graph coverage and local rank. A selector distinguishes
-their different inputs.
+Both validate global graph coverage and local rank. Use degree ten
+instead of seven in the commands below to replay all 67,902 diagrams
+and 1,677,445 elements in each basis.
 
 ```sh
 export CARGO_BUILD_JOBS=2 LEAN_NUM_THREADS=2
@@ -86,7 +89,29 @@ system and `Reduction::ordinary` returns the masks and exact fractions for
 the input. The system uses binary lifting and checks reconstructed fractions
 by exact substitution. Its coefficient recovery can return an arithmetic
 error independently of the mask selection. These interfaces accept all
-explicit degrees through twelve.
+explicit degrees through twelve. To test the odd-determinant choice on
+a raw mate word, run the following command.
+
+```sh
+target/release/examples/quartic ordinary-reduce 4 5 6 7 0 1 2 3
+```
+
+It returns the square as minus twice a crossed contraction. The earlier
+`ordinary` command still uses the first independent masks over the rationals.
+
+The two literal-relation oracles and the packed directory cross-check
+can be run separately after building the preceding examples and checkers.
+
+```sh
+cargo build --release --example quartic_index --locked
+(cd lean && lake build quartic-index)
+python3 tests/quartic_compact.py lean/.lake/build/bin/quartic-compact \
+  target/release/examples/quartic --degree 7
+python3 tests/quartic_ordinary.py lean/.lake/build/bin/quartic-ordinary \
+  target/release/examples/quartic --degree 7
+python3 tests/quartic_index.py target/release/examples/quartic_index \
+  target/release/examples/quartic lean/.lake/build/bin/quartic-index 7
+```
 
 ## Enumerate and replay
 
@@ -196,8 +221,8 @@ labelled count divided by $24^n n!$.
   order, graph label or pivot choice is required by the row checker.
   The combined reference harness succeeded through degree 8. Separate
   compiled replays checked topology and dimension exports through degree
-  11, and the fast compact checker accepted every element through degree
-  10. The packed checker also reconstructed all degree-ten compact bases
+  11, and both the fast compact checker and fast ordinary checker
+  accepted every element through degree 10. The packed checker also reconstructed all degree-ten compact bases
   and their rank intervals.
   The producer also emitted all 150,728 ordinary masks at degree 9.
 * The [Rust tests](../tests/quartic.rs) include labelled totals, flag
