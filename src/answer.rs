@@ -21,10 +21,12 @@
 //! ```
 
 mod membership;
+mod qed;
 mod sparse;
 mod word;
 
 pub use membership::Transports;
+pub use qed::{QedAnswer, QedCanon, QedGroup, QedMarkError, QedMarked, QedMarkedGraph, check_qed};
 pub use sparse::{SparseAnswer, SparseCanon, check_sparse, covered};
 pub use word::{Check, Request, Strategy, Submission, Word, WordAnswer, WordError};
 
@@ -53,6 +55,9 @@ pub enum Convention {
     SparseCoverage,
     /// Quartic atlas order. The transport acts on flags by pushforward.
     Quartic,
+    /// Directed QED traversal with pinned legs and vertex pushforwards.
+    /// For a marked diagram, minimise the sorted edge set on that graph.
+    Qed,
 }
 
 /// A particular claim's strongest justification within this API.
@@ -83,6 +88,7 @@ pub enum OrderEvidence {
 pub enum Subject<'a> {
     Word(Word<'a>),
     Sparse(&'a Graph),
+    Qed(&'a crate::qed::Graph),
 }
 
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
@@ -98,7 +104,8 @@ enum Replay<'a> {
 /// Evidence stays attached to the borrowed data. Only the checkers in this
 /// module can award checked status. No caller-supplied flags are trusted.
 ///
-/// A complete replay here is an independent Rust computation. Running a
+/// A complete replay here is a Rust recheck against the input. The QED
+/// verifier shares its rooted traversal with the producer. Running a
 /// separate Lean checker has its own acceptance result.
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
 pub struct Evidence<'a> {
