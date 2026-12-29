@@ -5,6 +5,8 @@ import Canon.Category
 import Canon.Chain
 import Canon.Composition
 import Canon.Coset
+import Canon.Crossed
+import Canon.CrossedGauge
 import Canon.CycleSymmetry
 import Canon.Cyclic
 import Canon.Elimination
@@ -14,6 +16,7 @@ import Canon.Fixed
 import Canon.FusionGauge
 import Canon.FusionSpace
 import Canon.Ising
+import Canon.IsingClass
 import Canon.Network
 import Canon.Order
 import Canon.PairCheck
