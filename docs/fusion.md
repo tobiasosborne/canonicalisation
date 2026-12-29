@@ -146,6 +146,20 @@ assert_eq!(counts.get(toric_label::E)?.to_string(), "0");
 # Ok::<(), FusionError>(())
 ```
 
+## Replay an answer
+
+Use `canonical.verify(&input)?` to check the gauge and all pivot values.
+Use `answer.verify(&left, &right)?` on the result of `left.equivalence(&right)?`.
+This checks either a transport or the supplied obstruction, independently
+of how the gauge solver found it. For a relabelled answer supply the same
+list of allowed relabellings as the third argument.
+
+The [category conversions](proofs/category.md) read the same F table
+from a crossed presentation. For the six-object model, apply
+`restrict(&TORIC_FUSION_ORDER)` after `category::underlying` to put its
+charges in fusion order. Comparing F data after this step cannot recover
+the discarded braiding or symmetry action.
+
 ## Bring your own system
 
 `FusionRing::new` takes names and a fusion rule. It checks the unit, associativity and duals,

@@ -173,6 +173,35 @@ preserving the vacuum convention of Barkeshli et al.
 **Proof.** By (G), $F^{a1b}_c$ is multiplied by $\Gamma^{a1}_a/\Gamma^{1b}_b$.
 This is one for all $a,b$. **QED.**
 
+### Replaying supplied witnesses
+
+**Assume** two F-systems on a common fusion ring, and arithmetic that
+completes. **Claim** Acceptance by the witness verification methods implies
+the corresponding assertion for the supplied tables.
+
+**⟨1⟩1.** A positive witness acts by (G) at every admissible entry.
+Equality with the second table proves the transport. For a canonicalisation,
+reconstruct the pivot indices from the original support and require one at
+every pivot of the transported table. Claim C gives uniqueness. Neither
+check needs to solve a root equation.
+
+**⟨1⟩2.** A negative witness either gives a coordinate with exactly one
+zero or a monomial on common nonzero support. Check the index range,
+all weights, and the reported values against the original tables. Zero
+weights and unequal values obstruct equivalence by Claim C. Even weights
+and a nonsquare ratio obstruct equivalence because every possible
+multiplier is a square. Neither of these checks constructs a lattice.
+
+**⟨1⟩3.** For a declared list of relabellings require either a successful
+transport for one listed index, or one separation per index with no missing
+or extra entries. The relabellings are rechecked on the source fusion rules.
+The empty list offers no possible transports. Include the identity to
+permit pure gauge changes. QED by ⟨1⟩1–2.
+
+[Lean scope and certificate arguments](category.md#proof-coverage-for-the-fusion-algorithms)
+give the abstract gauge criteria. The [reduced Ising theorem](ising.md#deriving-the-table-from-the-pentagon)
+checks the eleven determining equations in the kernel.
+
 ## D. The Ising fusion rules
 
 Let the simple objects be $1,\psi,\sigma$ with $\psi^2=1$,

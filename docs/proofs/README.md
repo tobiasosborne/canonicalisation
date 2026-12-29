@@ -33,6 +33,9 @@ proofs were unfinished at the checkpoint.
 | Stabiliser order and survival for arbitrary paired wirings | [Paired wirings](paired.md) | [Paired](../../lean/Canon/Paired.lean) · `Paired.paired_blocks_exact`, `survivors_ten`, `connected_survivors_ten` |
 | Torus equivalence and dual cycles | [Torus](torus.md) | [Torus](../../lean/Canon/Torus.lean) · `Echelon.classifies`, `Echelon.alternative`; [Elimination](../../lean/Canon/Elimination.lean) · `eliminate`, `echelon`; [Turn](../../lean/Canon/Turn.lean) · `roots`, `klein_classes` |
 | Twisted transporters and SPT classes | [Pointed](pointed.md) | [Pointed](../../lean/Canon/Pointed.lean) · `associativity_iff`, `Klein.classify`, `parity_obstruction`; [Bar](../../lean/Canon/Bar.lean) · `classify`, `classify₃`, `realise` |
+| Fusion gauge criteria and channel counts | [Fusion](fusion.md) · [Proof coverage](category.md#proof-coverage-for-the-fusion-algorithms) | [FusionGauge](../../lean/Canon/FusionGauge.lean) · `Diagonal.equivalence`, `square_obstruction` · [FusionSpace](../../lean/Canon/FusionSpace.lean) · `Character.unique`, `count_exact` |
+| Pointed, crossed and fusion conversions | [Category](category.md) | [Category](../../lean/Canon/Category.lean) · `pull`, `symmetry_gauge`, `twist`, `cup` |
+| Ising classification after gauge fixing | [Reduced table](ising.md#deriving-the-table-from-the-pentagon) | [IsingClass](../../lean/Canon/IsingClass.lean) · `Ising.Reduced.classification` |
 | Exact Ising pentagons, gauges and defect powers | [Ising](ising.md) | [Ising](../../lean/Canon/Ising.lean) · `Ising.pentagon`, `corruption`, `indicator_invariant`, `million`, `no_dimension` |
 
 ## Additional checked Lean results

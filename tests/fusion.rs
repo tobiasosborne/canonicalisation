@@ -972,3 +972,54 @@ fn overflow_is_reported_as_inconclusive() {
     let broken = system.with_symbol(LOWER_RIGHT, huge).unwrap();
     assert!(matches!(broken.verify(), Err(FusionError::Scalar(_))));
 }
+
+#[test]
+fn replay_rejects_mutated_or_incomplete_witnesses() {
+    let [a, b] = SIGNS.map(ising);
+    let mut random = Random(82);
+    let moved = a.transform(&random.gauge(a.ring())).unwrap();
+    let mut canonical = moved.canonicalise().unwrap();
+    assert!(canonical.verify(&moved).unwrap());
+    canonical.gauge = Gauge::identity(Arc::clone(a.ring()));
+    canonical.system = moved.clone();
+    assert!(!canonical.verify(&moved).unwrap());
+
+    let positive = a.equivalence(&moved).unwrap();
+    assert!(positive.verify(&a, &moved).unwrap());
+    assert!(!positive.verify(&b, &moved).unwrap());
+    let mut negative = moved.equivalence(&b).unwrap();
+    assert!(negative.verify(&moved, &b).unwrap());
+    let Equivalence::Distinct(Separation::Invariant { left, right, .. }) = &mut negative else {
+        panic!()
+    };
+    *left = *right;
+    assert!(!negative.verify(&moved, &b).unwrap());
+    assert!(
+        !Separation::Support { symbol: usize::MAX }
+            .verify(&a, &b)
+            .unwrap()
+    );
+
+    let names = a.ring().automorphisms();
+    let mut separated = a.equivalence_up_to(&b, &names).unwrap();
+    assert!(separated.verify(&a, &b, &names).unwrap());
+    let RelabelledEquivalence::Distinct(ref mut parts) = separated else {
+        panic!()
+    };
+    parts.pop();
+    assert!(!separated.verify(&a, &b, &names).unwrap());
+    let renamed = a.equivalence_up_to(&moved, &names).unwrap();
+    assert!(renamed.verify(&a, &moved, &names).unwrap());
+    assert!(!renamed.verify(&a, &moved, &[]).unwrap());
+
+    let a = toric_twist(Indicator::Positive);
+    let swap = a.ring().relabelling(&[0, 1, 2, 4, 3, 5]).unwrap();
+    let b = a.relabel(&swap).unwrap();
+    let mut nonreal = a.equivalence(&b).unwrap();
+    assert!(nonreal.verify(&a, &b).unwrap());
+    let Equivalence::Distinct(Separation::SquareClass { ratio, .. }) = &mut nonreal else {
+        panic!()
+    };
+    *ratio = Surd::one();
+    assert!(!nonreal.verify(&a, &b).unwrap());
+}

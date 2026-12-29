@@ -702,3 +702,106 @@ impl<S: Scalar> fmt::Display for Equivalence<S> {
         }
     }
 }
+
+impl<S: Scalar> Canonical<S> {
+    /// Check reachability and the pivot convention. This reconstructs the
+    /// integer pivots from the input support without solving for any roots.
+    pub fn verify(&self, input: &FusionSystem<S>) -> Result<bool, FusionError> {
+        if !same_ring(input.ring(), self.gauge.ring())
+            || input.transform(&self.gauge)? != self.system
+        {
+            return Ok(false);
+        }
+        let lattice = GaugeLattice::new(input)?;
+        Ok(lattice
+            .pivots()
+            .iter()
+            .all(|p| self.system.symbols()[p.symbol].is_one()))
+    }
+}
+
+impl<S: Scalar> Separation<S> {
+    /// Check a negative witness on the two original F tables. No lattice
+    /// construction or gauge search is used. A monomial must live on common
+    /// nonzero support. Evidence for different supports can name a single entry.
+    pub fn verify(&self, a: &FusionSystem<S>, b: &FusionSystem<S>) -> Result<bool, FusionError> {
+        if !same_ring(a.ring(), b.ring()) {
+            return Err(FusionError::RingMismatch);
+        }
+        let m = match self {
+            Self::Support { symbol } => {
+                return Ok(a
+                    .symbols()
+                    .get(*symbol)
+                    .is_some_and(|x| x.is_zero() != b.symbols()[*symbol].is_zero()));
+            }
+            Self::Invariant { monomial, .. } | Self::SquareClass { monomial, .. } => monomial,
+        };
+        if !m.exponents().keys().all(|&i| {
+            a.symbols()
+                .get(i)
+                .is_some_and(|x| !x.is_zero() && !b.symbols()[i].is_zero())
+        }) {
+            return Ok(false);
+        }
+        let weight = m.weight(a.ring())?;
+        match self {
+            Self::Invariant { left, right, .. } => Ok(left != right
+                && weight.iter().all(|&w| w == 0)
+                && &m.evaluate(a)? == left
+                && &m.evaluate(b)? == right),
+            Self::SquareClass { ratio, .. } => Ok(weight.iter().all(|&w| w % 2 == 0)
+                && &m.evaluate(b)?.try_div(&m.evaluate(a)?)? == ratio
+                && ratio.square_root()?.is_none()),
+            Self::Support { .. } => unreachable!("support checked before monomials"),
+        }
+    }
+}
+
+impl<S: Scalar> Equivalence<S> {
+    /// Replay either answer directly on the original data. In particular,
+    /// a distinct result cannot pass just by naming a different value.
+    pub fn verify(&self, a: &FusionSystem<S>, b: &FusionSystem<S>) -> Result<bool, FusionError> {
+        if !same_ring(a.ring(), b.ring()) {
+            return Err(FusionError::RingMismatch);
+        }
+        match self {
+            Self::Equivalent(g) => Ok(same_ring(a.ring(), g.ring()) && &a.transform(g)? == b),
+            Self::Distinct(proof) => proof.verify(a, b),
+        }
+    }
+}
+
+impl<S: Scalar> RelabelledEquivalence<S> {
+    /// A positive result needs one declared relabelling. A negative result
+    /// needs a valid separation for every declared relabelling in order.
+    pub fn verify(
+        &self,
+        a: &FusionSystem<S>,
+        b: &FusionSystem<S>,
+        names: &[Relabelling],
+    ) -> Result<bool, FusionError> {
+        if !same_ring(a.ring(), b.ring()) {
+            return Err(FusionError::RingMismatch);
+        }
+        match self {
+            Self::Equivalent { relabelling, gauge } => {
+                let Some(image) = names.get(*relabelling) else {
+                    return Ok(false);
+                };
+                Ok(same_ring(a.ring(), gauge.ring()) && &a.relabel(image)?.transform(gauge)? == b)
+            }
+            Self::Distinct(proofs) => {
+                if proofs.len() != names.len() {
+                    return Ok(false);
+                }
+                for (proof, image) in proofs.iter().zip(names) {
+                    if !proof.verify(&a.relabel(image)?, b)? {
+                        return Ok(false);
+                    }
+                }
+                Ok(true)
+            }
+        }
+    }
+}
