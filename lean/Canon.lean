@@ -66,6 +66,7 @@ import Canon.QEDBatch
 import Canon.QEDCuts
 import Canon.QEDDiscovery
 import Canon.QEDInsertion
+import Canon.QEDPorts
 import Canon.QEDReplay
 import Canon.QEDTargets
 import Canon.Quartic
