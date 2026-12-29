@@ -264,3 +264,28 @@ fn count_automorphisms(g: &Graph) -> usize {
         g.len(),
     )
 }
+
+#[test]
+fn dimacs_checks_and_answer_shape() {
+    use canonicalisation::sparse::{parse_dimacs, write_labelling};
+    let g = parse_dimacs("c coloured path\np edge 3 2\nn 1 4\ne 1 2\ne 3 2\n").unwrap();
+    let mut bytes = Vec::new();
+    write_labelling(&mut bytes, &g.canonicalise()).unwrap();
+    assert_eq!(
+        String::from_utf8(bytes).unwrap(),
+        "sparse-graph-v1\norder 1\nimage 3 2 1 0\ngenerators 0\n"
+    );
+    for bad in [
+        "",
+        "p edge 2 1",
+        "p edge 2 0\ne 1 2",
+        "p edge 2 1\ne 0 2",
+        "p edge 2 0\nn 2 1\nn 2 1",
+        "p edge 2 0\nn 1 -2",
+        "p edge 2 1\ne 1 1",
+        "p edge 1 0\np edge 1 0",
+        "p edge 2 0\nn 1 2 extra",
+    ] {
+        assert!(parse_dimacs(bad).is_err(), "{bad}");
+    }
+}
