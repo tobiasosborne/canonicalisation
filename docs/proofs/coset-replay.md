@@ -73,3 +73,40 @@ the point list at every level and the terminal witness at the end
 **⟨1⟩3.** Combine ⟨1⟩1 and ⟨1⟩2. All recursions descend finite lists
 or use the bounded chain constructor. Even with a smaller budget,
 success still proves validity by `validate_sound`. QED.
+
+## Construction without an assumed minimum
+
+**Given** a [valid chain](chain.md) for a subgroup $H$ and a right action
+on linearly ordered objects with decidable equality and comparison.
+**Claim.** [`Coset.produce_complete`](../../lean/Canon/ProduceCoset.lean)
+constructs a trace accepted by [`Coset.verify`](../../lean/Canon/Coset.lean)
+with any bound checker. This is a completeness witness for the proof
+system. Its cost may include every element of $H$.
+
+**⟨1⟩1.** Traverse in postorder. At suffix $L$ of depth $i$ and prefix
+$t$ emit a collapse if all remaining representatives fix $x^t$.
+Otherwise emit one subtree per next representative $r$ at $tr^{-1}$,
+then a split. The empty suffix always collapses. Each recursive call
+shortens the suffix. Every returned list contains at least its final
+row (`postorder_ne_nil`).
+
+**⟨1⟩2.** Suppose $t∈H$ and $c$ is no larger than any visited image.
+By suffix induction, replay succeeds over any earlier table, extending
+it and inserting $(i,t)$ (`replay_postorder`).
+
+> **⟨2⟩1.** Sifting succeeds by validity and $t∈H$. A collapse passes
+> by ⟨1⟩1 and the hypothesis on $c$.
+>
+> **⟨2⟩2.** At a split, $r∈H$ by `Valid.members`, so $tr^{-1}∈H$.
+> Induction applies to the child with the restricted inequality.
+> Replay distributes over concatenation by list induction
+> (`replay_append`). Induction on the representative list accumulates
+> all child keys without losing old ones (`replay_many`). This discharges
+> the parent split. QED.
+
+**⟨1⟩3.** Choose the least visited image by ⟨1⟩1 and take the first
+row attaining it. Apply ⟨1⟩2 at $(0,1)$ with an empty table. The chosen
+transport sifts because every replayed transport sifts (`replay_sifts`).
+It reaches the chosen image by construction. The root is present by
+⟨1⟩2, giving `verify_postorder` and the claim. No pruning or reuse is
+required for existence. QED.
