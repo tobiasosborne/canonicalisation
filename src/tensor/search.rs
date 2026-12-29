@@ -651,9 +651,10 @@ impl<'a> Input<'a> {
         // The place that the first label of the best block points to.
         let mut bound: Option<usize> = None;
         for (index, &factor) in cell.factors.iter().enumerate() {
-            let (link, named) = self.first_link(state, factor);
-            // Labels grow with the place of the other end.
-            if !named && bound.zip(link).is_some_and(|(bound, link)| link > bound) {
+            let link = self.first_link(state, factor);
+            // Labels grow with the place of the other end. Factors that can
+            // start with a name have smaller patterns and came before.
+            if bound.zip(link).is_some_and(|(bound, link)| link > bound) {
                 continue;
             }
             // Without a link to the word so far, the first pattern is least.
@@ -737,31 +738,22 @@ impl<'a> Input<'a> {
         })
     }
 
-    /// The first finished place that a contraction of this factor can lead to,
-    /// and whether the factor has a name in some slot.
-    fn first_link(&self, state: &State, factor: usize) -> (Option<usize>, bool) {
-        let mut named = false;
-        let mut first: Option<usize> = None;
-        for &partner in &self.partner[self.arranged.layout.slots(factor)] {
-            if partner == NONE {
-                named = true;
-                continue;
+    /// The first finished place that a contraction of this factor can lead to.
+    fn first_link(&self, state: &State, factor: usize) -> Option<usize> {
+        let link = |&partner: &usize| {
+            if partner == NONE || self.owner[partner] == factor {
+                return None;
             }
             let other = self.owner[partner];
-            let place = if other == factor {
-                None
-            } else if state.places[other] != NONE {
-                Some(state.places[other])
-            } else {
-                let cell = &state.cells[state.cell_of[other]];
-                cell.places
-                    .first()
-                    .copied()
-                    .filter(|_| self.patterns[other] == self.patterns[cell.factors[0]])
-            };
-            first = first.into_iter().chain(place).min();
-        }
-        (first, named)
+            if state.places[other] != NONE {
+                return Some(state.places[other]);
+            }
+            let cell = &state.cells[state.cell_of[other]];
+            let waits = self.patterns[other] == self.patterns[cell.factors[0]];
+            cell.places.first().copied().filter(|_| waits)
+        };
+        let partners = &self.partner[self.arranged.layout.slots(factor)];
+        partners.iter().filter_map(link).min()
     }
 
     /// Finishes a place with the given labels.

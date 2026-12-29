@@ -218,9 +218,12 @@ by $h$. `try_place` reads their least block.
 > least pattern in $F$, and testing one is enough. `step` does this.
 >
 > **⟨2⟩3. Skipped factors.** Let the first label of the best block belong to
-> a pair whose first end is at place $v$. A factor without names whose
-> partners can only be at places after $v$ has a greater first label by the
-> consequences of ⟨1⟩5. It is skipped.
+> a pair whose first end is at place $v$. Factors are tried in the order of
+> their patterns. If one of the remaining factors could start with a name,
+> so could the first one, and the best block would start with a name. So
+> they start with an end of a pair. If their partners can only be at places
+> after $v$, this first label is greater by the consequences of ⟨1⟩5. They
+> are skipped.
 >
 > **⟨2⟩4. No second end in the least block.** Then the block is the least
 > pattern of $F$, attained by all unlinked $f$ with this pattern, and by no
