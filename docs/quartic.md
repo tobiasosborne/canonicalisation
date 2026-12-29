@@ -133,6 +133,10 @@ labelled count divided by $24^n n!$.
   repeated or missing graph requires the separate `quartic-check` test.
   The combined harness binds the two calculations. No Rust traversal
   order, graph label or pivot choice is required by the row checker.
+  The combined harness succeeded through degree 7. Separate compiled
+  replays checked topology and dimension exports through degree 10,
+  compact basis rows through degree 9 and ordinary masks through degree 8.
+  The producer also emitted all 150,728 ordinary masks at degree 9.
 * The [Rust tests](../tests/quartic.rs) include labelled totals, flag
   generator closure, transport, pair signs, Bianchi, seeded relabellings,
   expansion followed by reduction, ordinary reconstruction and comparison

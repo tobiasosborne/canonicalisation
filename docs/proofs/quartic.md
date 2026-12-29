@@ -158,7 +158,11 @@ triangle. Thus this independent search computes the vertex group order.
 > strip the representative with that key on the right. The residue
 > fixes one more index, by `Chain.IsSubgroup.strip_iff`. Induction on
 > the number of unprocessed indices gives `first_moved_generates` for
-> a faithful base. The ordered vertex set is such a base.
+> a faithful base. The ordered vertex set is such a base. The Rust producer also uses
+> this reduction within connected blocks. Keys of different blocks
+> use different first vertices. A block exchange moves its first
+> vertex outside its block and hence cannot be mistaken for an
+> internal move. The adjacent exchanges have distinct keys.
 >
 > **⟨2⟩2.** Lift by maintaining the ordinal index among flags with
 > each neighbour and check every resulting move against the matching.
@@ -196,7 +200,7 @@ This is the character of the two-dimensional $(2,2)$ module.
 
 > **⟨2⟩1.** Number the slots $0,1,2,3$. For two images in one pair
 > the XOR of their low two bits is the partner of zero in the induced
-> pairing. The three possible pairings have constant pairwise XOR
+> pairing (`affine_slots`). The three possible pairings have constant pairwise XOR
 > $1,2,3$, respectively. The checker instead locates slot zero and
 > reads its partner directly. Each transposition interchanges two
 > pairings, hence pairing parity equals slot parity. The induced map
@@ -219,6 +223,17 @@ This is the character of the two-dimensional $(2,2)$ module.
 > $2a$ on a negative one. Exactly the reflected slots contribute
 > minus signs. This explains the two population counts and the
 > reflection mask in the producer.
+>
+> **⟨2⟩4.** Split a frequency mask at six input bits. For each half
+> initialise the empty word with zero contribution. When adding a bit,
+> append the old contributions shifted by the one-bit term and add
+> the zero-bit term to the old entries (`doubleTable_get`). By induction
+> on those bits the index selects exactly the contributions in ⟨2⟩3.
+> Target positions are distinct, so the two output masks add with
+> no carry into the exponent stored above the low twelve bits.
+> Six positions contribute at most 24 to each half exponent. Thus
+> `packed_add` recovers the exact mask and exponent modulo three.
+> The reflection sign is independent of the word.
 
 **⟨1⟩3. Solve one monomial orbit.** A functional $f$ on the quotient
 obeys $f(x)=p f(y)$ on every generator edge from ⟨1⟩2.

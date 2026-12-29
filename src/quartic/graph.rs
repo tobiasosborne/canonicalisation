@@ -120,8 +120,8 @@ impl Topology {
             if i > j {
                 continue;
             }
-            let mut swap = id.clone();
             if i / 4 == j / 4 {
+                let mut swap = id.clone();
                 swap.swap(i, j);
                 gens.push(swap);
             }
@@ -133,8 +133,18 @@ impl Topology {
                 gens.push(exchange);
             }
         }
+        // Representatives of the first moved vertex and its image
+        // generate the whole group inside a connected block. Exchanges
+        // move that vertex outside its block and have distinct keys.
+        let mut seen = [0u16; N];
         for p in &self.symmetries {
-            gens.push(lift(&mates, &mates, p));
+            if let Some(i) = (0..self.n).find(|&i| p[i] as usize != i) {
+                let key = 1 << p[i];
+                if seen[i] & key == 0 {
+                    seen[i] |= key;
+                    gens.push(lift(&mates, &mates, p));
+                }
+            }
         }
         gens
     }

@@ -1,7 +1,7 @@
 //! Fourier coordinates for the local Bianchi relation. Internal arithmetic
 //! is in Z[w], w^2 + w + 1 = 0. External coordinates are rational.
 
-use super::{Error, Topology, canonicalise};
+use super::{Error, MAX_DEGREE, Topology, canonicalise};
 
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
 struct Scalar(i32, i32);
@@ -54,7 +54,7 @@ struct Action {
     flip: usize,
     ones: usize,
     twos: usize,
-    moved: Vec<(usize, usize)>,
+    destinations: [u8; MAX_DEGREE],
 }
 
 impl Action {
@@ -63,13 +63,11 @@ impl Action {
             flip: 0,
             ones: 0,
             twos: 0,
-            moved: Vec::new(),
+            destinations: [0; MAX_DEGREE],
         };
         for (i, slots) in flags.chunks_exact(4).enumerate() {
             let j = slots[0] / 4;
-            if i != j {
-                action.moved.push((i, j));
-            }
+            action.destinations[i] = j as u8;
             let a = (slots[0] ^ slots[1]) - 1;
             let b = (slots[0] ^ slots[2]) - 1;
             if (a + 1) % 3 != b {
@@ -85,21 +83,51 @@ impl Action {
         action
     }
 
-    // The output bit encodes the output frequency: zero is +1, one is -1.
-    fn apply(&self, x: usize) -> (usize, Phase) {
-        let mut target = x ^ self.flip;
-        for &(i, j) in &self.moved {
-            target ^= (((x >> i) ^ (x >> j)) & 1) << j;
+    fn negative(&self) -> bool {
+        self.flip.count_ones() % 2 == 1
+    }
+}
+
+// Split an input mask into two six-bit chunks. Each table entry packs
+// an output mask in the low bits and its unreduced exponent above it.
+// Output bits of distinct slots are disjoint, so addition cannot carry
+// from the mask into the exponent. The largest exponent is 4 * 12.
+const HALF: usize = MAX_DEGREE / 2;
+const WIDTH: usize = 1 << HALF;
+const MASK: u32 = (1 << MAX_DEGREE) - 1;
+
+struct Transition {
+    tables: [[u32; WIDTH]; 2],
+    negative: bool,
+}
+
+impl Transition {
+    fn new(g: &Action, n: usize) -> Self {
+        let mut tables = [[0; WIDTH]; 2];
+        for (i, &j) in g.destinations[..n].iter().enumerate() {
+            let a = ((g.ones >> j) & 1) + 2 * ((g.twos >> j) & 1);
+            let pack = |bit: u32| (bit << j) + ((a as u32 * (1 + bit)) << MAX_DEGREE);
+            let flip = ((g.flip >> j) & 1) as u32;
+            let table = &mut tables[i / HALF];
+            let k = 1 << (i % HALF);
+            for x in 0..k {
+                table[x + k] = table[x] + pack(flip ^ 1);
+                table[x] += pack(flip);
+            }
         }
-        let power = ((self.ones.count_ones()
-            + (self.ones & target).count_ones()
-            + 2 * (self.twos.count_ones() + (self.twos & target).count_ones()))
-            % 3) as u8;
+        Self {
+            tables,
+            negative: g.negative(),
+        }
+    }
+
+    fn apply(&self, x: usize) -> (usize, Phase) {
+        let packed = self.tables[0][x & (WIDTH - 1)] + self.tables[1][x >> HALF];
         (
-            target,
+            (packed & MASK) as usize,
             Phase {
-                power,
-                negative: self.flip.count_ones() % 2 == 1,
+                power: ((packed >> MAX_DEGREE) % 3) as u8,
+                negative: self.negative,
             },
         )
     }
@@ -193,12 +221,16 @@ impl Topology {
             .map(|p| Action::new(p))
             .collect::<Vec<_>>();
         actions.dedup();
-        CurvatureBasis::new(self.degree(), &actions)
+        let transitions = actions
+            .iter()
+            .map(|g| Transition::new(g, self.degree()))
+            .collect::<Vec<_>>();
+        CurvatureBasis::new(self.degree(), &transitions)
     }
 }
 
 impl CurvatureBasis {
-    fn new(n: usize, actions: &[Action]) -> Self {
+    fn new(n: usize, actions: &[Transition]) -> Self {
         let size = 1 << n;
         let mut basis = Self {
             n,
@@ -376,12 +408,12 @@ pub fn reduce(input: &[usize]) -> Result<Reduction, Error> {
     let (topology, transport) = canonicalise(input)?;
     let local = Action::new(&transport);
     let basis = topology.curvature_basis();
-    let coordinates = basis.project(local.ones, local.twos, local.flip.count_ones() % 2 == 1);
+    let coordinates = basis.project(local.ones, local.twos, local.negative());
     Ok(Reduction {
         topology,
         transport,
         basis,
         coordinates,
-        orientation: (local.ones, local.twos, local.flip.count_ones() % 2 == 1),
+        orientation: (local.ones, local.twos, local.negative()),
     })
 }
