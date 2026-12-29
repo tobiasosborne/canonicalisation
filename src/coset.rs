@@ -11,6 +11,7 @@
 //! [`canonicalise`] returns the answer. [`certify`] also returns evidence
 //! that can be replayed without trusting the search.
 
+mod ceiling;
 mod certificate;
 mod chain;
 mod search;

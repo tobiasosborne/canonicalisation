@@ -6,8 +6,13 @@
 //! base point, along with the inverse of one representative per orbit point.
 //!
 //! The first chain is closed by the deterministic Schreier argument, which
-//! determines the exact group order. Later base changes know the order they
-//! have to reach, so they can stop as soon as the orbit lengths multiply to it.
+//! determines the exact group order. It stops early where the orbits reach an
+//! upper bound. Later base changes know the order they have to reach, so they
+//! can stop as soon as the orbit lengths multiply to it.
+
+use std::borrow::Cow;
+
+use super::ceiling::{ceilings, effort};
 
 /// Dense point images.
 pub(super) type Images = Box<[u32]>;
@@ -149,6 +154,25 @@ impl Random {
     }
 }
 
+/// When a chain can stop examining relations.
+#[derive(Clone, Copy)]
+enum Goal<'a> {
+    /// After the last one.
+    Closure,
+    /// Once the orbits have these exact lengths.
+    Lengths(&'a [usize]),
+    /// Once the orbits reach upper bounds for the group of these generators,
+    /// which act on two sign points after all others.
+    Bounds(&'a [Images]),
+}
+
+/// The outcome of examining the relations at one level.
+enum Relation {
+    Closed,
+    Added(usize),
+    Paused,
+}
+
 #[derive(Clone, Debug)]
 pub(super) struct Chain {
     /// All points, in base order.
@@ -178,11 +202,34 @@ impl Chain {
     ///
     /// If `orbit_lengths` gives the length at every level, the search for
     /// relations stops at each level whose suffix has already reached them.
+    /// Otherwise upper bounds serve the same purpose, provided the two sign
+    /// points come last.
     pub(super) fn build(
         order: Vec<u32>,
         generators: &[Images],
         orbit_lengths: Option<&[usize]>,
     ) -> Self {
+        let mut chain = Self::generated(order, generators);
+        chain.saturate(
+            0,
+            match orbit_lengths {
+                Some(lengths) => Goal::Lengths(lengths),
+                None => Goal::Bounds(generators),
+            },
+        );
+        chain
+    }
+
+    /// Builds the chain by examining every relation.
+    #[cfg(test)]
+    pub(super) fn closed(order: Vec<u32>, generators: &[Images]) -> Self {
+        let mut chain = Self::generated(order, generators);
+        chain.saturate(0, Goal::Closure);
+        chain
+    }
+
+    /// A chain with the generators inserted but no relations examined.
+    fn generated(order: Vec<u32>, generators: &[Images]) -> Self {
         let mut chain = Self::trivial(order);
         for (index, generator) in generators.iter().enumerate() {
             let mut residue = generator.clone();
@@ -191,7 +238,6 @@ impl Chain {
                 chain.insert(0, depth, residue, derivation);
             }
         }
-        chain.saturate(0, orbit_lengths);
         chain
     }
 
@@ -280,23 +326,40 @@ impl Chain {
     }
 
     /// Adds residues of Schreier generators from `start` on until none remain,
-    /// or until all levels reach the lengths they are known to have.
-    fn saturate(&mut self, start: usize, orbit_lengths: Option<&[usize]>) {
+    /// or until all levels reach the lengths supplied by the goal.
+    fn saturate(&mut self, start: usize, goal: Goal) {
+        let mut lengths = match goal {
+            Goal::Lengths(lengths) => Some(Cow::Borrowed(lengths)),
+            _ => None,
+        };
+        // Bounds are worth their cost once the relations have cost about as
+        // much. The factor compares a relation with a row of the pair table.
+        let mut patience = match goal {
+            Goal::Bounds(generators) => 4 * effort(generators),
+            _ => usize::MAX,
+        };
         // Relations already examined, by level and strong generator.
         let mut checked: Vec<Vec<usize>> = vec![Vec::new(); self.degree()];
         let mut level = self.degree();
         while level > start {
             // Every relation at a level is trivial once its suffix is complete.
-            let complete = orbit_lengths.is_some_and(|lengths| {
+            let complete = lengths.as_ref().is_some_and(|lengths| {
                 (level..self.degree())
                     .all(|k| self.orbits[k].as_ref().map_or(1, |orbit| orbit.len()) == lengths[k])
             });
-            if !complete
-                && let Some(depth) = self.next_relation(start, level - 1, &mut checked[level - 1])
-            {
-                level = depth + 1;
-            } else {
+            if complete {
                 level -= 1;
+                continue;
+            }
+            match self.next_relation(start, level - 1, &mut checked[level - 1], &mut patience) {
+                Relation::Closed => level -= 1,
+                Relation::Added(depth) => level = depth + 1,
+                Relation::Paused => {
+                    patience = usize::MAX;
+                    if let Goal::Bounds(generators) = goal {
+                        lengths = Some(Cow::Owned(ceilings(&self.order, generators)));
+                    }
+                }
             }
         }
     }
@@ -306,8 +369,11 @@ impl Chain {
         start: usize,
         level: usize,
         checked: &mut Vec<usize>,
-    ) -> Option<usize> {
-        let orbit = self.orbits[level].as_ref()?;
+        patience: &mut usize,
+    ) -> Relation {
+        let Some(orbit) = &self.orbits[level] else {
+            return Relation::Closed;
+        };
         checked.resize(self.strong.len(), 0);
         let mut residue = vec![0; self.degree()].into_boxed_slice();
         for (name, strong) in self.strong.iter().enumerate() {
@@ -315,15 +381,20 @@ impl Chain {
                 continue;
             }
             for from in checked[name]..orbit.len() {
-                checked[name] = from + 1;
                 let to = orbit
                     .position(strong.images[orbit.points[from] as usize])
                     .expect("the orbit is closed under its generators");
                 if (from == 0 && to == 0)
                     || (to > 0 && orbit.edges[to - 1] == (from as u32, name as u32))
                 {
+                    checked[name] = from + 1;
                     continue;
                 }
+                if *patience == 0 {
+                    return Relation::Paused;
+                }
+                *patience -= 1;
+                checked[name] = from + 1;
                 // r_from · g · r_to⁻¹, read through the stored inverse of r_from.
                 let target = orbit.inverse(to);
                 for (&source, &image) in orbit.inverse(from).iter().zip(&strong.images) {
@@ -336,11 +407,38 @@ impl Chain {
                 ];
                 if let Some(depth) = self.sift(level + 1, &mut residue, &mut derivation) {
                     self.insert(start, depth, residue, derivation);
-                    return Some(depth);
+                    return Relation::Added(depth);
                 }
             }
         }
-        None
+        Relation::Closed
+    }
+
+    /// Returns whether level `from` can move to `at` with every table intact.
+    ///
+    /// The representatives and generators of the levels between have to fix
+    /// its base point, and its own generators have to fix their orbits.
+    /// Trivial levels satisfy this.
+    fn commutes(&self, at: usize, from: usize) -> bool {
+        let point = self.order[from];
+        let passed = || self.orbits[at..from].iter().flatten();
+        let (own, between): (Vec<_>, Vec<_>) = self
+            .strong
+            .iter()
+            .filter(|strong| (at..=from).contains(&strong.depth))
+            .partition(|strong| strong.depth == from);
+        between
+            .iter()
+            .all(|strong| strong.images[point as usize] == point)
+            && passed().all(|orbit| {
+                orbit.points.iter().all(|&moved| {
+                    own.iter()
+                        .all(|strong| strong.images[moved as usize] == moved)
+                })
+            })
+            && passed().all(|orbit| {
+                (0..orbit.len()).all(|entry| orbit.inverse(entry)[point as usize] == point)
+            })
     }
 
     /// Makes `point` the base at level `at`, keeping all earlier levels.
@@ -357,14 +455,14 @@ impl Chain {
         let fixed = self
             .residual(at)
             .all(|images| images[point as usize] == point);
-        let first = fixed || self.orbits[at..from].iter().all(Option::is_none);
+        let shift = fixed || self.commutes(at, from);
         self.order[at..=from].rotate_right(1);
         for (position, &point) in self.order.iter().enumerate().take(from + 1).skip(at) {
             self.rank[point as usize] = position as u32;
         }
-        if first {
-            // No relation changes. Either the point is a trivial level or it
-            // passes over levels that are trivial themselves.
+        if shift {
+            // Either the point is a trivial level or its level is independent
+            // of those it passes. All tables stay as they are.
             self.orbits[at..=from].rotate_right(1);
             for strong in &mut self.strong {
                 if strong.depth == from && !fixed {
@@ -401,7 +499,7 @@ impl Chain {
             < goal
         {
             if failures == 128 {
-                self.saturate(at, None);
+                self.saturate(at, Goal::Closure);
                 break;
             }
             // The product of the inverses in level order is uniform.
@@ -657,5 +755,161 @@ impl<'a> Program<'a> {
             self.representatives.insert((level, entry), id);
         }
         id
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    /// Checks every property of a chain against a separately closed one.
+    fn assert_valid(chain: &Chain, generators: &[Images]) {
+        let degree = chain.degree();
+        let reference = Chain::closed((0..degree as u32).collect(), generators);
+        let contains = |images: &[u32]| {
+            let mut residue: Images = images.into();
+            reference.sift(0, &mut residue, &mut Vec::new()).is_none()
+        };
+        for strong in &chain.strong {
+            assert!(contains(&strong.images));
+            let first = chain
+                .order
+                .iter()
+                .position(|&point| strong.images[point as usize] != point);
+            assert_eq!(first, Some(strong.depth));
+        }
+        let mut lengths = 0.0;
+        for (depth, orbit) in chain.orbits.iter().enumerate() {
+            let base = chain.order[depth];
+            assert_eq!(chain.rank(base), depth);
+            let closed = Orbit::close(base, degree, chain.residual(depth));
+            assert_eq!(closed.len(), orbit.as_ref().map_or(1, |orbit| orbit.len()));
+            lengths += log(closed.len());
+            for (entry, &point) in orbit
+                .iter()
+                .flat_map(|orbit| orbit.points.iter().enumerate())
+            {
+                let orbit = orbit.as_ref().unwrap();
+                let inverse = orbit.inverse(entry);
+                assert!(closed.position(point).is_some());
+                assert_eq!(orbit.position(point), Some(entry));
+                assert_eq!(inverse[point as usize], base);
+                assert!(
+                    chain.order[..depth]
+                        .iter()
+                        .all(|&earlier| inverse[earlier as usize] == earlier)
+                );
+                assert!(contains(inverse));
+            }
+        }
+        // Valid orbits with the right product leave no element over.
+        let expected: f64 = reference
+            .orbits
+            .iter()
+            .flatten()
+            .map(|o| log(o.len()))
+            .sum();
+        assert!((lengths - expected).abs() < 1e-6);
+    }
+
+    #[test]
+    fn base_changes_keep_the_chain_valid() {
+        let mut random = Random(0x5eed_0301);
+        let (mut shifted, mut mixed) = (0, 0);
+        for _ in 0..1_500 {
+            // Moves of the first or second part alone, or of both together.
+            let parts = [2 + random.below(3), 2 + random.below(3)];
+            let size = parts[0] + parts[1];
+            let generators: Vec<Images> = (0..2 + random.below(3))
+                .map(|_| {
+                    let mut images = identity(size + 2);
+                    let kind = random.below(5);
+                    for (part, range) in [0..parts[0], parts[0]..size].into_iter().enumerate() {
+                        if kind != part && kind != part + 2 {
+                            for last in range.clone().skip(1) {
+                                let other = range.start + random.below(last + 1 - range.start);
+                                images.swap(last, other);
+                            }
+                        }
+                    }
+                    if random.below(2) == 0 {
+                        images.swap(size, size + 1);
+                    }
+                    images
+                })
+                .collect();
+            let mut chain = Chain::build((0..size as u32 + 2).collect(), &generators, None);
+            assert_valid(&chain, &generators);
+            let mut at = 0;
+            for _ in 0..6 {
+                // Restart from an earlier level now and then, as a search does.
+                at = if random.below(3) == 0 {
+                    random.below(at + 1)
+                } else {
+                    at
+                };
+                let from = at + random.below(size - at);
+                let before = chain.orbits[at..=from].iter().flatten().count();
+                if from > at && before > 1 {
+                    if chain.commutes(at, from) {
+                        shifted += 1;
+                    } else {
+                        mixed += 1;
+                    }
+                }
+                let point = chain.order[from];
+                chain.promote(at, point);
+                assert_eq!(chain.order[at], point);
+                assert_valid(&chain, &generators);
+                at = (at + 1).min(size - 1);
+            }
+        }
+        assert!(shifted > 500 && mixed > 500, "{shifted} {mixed}");
+    }
+
+    /// Inserts generators at stated levels without examining relations.
+    fn assemble(order: &[u32], strong: &[(usize, &[u32])]) -> Chain {
+        let mut chain = Chain::trivial(order.to_vec());
+        for &(depth, images) in strong {
+            chain.insert(0, depth, images.into(), Vec::new());
+        }
+        chain
+    }
+
+    #[test]
+    fn a_level_waits_for_mixed_generators() {
+        // The second generator is redundant. It moves point 2, although every
+        // representative at the first level fixes it.
+        let strong: [(usize, &[u32]); 3] = [
+            (0, &[1, 0, 2, 3, 4, 5]),
+            (0, &[1, 0, 3, 2, 4, 5]),
+            (2, &[0, 1, 3, 2, 4, 5]),
+        ];
+        let generators = strong.map(|(_, images)| images.into());
+        let mut chain = assemble(&[0, 1, 2, 3, 4, 5], &strong);
+        assert_valid(&chain, &generators);
+        assert!(!chain.commutes(0, 2));
+        chain.promote(0, 2);
+        assert_valid(&chain, &generators);
+    }
+
+    #[test]
+    fn a_level_waits_for_generators_that_reach_an_earlier_orbit() {
+        // The last generator exchanges the first two. These generate all
+        // representatives at the first level, and all of them fix point 3.
+        // With the second one removed, the first alone reaches just half the
+        // orbit once the last has left the residual group.
+        let strong: [(usize, &[u32]); 3] = [
+            (0, &[1, 0, 5, 3, 4, 2, 6, 7]),
+            (0, &[2, 5, 0, 3, 4, 1, 6, 7]),
+            (1, &[0, 2, 1, 4, 3, 5, 6, 7]),
+        ];
+        let generators = strong.map(|(_, images)| images.into());
+        let mut chain = assemble(&[0, 3, 1, 2, 4, 5, 6, 7], &strong);
+        chain.strong.remove(1);
+        assert_valid(&chain, &generators);
+        assert!(!chain.commutes(0, 1));
+        chain.promote(0, 3);
+        assert_valid(&chain, &generators);
     }
 }
