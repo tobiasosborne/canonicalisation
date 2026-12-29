@@ -2,7 +2,7 @@ import Canon.QEDReplay
 
 open Canon.QEDGraph Canon.QEDBatch Canon.QEDReplay
 
-private def usage := "usage: canon-qed-check PAIRS PHOTONS LOOPS connected|proper all|even|none EXPECTED < records"
+private def usage := "usage: canon-qed-check PAIRS PHOTONS LOOPS connected|proper all|even|none|one|one-even EXPECTED < records"
 
 private def arguments (args : List String) : Option (Request × Nat) := do
   let [f, p, l, kind, filter, count] := args | none
@@ -14,6 +14,8 @@ private def arguments (args : List String) : Option (Request × Nat) := do
     | "all" => some Rule.all
     | "even" => some Rule.even
     | "none" => some Rule.none
+    | "one" => some (Rule.one false)
+    | "one-even" => some (Rule.one true)
     | _ => none
   return (⟨← f.toNat?, ← p.toNat?, ← l.toNat?, proper, rule⟩, ← count.toNat?)
 

@@ -11,7 +11,7 @@ namespace Canon.QEDReplay
 
 open QEDGraph QEDBatch
 
-inductive Rule | all | even | none
+inductive Rule | all | even | none | one (requireEven : Bool)
 
 structure Request where
   pairs : Nat
@@ -25,6 +25,16 @@ def Rule.keep (rule : Rule) (lengths : List Nat) : Bool :=
   | .all => true
   | .even => lengths.all (fun k => k % 2 == 0)
   | .none => lengths.isEmpty
+  | .one requireEven =>
+    match lengths with
+    | [k] => !requireEven || k % 2 == 0
+    | _ => false
+
+theorem Rule.one_iff {b : Bool} {ks : List Nat} :
+    (Rule.one b).keep ks = true ↔ ∃ k, ks = [k] ∧ (b = true → k % 2 = 0) := by
+  cases ks with
+  | nil => simp [Rule.keep]
+  | cons k ks => cases ks <;> cases b <;> simp [Rule.keep]
 
 def details (c : QEDGraph.Canonical) (info : QEDGraph.Class) : List (List Nat) :=
   let g := c.graph
@@ -63,5 +73,18 @@ theorem accepted {p : Request} {t : Seen} {rs : List Row} (ok : run (test p) ∅
   obtain ⟨c, hc, h⟩ := all r hr
   obtain ⟨matchp, fields⟩ := test_iff.mp h
   exact ⟨c, (canonicalise_eq hc).1, matchp, fields, QEDGraph.transport hc, (QEDGraph.order_exact hc).2.1⟩
+
+/-- This cut concerns the actual cycles of every decoded diagram, independently
+of the submitted cycle field, the loop rank and the cardinality check. -/
+theorem accepted_one {f p l : Nat} {proper b : Bool} {t : Seen} {rs : List Row}
+    (ok : run (test ⟨f, p, l, proper, .one b⟩) ∅ rs = some t) :
+    ∀ r ∈ rs, ∃ k, r.input.cycles = [k] ∧ (b = true → k % 2 = 0) := by
+  intro r hr
+  obtain ⟨_, _, ⟨_, _, _, _, keep⟩, _⟩ := (accepted ok).1 r hr
+  obtain ⟨k, eq, parity⟩ := Rule.one_iff.mp keep
+  change r.input.cycles.mergeSort = [k] at eq
+  have perm : r.input.cycles.mergeSort.Perm r.input.cycles := List.mergeSort_perm ..
+  rw [eq] at perm
+  exact ⟨k, List.perm_singleton.mp perm.symm, parity⟩
 
 end Canon.QEDReplay
