@@ -1,3 +1,4 @@
+import Canon.QuarticCheck.Global
 import Canon.QuarticCheck.Spins
 
 /-!
@@ -6,7 +7,8 @@ import Canon.QuarticCheck.Spins
 A row gives a multigraph, the order of its symmetry group and the dimension
 of its curvature invariants. The checker recomputes both numbers. Distinct
 fingerprints separate the rows. The orbit sizes add up to the number of all
-matchings only when no diagram is missing.
+matchings only when no diagram is missing. The dimensions of the rows then add
+up to the dimension of all curvature invariants of the given degree.
 -/
 
 namespace Canon.QuarticCheck
@@ -230,12 +232,22 @@ theorem checkRows_get {rows : List Row} {es : List Entry} (h : checkRows n rows 
         | zero => exact he
         | succ i => exact get i
 
-/-- Accepted entries certify the rows, their inequivalence and their coverage. -/
-theorem complete_sound {rows : List Row} {es : List Entry} (h : checkRows n rows = some es)
-    (ok : complete n es = true) : ∃ M, Atlas n rows M := by
+theorem checkRows_dims {rows : List Row} {es : List Entry} (h : checkRows n rows = some es) :
+    es.map (·.dim) = rows.map (·.dim) := by
   obtain ⟨len, get⟩ := checkRows_get h
-  rw [complete, Bool.and_eq_true, beq_iff_eq] at ok
-  obtain ⟨total, prints⟩ := ok
+  apply List.ext_getElem
+  · rw [List.length_map, List.length_map, len]
+  · intro i _ h2
+    rw [List.length_map] at h2
+    obtain ⟨_, _, e⟩ := checkRow_sound (get ⟨i, h2⟩)
+    rw [List.getElem_map, List.getElem_map]
+    exact congrArg Entry.dim e
+
+/-- Distinct fingerprints and the right total certify a list of checked rows. -/
+theorem entries_sound {rows : List Row} {es : List Entry} (h : checkRows n rows = some es)
+    (total : mass n es = oddProduct (2 * n)) (nd : (es.map (·.print)).Nodup) :
+    ∃ M, Atlas n rows M := by
+  obtain ⟨len, get⟩ := checkRows_get h
   have sound (i : Fin rows.length) := checkRow_sound (get i)
   let M (i : Fin rows.length) : Matching n := Classical.choose (sound i)
   have good (i : Fin rows.length) : rows[i].Describes (M i) := (Classical.choose_spec (sound i)).1
@@ -246,7 +258,6 @@ theorem complete_sound {rows : List Row} {es : List Entry} (h : checkRows n rows
     apply Classical.byContradiction
     intro ne
     refine not_same (fun e => ?_) same
-    have nd := distinct_sound prints
     have hi : i.val < (es.map (·.print)).length := by rw [List.length_map, len]; exact i.isLt
     have hj : j.val < (es.map (·.print)).length := by rw [List.length_map, len]; exact j.isLt
     refine ne (Fin.ext ((nd.getElem_inj (hi := hi) (hj := hj)).mp ?_))
@@ -289,11 +300,32 @@ theorem complete_sound {rows : List Row} {es : List Entry} (h : checkRows n rows
   have same := ((hO i).2.1 N).mp hi
   exact ⟨i, same, fun j hj => separate j i (hj.trans same.symm)⟩
 
+/-- The dimensions of the rows add up to the dimension of all invariants. -/
+theorem Atlas.dimension {rows : List Row} {M : Fin rows.length → Matching n}
+    (h : Atlas n rows M) : HasDim (Invariant (F := Rat) n) (rows.map (·.dim)).sum := by
+  have e : (List.finRange rows.length).map (fun i : Fin rows.length => rows[i].dim) =
+      rows.map (·.dim) := by apply List.ext_getElem <;> simp
+  exact e ▸ invariant_dim h.unique fun i => (h.row i).dim
+
+/-- Any two atlases of the same degree have the same total dimension. -/
+theorem Atlas.agree {rows more : List Row} {M : Fin rows.length → Matching n}
+    {N : Fin more.length → Matching n} (h : Atlas n rows M) (h' : Atlas n more N) :
+    (rows.map (·.dim)).sum = (more.map (·.dim)).sum :=
+  HasDim.unique (invariant_subspace n) h.dimension h'.dimension
+
+/-- What the command line program establishes about the rows and its printed total. -/
+theorem complete_sound {rows : List Row} {es : List Entry} (h : checkRows n rows = some es)
+    (ok : complete n es = true) :
+    (∃ M, Atlas n rows M) ∧ HasDim (Invariant (F := Rat) n) (es.map (·.dim)).sum := by
+  rw [complete, Bool.and_eq_true, beq_iff_eq] at ok
+  obtain ⟨M, a⟩ := entries_sound h ok.1 (distinct_sound ok.2)
+  exact ⟨⟨M, a⟩, checkRows_dims h ▸ a.dimension⟩
+
 /-- Acceptance implies that the rows are a complete and irredundant atlas. -/
 theorem check_sound {rows : List Row} (h : check n rows = true) : ∃ M, Atlas n rows M := by
   rw [check] at h
   cases e : checkRows n rows with
   | none => rw [e] at h; cases h
-  | some es => rw [e] at h; exact complete_sound e h
+  | some es => rw [e] at h; exact (complete_sound e h).1
 
 end Canon.QuarticCheck

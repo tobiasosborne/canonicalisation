@@ -40,6 +40,13 @@ def main(producer, checker, atlas, maximum=7):
                     b"1 2 8 1 1 1 2 1", b"1 2 8 1 0 1 1 1", b"1 2 8 1 0 1 2 0",
                     b"1 2 8 1 0 1 2 2", b"1 2 8 1 0 1 2", b"1 2 8 1 0 1 2 1 junk"]:
             verify(1, bad + b"\n", False)
+        # Each line is a valid contraction basis, but neither a duplicated
+        # row nor the empty file is a complete degree-one atlas.
+        for data in [b"", b"1 2 8 1 0 1 2 1\n"*2]:
+            path.write_bytes(data)
+            result = subprocess.run([checker, "1", path], capture_output=True)
+            if result.returncode == 0 or b"atlas coverage failed" not in result.stderr:
+                raise RuntimeError(f"coverage mutation failed for {data!r}")
         # Mask zero vanishes on the double loop. The other mutations
         # test an out-of-domain word and a repeated dependent column.
         verify(1, b"1 2 8 1 1\n", True, True)

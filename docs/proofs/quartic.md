@@ -142,7 +142,12 @@ come first, so stream it directly. The empty multiset gives one empty
 matching. Each copy of a repeated component contributes its internal
 group and a factor equal to its new multiplicity. Adjacent identical
 block swaps generate every exchange by ⟨1⟩1. This proves G, including
-the order and all exchanges.
+the order and all exchanges. To reopen an atlas triangle, check all
+valences by ⟨1⟩1 and form its sorted matching. Canonicalise that
+matching by ⟨1⟩2 and the component rule here. Equality of the resulting
+matrix and the input is necessary and sufficient for this to be the
+atlas order, by uniqueness in ⟨1⟩2. The sorted flag word then agrees
+as well. No basis mask needs transport.
 
 **⟨1⟩5. Independently reconstruct the moves.**
 The Lean basis checker appends each unused vertex image agreeing on
@@ -158,7 +163,11 @@ triangle. Thus this independent search computes the vertex group order.
 > strip the representative with that key on the right. The residue
 > fixes one more index, by `Chain.IsSubgroup.strip_iff`. Induction on
 > the number of unprocessed indices gives `first_moved_generates` for
-> a faithful base. The ordered vertex set is such a base.
+> a faithful base. The ordered vertex set is such a base. The Rust producer also uses
+> this reduction within connected blocks. Keys of different blocks
+> use different first vertices. A block exchange moves its first
+> vertex outside its block and hence cannot be mistaken for an
+> internal move. The adjacent exchanges have distinct keys.
 >
 > **⟨2⟩2.** Lift by maintaining the ordinal index among flags with
 > each neighbour and check every resulting move against the matching.
@@ -196,7 +205,7 @@ This is the character of the two-dimensional $(2,2)$ module.
 
 > **⟨2⟩1.** Number the slots $0,1,2,3$. For two images in one pair
 > the XOR of their low two bits is the partner of zero in the induced
-> pairing. The three possible pairings have constant pairwise XOR
+> pairing (`affine_slots`). The three possible pairings have constant pairwise XOR
 > $1,2,3$, respectively. The checker instead locates slot zero and
 > reads its partner directly. Each transposition interchanges two
 > pairings, hence pairing parity equals slot parity. The induced map
@@ -219,6 +228,17 @@ This is the character of the two-dimensional $(2,2)$ module.
 > $2a$ on a negative one. Exactly the reflected slots contribute
 > minus signs. This explains the two population counts and the
 > reflection mask in the producer.
+>
+> **⟨2⟩4.** Split a frequency mask at six input bits. For each half
+> initialise the empty word with zero contribution. When adding a bit,
+> append the old contributions shifted by the one-bit term and add
+> the zero-bit term to the old entries (`doubleTable_get`). By induction
+> on those bits the index selects exactly the contributions in ⟨2⟩3.
+> Target positions are distinct, so the two output masks add with
+> no carry into the exponent stored above the low twelve bits.
+> Six positions contribute at most 24 to each half exponent. Thus
+> `packed_add` recovers the exact mask and exponent modulo three.
+> The reflection sign is independent of the word.
 
 **⟨1⟩3. Solve one monomial orbit.** A functional $f$ on the quotient
 obeys $f(x)=p f(y)$ on every generator edge from ⟨1⟩2.
@@ -345,7 +365,20 @@ $AB=BA=I$ entry by entry (`Ordinary.checkInverse_iff`).
 > supplied by ⟨1⟩1. The proof does not require the witness-producing
 > elimination to succeed. A missing inverse rejects.
 
-**⟨1⟩3. Bounds and QED.** The explicit solver accepts $n\le12$.
+**⟨1⟩3. Bind each presentation to its graph and require coverage.**
+`Certificate.row_iff` requires the matrix to round-trip to the input
+triangle and the length of the selected presentation to equal the
+independently checked dimension. It applies the corresponding
+`verifyBasis` or `Ordinary.verify` to this same matrix and order.
+By induction on streamed rows, `Certificate.stream` obtains both the
+individual checks and the exact list of graph entries. Applying
+`QuarticCheck.complete_sound` to the final coverage test gives
+`Certificate.accepted`, including the dimension of the global rational
+invariant space via `QuarticCheck.Atlas.dimension`. Missing or repeated
+orbits cannot be covered
+by reporting correct dimensions for only the remaining rows.
+
+**⟨1⟩4. Bounds and QED.** The explicit solver accepts $n\le12$.
 There are at most 48 flags and twelve three-bit entries in a packed
 row. Both $24^{12}12!$ and $47!!$ fit `u128`. The frequency table
 uses at most 4096 words. Each unit has coordinates of magnitude at

@@ -85,6 +85,29 @@ theorem collision {p q : Phase} (hne : p ≠ q) {z : K}
   apply fixed_zero (compose (inverse q) p) (fun h => hne (diff _ _ h))
   rw [unit_compose, ← K.mul_assoc, eq, K.mul_assoc, unit_inverse, K.one_mul]
 
+/-- Determine the partner of slot zero in the image of the distinguished
+pair, with one subtracted to number the three pairings from zero. -/
+def partner (a b c d : Fin 4) : Nat :=
+  (if a = 0 then b.val else if b = 0 then a.val else
+   if c = 0 then d.val else c.val) - 1
+
+def oddSlots (a b c d : Fin 4) : Bool :=
+  decide (a > b) ^^ decide (a > c) ^^ decide (a > d) ^^
+    decide (b > c) ^^ decide (b > d) ^^ decide (c > d)
+
+/-- Exhaust the local slot action. The XOR rule, the signed affine map
+and both nontrivial pairing images follow from the slot permutation. -/
+theorem affine_slots :
+    ∀ a b c d : Fin 4, [a,b,c,d].Nodup →
+      let j := partner a b c d
+      let k := partner a c d b
+      let l := partner a d b c
+      j < 3 ∧ a.val ^^^ b.val = j + 1 ∧ a.val ^^^ c.val = k + 1 ∧
+        k = (j + if oddSlots a b c d then 2 else 1) % 3 ∧
+        l = (j + if oddSlots a b c d then 1 else 2) % 3 ∧
+        decide ((j + 1) % 3 ≠ k) = oddSlots a b c d := by
+  decide +kernel
+
 section Fourier
 open K
 
@@ -158,4 +181,27 @@ theorem pair_descent (z : K) :
 theorem trace_expansion (z : K) : z + bar z = ⟨trace z, 0⟩ := by coordinates
 
 end Fourier
+/-- Above the low twelve target bits, store the unreduced exponent.
+Disjoint targets add without a carry into the exponent field. -/
+def pack (bits exponent : Nat) := bits + 4096 * exponent
+
+theorem packed_add (a b u v : Nat) (h : a+b < 4096) (hu : u ≤ 24) (hv : v ≤ 24) :
+    let sum := pack a u + pack b v
+    sum < 2^32 ∧ sum % 4096 = a+b ∧ (sum / 4096) % 3 = (u+v) % 3 := by
+  simp only [pack]
+  omega
+
+/-- Extending a table by a binary position keeps the old lower bits
+and adds only the contribution of the chosen frequency. -/
+def doubleTable (f : List Nat) (a b : Nat) :=
+  f.map (· + a) ++ f.map (· + b)
+
+theorem doubleTable_get (f : List Nat) (a b i : Nat) (h : i < f.length) :
+    (doubleTable f a b)[i]? = some (f[i] + a) ∧
+    (doubleTable f a b)[f.length+i]? = some (f[i] + b) := by
+  unfold doubleTable
+  rw [List.getElem?_append_left (by simpa using h),
+    List.getElem?_append_right (by simp)]
+  simp [List.getElem?_eq_getElem h]
+
 end Canon.Quartic

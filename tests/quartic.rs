@@ -26,12 +26,44 @@ fn rejects_bad_inputs() {
 }
 
 #[test]
+fn rejects_malformed_and_relabelled_atlas_rows() {
+    assert_eq!(
+        Topology::from_triangle(13, &[]).unwrap_err(),
+        Error::Degree(13)
+    );
+    assert_eq!(
+        Topology::from_triangle(2, &[1, 2]).unwrap_err(),
+        Error::TriangleLength {
+            expected: 3,
+            actual: 2
+        }
+    );
+    assert_eq!(
+        Topology::from_triangle(1, &[255]).unwrap_err(),
+        Error::Valence {
+            vertex: 0,
+            actual: 510
+        }
+    );
+    // Isolated double loop followed by a quadruple edge. Components must
+    // be in decreasing size order in a basis file.
+    assert_eq!(
+        Topology::from_triangle(3, &[2, 0, 0, 0, 4, 0]).unwrap_err(),
+        Error::NoncanonicalTriangle
+    );
+}
+
+#[test]
 fn atlas_labelled_and_transport() {
     for (n, expected) in [1, 1, 3, 7, 20, 56, 187, 654, 2705].into_iter().enumerate() {
         let mut keys = HashSet::new();
         let mut labelled = 0;
         visit(n, |g| {
-            assert!(keys.insert(triangle(g)));
+            let entries = triangle(g);
+            let restored = Topology::from_triangle(n, &entries).unwrap();
+            assert_eq!(restored.mates(), g.mates());
+            assert_eq!(restored.flag_order(), g.flag_order());
+            assert!(keys.insert(entries));
             labelled += g.orbit_size();
             let mates = g.mates();
             for p in g.flag_generators() {
@@ -241,67 +273,78 @@ fn explicit_atlas_agrees_with_wick_and_class_sum() {
     }
 }
 
-#[test]
-fn ordinary_basis_pivots_and_reconstruction() {
-    use canonicalisation::quartic::{MonomialError, reduce};
+fn reconstruct_all(n: usize) {
+    use canonicalisation::quartic::reduce;
     fn gcd(a: i128, b: i128) -> i128 {
         if b == 0 { a.abs() } else { gcd(b, a % b) }
     }
-    for n in 0..=if cfg!(debug_assertions) { 6 } else { 8 } {
-        visit(n, |g| {
-            let f = g.curvature_basis();
-            let b = f.monomial_basis().unwrap();
-            assert!(b.masks().windows(2).all(|p| p[0] < p[1]));
-            assert_eq!(b.masks().len(), f.dimension());
-            let mut digits = vec![0; n];
-            let pivot_columns = b
-                .masks()
-                .iter()
-                .map(|&mask| {
-                    for (i, d) in digits.iter_mut().enumerate() {
-                        *d = ((mask >> i) & 1) as u8;
-                    }
-                    let column = f.coordinates(&digits).unwrap();
-                    if n <= 6 {
-                        let mates = g.monomial(mask).unwrap();
-                        let raw = reduce(&mates).unwrap();
-                        assert_eq!(column, raw.coordinates);
-                    }
-                    column
-                })
-                .collect::<Vec<_>>();
-            assert_eq!(g.monomial(1 << n), None);
-            assert!(b.coordinates(&vec![0; n + 1]).is_none());
-            for mask in 0..1 << n {
+
+    visit(n, |g| {
+        let f = g.curvature_basis();
+        let b = f.monomial_basis().unwrap();
+        assert!(b.masks().windows(2).all(|p| p[0] < p[1]));
+        assert_eq!(b.masks().len(), f.dimension());
+        let mut digits = vec![0; n];
+        let pivot_columns = b
+            .masks()
+            .iter()
+            .map(|&mask| {
                 for (i, d) in digits.iter_mut().enumerate() {
                     *d = ((mask >> i) & 1) as u8;
                 }
-                let goal = f.coordinates(&digits).unwrap();
-                let coords = b.coordinates(&digits).unwrap();
-                let common = coords
-                    .iter()
-                    .fold(1, |a, c| a / gcd(a, c.denominator) * c.denominator);
-                let mut sum = vec![0i128; f.dimension()];
-                for (i, c) in coords.iter().enumerate() {
-                    assert!(c.denominator > 0);
-                    assert_eq!(gcd(c.numerator, c.denominator), 1);
-                    if c.numerator == 0 {
-                        continue;
-                    }
-                    assert!(b.masks()[i] <= mask);
-                    let a = c.numerator * (common / c.denominator);
-                    for (r, &v) in sum.iter_mut().zip(&pivot_columns[i]) {
-                        *r += a * i128::from(v);
-                    }
+                let column = f.coordinates(&digits).unwrap();
+                if n <= 6 {
+                    let mates = g.monomial(mask).unwrap();
+                    let raw = reduce(&mates).unwrap();
+                    assert_eq!(column, raw.coordinates);
                 }
-                assert!(
-                    sum.iter()
-                        .zip(goal)
-                        .all(|(&x, y)| x == common * i128::from(y))
-                );
+                column
+            })
+            .collect::<Vec<_>>();
+        assert_eq!(g.monomial(1 << n), None);
+        assert!(b.coordinates(&vec![0; n + 1]).is_none());
+        for mask in 0..1 << n {
+            for (i, d) in digits.iter_mut().enumerate() {
+                *d = ((mask >> i) & 1) as u8;
             }
-        })
-        .unwrap();
+            let goal = f.coordinates(&digits).unwrap();
+            let coords = b.coordinates(&digits).unwrap();
+            let common = coords
+                .iter()
+                .fold(1, |a, c| a / gcd(a, c.denominator) * c.denominator);
+            let mut sum = vec![0i128; f.dimension()];
+            for (i, c) in coords.iter().enumerate() {
+                assert!(c.denominator > 0);
+                assert_eq!(gcd(c.numerator, c.denominator), 1);
+                if c.numerator == 0 {
+                    continue;
+                }
+                assert!(b.masks()[i] <= mask);
+                let a = c.numerator * (common / c.denominator);
+                for (r, &v) in sum.iter_mut().zip(&pivot_columns[i]) {
+                    *r += a * i128::from(v);
+                }
+            }
+            assert!(
+                sum.iter()
+                    .zip(goal)
+                    .all(|(&x, y)| x == common * i128::from(y))
+            );
+        }
+    })
+    .unwrap();
+}
+#[test]
+#[ignore = "all 6,444,544 binary columns in degree nine"]
+fn ordinary_degree_nine() {
+    reconstruct_all(9);
+}
+
+#[test]
+fn ordinary_basis_pivots_and_reconstruction() {
+    use canonicalisation::quartic::{MonomialError, reduce};
+    for n in 0..=if cfg!(debug_assertions) { 6 } else { 8 } {
+        reconstruct_all(n);
     }
     let square = reduce(&[4, 7, 5, 6, 0, 2, 3, 1]).unwrap();
     let (b, c) = square.monomials().unwrap();

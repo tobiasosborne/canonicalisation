@@ -44,11 +44,8 @@ import Canon.Pointed
 import Canon.ProduceCoset
 import Canon.Protocol
 import Canon.Quartic
-import Canon.Quartic.Forest
-import Canon.Quartic.Fourier
-import Canon.QuarticCheck.Atlas
-import Canon.QuarticCounts.Orbits
-import Canon.QuarticCounts.Series
+import Canon.QuarticCheck
+import Canon.QuarticCounts
 import Canon.Schreier
 import Canon.Skeleton
 import Canon.Solve

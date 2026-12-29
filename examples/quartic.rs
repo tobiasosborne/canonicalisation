@@ -10,6 +10,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
     if command == "reduce" || command == "ordinary" {
         let input = args.map(|arg| arg.parse()).collect::<Result<Vec<_>, _>>()?;
         let r = reduce(&input)?;
+        let ordinary = (command == "ordinary").then(|| r.monomials()).transpose()?;
         println!(
             "mates {:?}\ntransport {:?}",
             r.topology.mates(),
@@ -19,8 +20,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
             println!("zero");
             return Ok(());
         }
-        if command == "ordinary" {
-            let (basis, coords) = r.monomials()?;
+        if let Some((basis, coords)) = ordinary {
             for (&mask, c) in basis.masks().iter().zip(coords) {
                 if c.numerator != 0 {
                     println!(

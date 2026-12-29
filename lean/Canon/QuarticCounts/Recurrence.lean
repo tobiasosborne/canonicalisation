@@ -14,12 +14,15 @@ open CycleSymmetry (Bij)
 
 /-! ## Cycle types of the slot permutations -/
 
-/-- The cycle type of a slot permutation, from its fixed points and the
-square of its action on slot zero. -/
-def slotType (p : Slots) : List Nat :=
-  if p 0 = 0 ∧ p 1 = 1 ∧ p 2 = 2 then [1, 1, 1, 1]
-  else if ∃ x, p x = x then if ∀ x, p (p x) = x then [1, 1, 2] else [1, 3]
-  else if p (p 0) = 0 then [2, 2] else [4]
+/-- The cycle type of a permutation of the slots, from its fixed points and
+the square of its action on slot zero. -/
+def cycleType (f : Fin 4 → Fin 4) : List Nat :=
+  if f 0 = 0 ∧ f 1 = 1 ∧ f 2 = 2 then [1, 1, 1, 1]
+  else if ∃ x, f x = x then if ∀ x, f (f x) = x then [1, 1, 2] else [1, 3]
+  else if f (f 0) = 0 then [2, 2] else [4]
+
+/-- The cycle lengths of a slot permutation. -/
+def slotType (p : Slots) : List Nat := cycleType p.toFun
 
 /-- Four values as a function on the slots. -/
 private def quad (a b c d : Fin 4) (x : Fin 4) : Fin 4 :=
@@ -38,15 +41,10 @@ private def standard (c : List Nat) : Fin 4 → Fin 4 :=
   else if c = [2, 2] then quad 1 0 3 2
   else quad 1 2 3 0
 
-private def typeOf (f : Fin 4 → Fin 4) : List Nat :=
-  if f 0 = 0 ∧ f 1 = 1 ∧ f 2 = 2 then [1, 1, 1, 1]
-  else if ∃ x, f x = x then if ∀ x, f (f x) = x then [1, 1, 2] else [1, 3]
-  else if f (f 0) = 0 then [2, 2] else [4]
-
 private theorem standard_search : ∀ a b c d : Fin 4, [a, b, c, d].Nodup →
     ∃ a' b' c' d' : Fin 4, [a', b', c', d'].Nodup ∧
       ∀ x, quad a' b' c' d' (quad a b c d x) =
-        standard (typeOf (quad a b c d)) (quad a' b' c' d' x) := by
+        standard (cycleType (quad a b c d)) (quad a' b' c' d' x) := by
   decide +kernel
 
 private theorem quad_bij : ∀ a b c d : Fin 4, [a, b, c, d].Nodup →
@@ -67,7 +65,7 @@ private theorem standard_slots (p : Slots) :
 
 private theorem slotType_mem (p : Slots) :
     slotType p ∈ [[1, 1, 1, 1], [1, 1, 2], [1, 3], [2, 2], [4]] := by
-  unfold slotType
+  unfold slotType cycleType
   split
   · simp
   · split

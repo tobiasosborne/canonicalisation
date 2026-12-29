@@ -73,6 +73,12 @@ exports use decimal integers separated by spaces, one topology per line.
 * `monomials` appends $d$ binary masks. Each selected word represents
   one ordinary contraction with coefficient one.
 
+To reopen an individual exported graph, pass its degree and upper
+triangle to `Topology::from_triangle`. It validates every valence and
+requires the atlas order so a change of labelling cannot silently
+reinterpret basis masks. The resulting `Topology` can regenerate its
+basis or turn ordinary masks into explicit mate words without a scan.
+
 Use the producer's exit status. A failed export can leave a partial file.
 The Rust entry points reject invalid mates, incomplete quartets and
 unsupported degrees. The dense ordinary conversion also reports a rank
@@ -89,14 +95,21 @@ bases. It also supplies malformed, dependent and altered certificates.
 python3 tests/quartic_basis.py target/release/examples/quartic \
     lean/.lake/build/bin/quartic-basis lean/.lake/build/bin/quartic-check 7
 cargo test --release --locked --test quartic
+cargo test --release --locked --test quartic -- --ignored
 ```
 
 ## Reproduced counts
 
 These are explicit topology and Fourier-basis runs of `atlas N` for each
 $N$. The higher degrees require constructing billions of intermediate
-frequency states across many graphs. Use `quartic_counts` for exact series
+frequency states across many graphs. Use the independent
+[`quartic_counts` engine](../src/quartic_counts.rs) for exact series
 without constructing representatives.
+
+```sh
+cargo run --release --example quartic_counts --locked -- scalar 100 3
+cargo run --release --example quartic_counts --locked -- riemann 100 3
+```
 
 | Degree | Topologies | Connected | Curvature dimension | Connected curvature |
 |---:|---:|---:|---:|---:|
@@ -129,16 +142,23 @@ labelled count divided by $24^n n!$.
   analytic identifications.
 * `quartic-basis` checks individual rows of a supplied file. It recomputes
   vertex permutations, flag moves, phases and basis descriptors. In
-  ordinary mode it additionally checks an exact rational inverse. A
-  repeated or missing graph requires the separate `quartic-check` test.
-  The combined harness binds the two calculations. No Rust traversal
+  ordinary mode it additionally checks an exact rational inverse.
+  `Certificate.accepted` binds both presentation modes to the same graph
+  verifier as `quartic-check`. Both commands check for missing and repeated
+  topologies before reporting success. No Rust traversal
   order, graph label or pivot choice is required by the row checker.
+  The combined harness succeeded through degree 8. Separate compiled
+  replays checked topology and dimension exports through degree 10,
+  compact basis rows through degree 9 and ordinary masks through degree 8.
+  The producer also emitted all 150,728 ordinary masks at degree 9.
 * The [Rust tests](../tests/quartic.rs) include labelled totals, flag
   generator closure, transport, pair signs, Bianchi, seeded relabellings,
   expansion followed by reduction, ordinary reconstruction and comparison
   with the Wick and conjugacy-class sums. The release suite checks
   generator edges and expansion at every topology through degree 7,
   ordinary reconstruction through degree 8 and total counts through 9.
+  The opt-in `ordinary_degree_nine` test also reconstructed all 6,444,544
+  binary inputs from the selected degree-9 monomials.
 * The large table records computed values. A successful compiled checker
   run is evidence for its input. Neither the Rust implementation nor
   native evaluation, file I/O or parsing is proved equivalent to a kernel
