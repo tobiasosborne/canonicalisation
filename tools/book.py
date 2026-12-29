@@ -10,6 +10,7 @@ import subprocess
 import sys
 import tempfile
 from dataclasses import dataclass
+from functools import lru_cache
 from html.parser import HTMLParser
 from pathlib import Path
 from urllib.parse import quote, unquote, urlsplit, urlunsplit
@@ -266,10 +267,17 @@ def chapter_footer(chapter, previous, following):
     return '<nav class="chapter-footer" aria-label="Reading order">' + "".join(moves) + "</nav>"
 
 
+@lru_cache(maxsize=1)
+def math_option():
+    """Keep MathML on older Pandoc versions, including distribution packages."""
+    help_text = subprocess.check_output(["pandoc", "--help"], encoding="utf-8")
+    return "--math-method=mathml" if "--math-method=" in help_text else "--mathml"
+
+
 def chapter_html(chapter, reading_order, previous, following):
     rendered = pandoc(
         chapter.source, json.dumps(chapter.ast),
-        "--from=json", "--to=html5", "--mathml", "--wrap=none",
+        "--from=json", "--to=html5", math_option(), "--wrap=none",
     )
     heading, _, body = rendered.partition("</h1>")
     page = f"""<div class="layout">
