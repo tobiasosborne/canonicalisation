@@ -91,11 +91,18 @@ theorem elements_basis {M : Matching n} {S : List (Aut M)} (gen : ∀ g : Aut M,
 
 /-! ## Accepted rows -/
 
+/-- `M` is the diagram that the checker wires up from the edge counts of the
+claim, and the listed elements are a basis along `M`. -/
+structure Claim.Holds (c : Claim) (M : Matching n) : Prop where
+  wired : (realise n c.graph.edges).map Subtype.val = some M
+  graph : c.graph.Describes M
+  length : c.basis.length = c.graph.dim
+  basis : Basis M c.basis
+
 /-- An accepted claim is an accepted graph row, and its elements are a basis
 for the diagram of that row. -/
 theorem checkRow_sound {c : Claim} {e : Entry} (h : checkRow n c = some e) :
-    QuarticCheck.checkRow n c.graph = some e ∧
-      ∃ M : Matching n, c.graph.Describes M ∧ c.basis.length = c.graph.dim ∧ Basis M c.basis := by
+    QuarticCheck.checkRow n c.graph = some e ∧ ∃ M : Matching n, c.Holds M := by
   rw [checkRow] at h
   split at h
   · rename_i hn
@@ -113,7 +120,8 @@ theorem checkRow_sound {c : Claim} {e : Entry} (h : checkRow n c = some e) :
             rw [dimension]
             exact (ite_eq_left good).trans (congrArg some count)
           have gen := symmetries_exact hs
-          refine ⟨?_, M.val, ⟨hn, M.property.symm, order ▸ gen.2, dimension_exact gen.1 dim⟩, len,
+          refine ⟨?_, M.val, by rw [hM]; rfl,
+            ⟨hn, M.property.symm, order ▸ gen.2, dimension_exact gen.1 dim⟩, len,
             elements_basis gen.1 good (count.trans len.symm) eq⟩
           rw [QuarticCheck.checkRow, ite_eq_left hn, hM]
           dsimp only
@@ -126,8 +134,7 @@ theorem checkRow_sound {c : Claim} {e : Entry} (h : checkRow n c = some e) :
 
 theorem checkRows_sound {cs : List Claim} {es : List Entry} (h : checkRows n cs = some es) :
     QuarticCheck.checkRows n (cs.map Claim.graph) = some es ∧
-      ∀ c ∈ cs, ∃ M : Matching n, c.graph.Describes M ∧ c.basis.length = c.graph.dim ∧
-        Basis M c.basis := by
+      ∀ c ∈ cs, ∃ M : Matching n, c.Holds M := by
   induction cs generalizing es with
   | nil => exact ⟨h, fun _ h => nomatch h⟩
   | cons c cs ih =>
