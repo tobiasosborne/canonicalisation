@@ -8,6 +8,7 @@ import Canon.Cyclic
 import Canon.Embedding
 import Canon.Existence
 import Canon.Fixed
+import Canon.Ising
 import Canon.Network
 import Canon.Order
 import Canon.PairCheck
