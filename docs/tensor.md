@@ -85,6 +85,11 @@ cases. A budget that is too small gives an error and no answer.
 `certify` always uses the coset search. Its evidence can be checked without
 trusting any of this code. It can need far more nodes, and it refuses a
 product whose action has more than $2^{26}$ table entries.
+[Measurements](measurements/tensor.md) compare both with SymPy, and show
+what evidence costs.
+
+`cargo run --release --example tensor -- 3` lists the 13 scalars that three
+curvature tensors can form.
 
 ## Command line
 
@@ -96,7 +101,12 @@ lean/.lake/build/bin/canon-tensor-check examples/zero.tensor target/zero.coset
 
 The last line prints `verified 0 32 2 3 0 1 1 4 0 2 1 3`. Lean reads the
 tensors itself, builds the action and replays the certificate. See
-[what it proves](proofs/tensor-replay.md).
+[what it proves](proofs/tensor-replay.md). More inputs are
+[`scalars`](../examples/scalars.tensor), two equal odd scalars among even
+ones, [`petersen`](../examples/petersen.tensor), ten structure constants on a
+graph, and [`chern_simons`](../examples/chern_simons.tensor),
+$ε_{11}F_4F_4C_3$. The last needs five million nodes and half a minute in
+Lean.
 
 | Call | Output |
 |---|---|
