@@ -80,6 +80,7 @@ import Canon.PrimitiveTwist
 import Canon.ProduceCoset
 import Canon.Protocol
 import Canon.QEDBatch
+import Canon.QEDChords
 import Canon.QEDCounts
 import Canon.QEDCoverage
 import Canon.QEDCuts
