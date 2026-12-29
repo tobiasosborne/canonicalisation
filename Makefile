@@ -95,6 +95,7 @@ lines-check: build
 qed-check: lean
 	cargo build --locked --example qed --example qed_counts
 	python3 tests/qed_replay.py "$(CARGO_TARGET_DIR)/debug/examples/qed" lean/.lake/build/bin/canon-qed-check
+	python3 tests/qed_chord_oracle.py "$(CARGO_TARGET_DIR)/debug/examples/qed"
 	python3 tests/qed_series.py "$(CARGO_TARGET_DIR)/debug/examples/qed_counts"
 
 # Replay every four-loop diagram for electron-positron annihilation into two photons.
@@ -102,6 +103,7 @@ qed-full-check:
 	cargo build --locked --release --example qed
 	cd lean && lake build canon-qed-check
 	python3 tests/qed_replay.py "$(CARGO_TARGET_DIR)/release/examples/qed" lean/.lake/build/bin/canon-qed-check --coverage
+	python3 tests/qed_chord_oracle.py "$(CARGO_TARGET_DIR)/release/examples/qed" --full
 
 primitive-check: lean
 	cargo build --locked --example primitive
