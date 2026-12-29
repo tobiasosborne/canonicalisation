@@ -83,6 +83,7 @@ def solve(program, checker, file, degree, alternating):
     result = subprocess.check_output([checker, file, proof], text=True, timeout=120)
     assertion = "zero" if sign == "0" else "transport " + sign
     assert result.startswith(f"verified {assertion}, ")
+    assert result.rstrip().endswith(f"at least {answer[2]} vertex maps"), result
     return answer
 
 
@@ -111,6 +112,9 @@ def mutations(checker, file):
         change(5, 1, toggle),
         change(5, 2, lambda _: "99"),
         lines[:4] + ["generators 0"],
+        lines[:5] + ["move - 2 0 1 0 2"] + lines[6:],
+        lines[:5] + ["move - 2 0 0 1 0"] + lines[6:],
+        lines[:5] + ["move - 2 1 0 0 1"] + lines[6:],
     ]
     altered = file.with_suffix(".bad")
     for rows in corruptions:
@@ -162,6 +166,14 @@ def main():
         bad = subprocess.run([args.producer, "--answer", riemann], capture_output=True, timeout=10)
         assert bad.returncode == 1 and not bad.stdout
         count = mutations(args.checker, out / "petersen-alternating.tensor")
+        # Dropping valid generators need not destroy a checked path. It
+        # must destroy the full lower bound on this nontrivial group.
+        file = out / "tetrahedron-alternating.tensor"
+        proof = file.with_suffix(".witness")
+        rows = proof.read_text().splitlines()[:4] + ["generators 0"]
+        proof.write_text("\n".join(rows) + "\n")
+        partial = subprocess.check_output([args.checker, file, proof], text=True, timeout=10)
+        assert partial.rstrip().endswith("at least 1 vertex map")
         print(f"Checked {4*len(graphs)} signed results and rejected {count} corruptions.")
 
 

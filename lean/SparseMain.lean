@@ -1,4 +1,4 @@
-import Canon.SparseReplay
+import Canon.SparseOrder
 
 open Canon
 
@@ -14,7 +14,9 @@ def main (args : List String) : IO UInt32 := do
       | .zero => "zero"
       | .negative => "transport -"
       | .positive => "transport +"
-    IO.println s!"verified {result}, {q.generators.length} signed loops"
+    let lower := Sparse.Count.bound q
+    let noun := if lower = 1 then "map" else "maps"
+    IO.println s!"verified {result}, {q.generators.length} signed loops, at least {lower} vertex {noun}"
     return 0
   catch error =>
     IO.eprintln s!"canon-sparse-check: {error}"

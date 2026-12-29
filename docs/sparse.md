@@ -125,7 +125,11 @@ or dummy operation has that sign.
 
 Read the [graph proof](proofs/sparse.md) and [signed lift and Lean
 replay proof](proofs/sparse-tensor.md). The Lean checker uses the caller's
-input to prove actual written transports and negative loops. Its current
+input to prove actual written transports and negative loops. It also
+proves a lower bound on the number of distinct vertex maps generated
+by the submitted loop records, without receiving a claimed order.
+The replay test compares this number with the external orders.
+A shortened list of legal loops may pass with a smaller bound. The
 proposal mechanism targets the simple graph fragment with commuting
 even kinds, adjacent transpositions and a symmetric dummy type. It may
 refuse other valid inputs. It does not prove minimality, fullness of the
