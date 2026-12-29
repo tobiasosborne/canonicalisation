@@ -11,6 +11,7 @@ LOCAL = tuple(permutations(SLOTS))
 IDENTITY = (0, 1)
 EXCHANGE = (1, 0)
 FLAGS = tuple(range(8))
+CYCLE = (0, 3, 1, 2)  # The pushforward that reads abcd as acdb.
 
 
 def pairings(flags):
@@ -98,7 +99,7 @@ def remainder(row, pivots):
     return row
 
 
-def curvature(words, crosses):
+def literal_curvature(words):
     """Use one column per raw mate word and impose the literal equations over Q."""
     words = sorted(words)
     columns = {word: i for i, word in enumerate(words)}
@@ -114,17 +115,15 @@ def curvature(words, crosses):
             pivot = max(row)
             pivots[pivot] = {i: c / row[pivot] for i, c in row.items()}
 
-    # Images of old slots. The three-cycle reads abcd as acdb, its square as adbc.
     swap_first = (1, 0, 2, 3)
     swap_last = (0, 1, 3, 2)
     swap_pairs = (2, 3, 0, 1)
-    cycle = (0, 3, 1, 2)
-    twice = (0, 2, 3, 1)
+    twice = (0, 2, 3, 1)  # Reads abcd as adbc.
     exchange = flag_move(EXCHANGE, (SLOTS, SLOTS))
     signed = [(exchange, -1)]
     signed.extend((at(v, p), c) for v in IDENTITY
                   for p, c in ((swap_first, 1), (swap_last, 1), (swap_pairs, -1)))
-    bianchi = [[(at(v, cycle), 1), (at(v, twice), 1)] for v in IDENTITY]
+    bianchi = [[(at(v, CYCLE), 1), (at(v, twice), 1)] for v in IDENTITY]
     for word in words:
         for relation in signed:
             impose(word, [relation])
@@ -133,29 +132,43 @@ def curvature(words, crosses):
         for relation in bianchi:
             impose(word, relation)
     basis = [i for i in range(len(words)) if i not in pivots]
-    result = {
-        "dimension_before_bianchi": signed_dimension,
-        "dimension": len(basis),
-        "basis_mates": [words[i] for i in basis],
-    }
     assert len(basis) == 1
+    coordinates = {word: remainder({i: 1}, pivots).get(basis[0], Fraction(0))
+                   for word, i in columns.items()}
+    return signed_dimension, [words[i] for i in basis], coordinates
+
+
+def mask_word(mates, mask):
+    orders = (SLOTS, CYCLE)
+    return moved(mates, flag_move(IDENTITY, (orders[mask & 1], orders[mask >> 1])))
+
+
+def ordinary_mask(representative, literal_coordinates):
     # Give the four binary words primitive integer coordinates on the line.
     # The first odd coordinate chooses the ordinary basis for these fixtures.
-    orders = (SLOTS, cycle)
-    mask_words = [moved(words[0], flag_move(IDENTITY, (orders[m & 1], orders[m >> 1])))
-                  for m in range(4)]
-    coordinates = [remainder({columns[word]: 1}, pivots).get(basis[0], Fraction(0))
-                   for word in mask_words]
+    coordinates = [literal_coordinates[mask_word(representative, m)] for m in range(4)]
     denominator = lcm(*(c.denominator for c in coordinates))
     integers = [int(c * denominator) for c in coordinates]
     divisor = gcd(*integers)
-    primitive = [c // divisor for c in integers]
-    chosen = next(i for i, c in enumerate(primitive) if c % 2)
-    result["ordinary_basis_masks"] = [chosen]
-    result["representative_ordinary_coordinates"] = [str(Fraction(primitive[0], primitive[chosen]))]
+    return next(i for i, c in enumerate(integers) if c // divisor % 2)
+
+
+def curvature(words, crosses):
+    signed_dimension, basis, coordinates = literal_curvature(words)
+    representative = min(words)
+    mask = ordinary_mask(representative, coordinates)
+    ordinary = coordinates[representative] / coordinates[mask_word(representative, mask)]
+    result = {
+        "dimension_before_bianchi": signed_dimension,
+        "dimension": len(basis),
+        "basis_mates": basis,
+        "ordinary_basis_masks": [mask],
+        "representative_ordinary_coordinates": [str(ordinary)],
+    }
     if crosses == 4:
-        result["crossed_mates"] = mask_words[2]
-        result["crossed_coordinates"] = [str(coordinates[2])]
+        crossed = mask_word(representative, 2)
+        result["crossed_mates"] = crossed
+        result["crossed_coordinates"] = [str(coordinates[crossed])]
     return result
 
 
@@ -228,12 +241,21 @@ def fixture(words, crosses, moves):
     }
 
 
-def reference():
+def topology_words():
     groups = {crosses: set() for crosses in (4, 2, 0)}
     for pairs in pairings(FLAGS):
         groups[sum(a // 4 != b // 4 for a, b in pairs)].add(mate_word(pairs))
-    moves = [(vertices, local, flag_move(vertices, local))
-             for vertices in (IDENTITY, EXCHANGE) for local in product(LOCAL, repeat=2)]
+    return groups
+
+
+def quartic_moves():
+    return [(vertices, local, flag_move(vertices, local))
+            for vertices in (IDENTITY, EXCHANGE) for local in product(LOCAL, repeat=2)]
+
+
+def reference():
+    groups = topology_words()
+    moves = quartic_moves()
     return {
         "labelled_pairings_total": sum(map(len, groups.values())),
         "fixtures": [fixture(words, crosses, moves) for crosses, words in groups.items()],
