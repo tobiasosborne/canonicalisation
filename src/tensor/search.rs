@@ -205,7 +205,7 @@ impl<'a> Input<'a> {
             word: Vec::new(),
             next: self.bases.clone(),
             cells: vec![Cell::default()],
-            cell_of: vec![0; self.owner.len()],
+            cell_of: vec![0; self.groups.len()],
             places: vec![NONE; self.groups.len()],
             elements: Vec::new(),
         };

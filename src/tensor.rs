@@ -17,6 +17,7 @@ mod group;
 mod protocol;
 mod search;
 mod solve;
+pub mod symmetry;
 
 use std::fmt;
 
