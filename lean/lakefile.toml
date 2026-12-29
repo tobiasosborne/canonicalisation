@@ -1,6 +1,6 @@
 name = "canonicalisation"
 version = "0.1.0"
-defaultTargets = ["Canon", "canon-check", "canon-reference", "canon-block-reference", "canon-gluing-check", "canon-power-check"]
+defaultTargets = ["Canon", "canon-check", "canon-reference", "canon-block-reference", "canon-gluing-check", "canon-power-check", "canon-tensor-check"]
 
 [leanOptions]
 autoImplicit = false
@@ -28,3 +28,7 @@ root = "GluingMain"
 [[lean_exe]]
 name = "canon-power-check"
 root = "PowerMain"
+
+[[lean_exe]]
+name = "canon-tensor-check"
+root = "TensorMain"

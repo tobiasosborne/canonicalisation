@@ -34,6 +34,7 @@ import Canon.Schreier
 import Canon.SharedSign
 import Canon.Solve
 import Canon.Successor
+import Canon.TensorProtocol
 import Canon.ThreeLines
 import Canon.ValidateChain
 import Canon.Wiring
