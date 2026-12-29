@@ -1,8 +1,17 @@
 //! One gluing, three readings. Run with no arguments, or export any
 //! small closed quartic word and its ordered cut for independent replay.
+//! The graph command emits the incidence graph in DIMACS format.
 
 use canonicalisation::{Sign, glued::Gluing};
 use std::error::Error;
+
+fn from_word(cut: &str, word: &[String]) -> Result<Gluing, Box<dyn Error>> {
+    let mates = word
+        .iter()
+        .map(|s| s.parse())
+        .collect::<Result<Vec<_>, _>>()?;
+    Ok(Gluing::cut(&mates, cut.parse()?)?)
+}
 
 fn signed(sign: Sign) -> &'static str {
     match sign {
@@ -16,11 +25,7 @@ fn main() -> Result<(), Box<dyn Error>> {
     let args: Vec<_> = std::env::args().skip(1).collect();
     if let [command, input, proof, cut, word @ ..] = &args[..] {
         if command == "export" {
-            let mates = word
-                .iter()
-                .map(|s| s.parse())
-                .collect::<Result<Vec<_>, _>>()?;
-            let gluing = Gluing::cut(&mates, cut.parse()?)?;
+            let gluing = from_word(cut, word)?;
             let mut problem = Vec::new();
             gluing.write(&mut problem)?;
             let mut claim = Vec::new();
@@ -30,8 +35,28 @@ fn main() -> Result<(), Box<dyn Error>> {
             return Ok(());
         }
     }
+    if let [command, kind, cut, word @ ..] = &args[..] {
+        if command == "graph" {
+            let gluing = from_word(cut, word)?;
+            let graph = match kind.as_str() {
+                "full" => gluing.unmarked_graph(),
+                "cut" => gluing.marked_graph(),
+                "left" => gluing.left().graph(),
+                "left-pinned" => gluing.left().pinned_graph(),
+                "right" => gluing.right().graph(),
+                "right-pinned" => gluing.right().pinned_graph(),
+                _ => {
+                    return Err(
+                        "expected full, cut, left, left-pinned, right or right-pinned".into(),
+                    );
+                }
+            };
+            graph.write_dimacs(&mut std::io::stdout().lock())?;
+            return Ok(());
+        }
+    }
     if !args.is_empty() {
-        return Err("usage: glued [export INPUT CLAIM LEFT_VERTICES MATE ...]".into());
+        return Err("usage: glued [export INPUT CLAIM | graph PART] LEFT_VERTICES MATE ...".into());
     }
     let g = Gluing::new(&[None; 4], &[None; 4], &[0, 1, 2, 3])?;
     let a = g.analyse()?;
