@@ -111,6 +111,9 @@ pub(super) struct Partition<'a> {
     pub kinds: &'a [Arc<Kind>],
     pub patterns: &'a mut Patterns,
     budget: usize,
+    /// Whether traces record hashes of colours besides the sizes of cells. This
+    /// separates more nodes and is not needed for exactness.
+    pub hashes: bool,
     /// Ports listed cell by cell.
     pub elements: Vec<u32>,
     position: Vec<u32>,
@@ -182,6 +185,7 @@ impl<'a> Partition<'a> {
             kinds,
             patterns,
             budget,
+            hashes: true,
             elements,
             position,
             initial: cell.clone(),
@@ -308,7 +312,7 @@ impl<'a> Partition<'a> {
                 }
             }
         }
-        alive = alive && watch.push(sum) && self.split(watch);
+        alive = alive && watch.push(self.digest(sum)) && self.split(watch);
 
         // Factors with a slot in the cell.
         if alive {
@@ -322,10 +326,14 @@ impl<'a> Partition<'a> {
                 }
             }
             let sum = self.arrange_owners()?;
-            alive = watch.push(sum) && self.split(watch);
+            alive = watch.push(self.digest(sum)) && self.split(watch);
         }
         self.members = members;
         Ok(alive)
+    }
+
+    fn digest(&self, sum: u64) -> u64 {
+        if self.hashes { sum } else { 0 }
     }
 
     /// Ranks the listed factors by their arranged colours and lists their ports
