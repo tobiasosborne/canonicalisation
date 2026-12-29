@@ -6,6 +6,7 @@ import Canon.Composition
 import Canon.Coset
 import Canon.CosetBound
 import Canon.CosetProtocol
+import Canon.CosetStates
 import Canon.CycleSymmetry
 import Canon.Cyclic
 import Canon.Embedding
@@ -14,6 +15,10 @@ import Canon.Fixed
 import Canon.GaugeDescent
 import Canon.Ising
 import Canon.Network
+import Canon.OpenBoundary
+import Canon.OpenCheck
+import Canon.OpenCut
+import Canon.OpenGlue
 import Canon.Order
 import Canon.PairCheck
 import Canon.Paired

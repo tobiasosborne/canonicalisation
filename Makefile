@@ -2,12 +2,13 @@
 export PATH := $(PATH):$(HOME)/.elan/bin:$(HOME)/.cargo/bin
 export CARGO_TARGET_DIR := $(abspath $(or $(CARGO_TARGET_DIR),target))
 PRODUCER := $(CARGO_TARGET_DIR)/debug/canon
+COSET_PRODUCER := $(CARGO_TARGET_DIR)/debug/canon-coset
 CHECKER := lean/.lake/build/bin/canon-check
 REFERENCE := lean/.lake/build/bin/canon-reference
 
-.PHONY: check build rust lean rust-test audit replay roundtrip network-check demo book
+.PHONY: check build rust lean rust-test audit replay roundtrip coset-check network-check demo book
 
-check: rust-test audit roundtrip network-check
+check: rust-test audit roundtrip coset-check network-check
 
 build: rust lean
 
@@ -15,7 +16,7 @@ book:
 	python3 tools/book.py
 
 rust:
-	cargo build --locked --bin canon
+	cargo build --locked --bin canon --bin canon-coset
 
 lean:
 	cd lean && lake build
@@ -38,6 +39,9 @@ roundtrip: build
 	python3 tests/roundtrip.py "$(PRODUCER)" "$(CHECKER)"
 	python3 tests/roundtrip.py "$(REFERENCE)" "$(CHECKER)"
 
+coset-check: build
+	python3 tests/coset_replay.py "$(COSET_PRODUCER)" "$(CHECKER)"
+
 network-check: build
 	@mkdir -p "$(CARGO_TARGET_DIR)/demo"
 	@set -e; base="$(CARGO_TARGET_DIR)/demo/network"; \
@@ -45,7 +49,11 @@ network-check: build
 		"$(PRODUCER)" "$$base.action" 192 > "$$base.orbit"; \
 		result=$$("$(CHECKER)" "$$base.action" "$$base.orbit"); \
 		printf '%-17s %s\n' 'network' "$$result"; \
-		test "$$result" = 'verified + [4, 5, 6, 8, 0, 1, 2, 9] (192 signed states)'
+		test "$$result" = 'verified + [4, 5, 6, 8, 0, 1, 2, 9] (192 signed states)'; \
+		"$(COSET_PRODUCER)" "$$base.action" 10000 > "$$base.coset"; \
+		result=$$("$(CHECKER)" "$$base.action" "$$base.coset"); \
+		printf '%-17s %s\n' 'network cosets' "$$result"; \
+		test "$$result" = 'verified + [4, 5, 6, 8, 0, 1, 2, 9] (group 1152, stabiliser 6, 192 unsigned states)'
 
 demo: build
 	@mkdir -p "$(CARGO_TARGET_DIR)/demo"

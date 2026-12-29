@@ -278,3 +278,104 @@ require pruning a tied bound, which fails.
 ```sh
 lean/.lake/build/bin/canon-check examples/negative.action examples/negative.coset
 ```
+
+## Sharing the orbit calculation across prunes
+
+**Given** the same hypotheses as for concrete pruning.
+**Claim.** [`OrbitColors.bound_valid`](../../lean/Canon/OrbitColors.lean)
+discharges the pruning premise with one table per chain suffix. Each
+calculated bound passes the independent orbit predicate of ⟨1⟩2 in
+the first proof (`bound_checked`).
+
+**⟨1⟩1. Compute the least point of each orbit.** Start each point in
+its own colour. Process edges $i→i^g$ for each generator $g$. Join
+different endpoint colours by repainting **all** entries of either
+colour with their minimum.
+
+> **⟨2⟩1.** Each entry is at most its index and belongs to that
+> index's orbit. Initially use identity. A join decreases both colours
+> weakly, and the old colours are joined by reversing the first
+> endpoint's path, crossing the edge and following the second path.
+> Use inverses and composition to preserve reachability (`Good.extend`).
+>
+> **⟨2⟩2.** Processed edges have equal endpoint colours. The next
+> repaint is a function of old colour alone and equates the new
+> endpoints, so equality persists (`join_at`, `colors_good`).
+>
+> **⟨2⟩3.** Equality therefore holds along every generated move by
+> induction over identity, generators, multiplication and inverse.
+> Conversely equal colours give a common reachable point by ⟨2⟩1.
+> Thus colour equality is orbit equivalence. The common colour is
+> reachable and no larger than any member (`color_iff`, `least`). QED.
+
+**⟨1⟩2.** Write $P,Q$ for the position and label colour vectors.
+Initialise bin $i$ with $Q(x_i)$, then lower bin $P(j)$ by $Q(x_j)$
+for every $j$. Induction on the fold shows each bin still comes
+from its own initial entry or a position mapping to that bin. Every
+processed position bounds its bin from above (`bins_spec`).
+For output $i$ read bin $P(i)$. Its initial position $P(i)$ lies in
+$i$'s orbit, as do all other contributors by ⟨1⟩1. Each contributes
+its least reachable label. The result belongs to the candidate set and
+is no greater than any member, proving `bound_checked`.
+
+**⟨1⟩3.** Build from the deepest suffix. The edges for the next
+representative list precede those for the tail, so right folding
+extends the existing vectors exactly (`extend_table`). Store the two
+vectors under the remaining representative count. A suffix has the
+same count as an earlier suffix only if the removed prefix contributed
+zero representatives. Their concatenated representative lists are
+then identical (`lookup_build`). Lookup is used only on chain suffixes.
+
+**⟨1⟩4.** By ⟨1⟩3 the chosen table is correct. By ⟨1⟩2 its result
+passes the independent check, hence `CosetBound.lower` proves validity.
+Each edge list and each position list is finite. Cache construction
+shortens the chain. QED.
+
+## Shortcuts during Schreier sifting
+
+**Given** a valid chain for subgroup $H$ and a candidate $g$.
+**Claim.** [`ChainProof.strip_iff`](../../lean/Canon/ChainProof.lean)
+accepts exactly $g∈H$.
+
+**⟨1⟩1.** With no levels, validity gives triviality, and equality
+with identity decides membership. Otherwise induct on the valid suffix.
+
+> **⟨2⟩1.** If $g$ fixes the base it belongs to $H$ exactly when
+> it belongs to the suffix subgroup. Recur unchanged.
+>
+> **⟨2⟩2.** If no representative matches, transversality excludes $g$.
+> Otherwise strip the matched representative $r$. By
+> [`IsSubgroup.strip_iff`](chain.md), membership is equivalent to
+> $gr^{-1}$ belonging to the suffix. Accept identity immediately, and
+> apply induction to every other residue.
+
+**⟨1⟩2.** Both recursive cases shorten the chain. This proves the
+claim, so the corrections test in `layers_sound` can substitute
+`strip` for `sift` after establishing suffix validity. Applying
+`materialize` to the input generators and representative array
+preserves each element by `materialize_eq`. QED.
+
+## Agreement on the signed state count
+
+**Given** an accepted coset result, let $q$ be its unsigned orbit size.
+**Claim.** [`Verified.signed_order`](../../lean/Canon/CosetStates.lean)
+counts $2q$ signed states for sign zero and $q$ otherwise. This equals
+the number of discovery rows plus one in any accepted orbit-v1 proof
+of that problem (`agree_count`).
+
+**⟨1⟩1.** Forgetting the validity proof on each word preserves
+distinctness by subtype extensionality. By `unsigned_orbit_iff` the
+resulting $q$ words are exactly those reachable with some bit
+(`unsigned_words`).
+
+**⟨1⟩2.** A reference orbit proof exists by `verify_exists` and agrees
+on sign by `Verified.agree`. If both bits occur at a word, travel to
+the negative state there, then take the positive state's return path
+with bits flipped. This is an odd loop. Conversely prefixing any path
+with an odd loop and flipping the path bits gives the opposite bit.
+The [odd-loop criterion](signed.md) proves `both_iff`.
+
+**⟨1⟩3.** In the zero case append both signed copies per word of
+⟨1⟩1. Otherwise use the unique reachable bit by ⟨1⟩2. The resulting
+list is duplicate-free, exhaustive and has the claimed length. Compare
+it with the discovery list by `HasOrder.unique`. QED.
