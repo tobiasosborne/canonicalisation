@@ -174,12 +174,12 @@ theorem trace_powers (h : Fifth z) : (k : Nat) → blockTrace (eval z 3 (powers 
     clear u v
     grind
 
-/-- No power of σ₁σ₂⁻¹ acts as the identity if the integers embed into K. -/
-theorem infinite_order (h : Fifth z) (zero : ∀ n : Int, (n : K) = 0 → n = 0) (k : Nat) :
-    eval z 3 (powers (k+1)) ≠ unit 3 := by
+/-- No positive power of σ₁σ₂⁻¹ has the trace of the identity on total charge τ. -/
+theorem trace_ne_two (h : Fifth z) (zero : ∀ n : Int, (n : K) = 0 → n = 0) (k : Nat) :
+    blockTrace (eval z 3 (powers (k+1))) ≠ 2 := by
   intro same
   have t := trace_powers h k
-  rw [same, block_unit] at t
+  rw [same] at t
   have r := h.root
   have positive := traces_positive k
   generalize (traces k).1 = p at t
@@ -204,5 +204,12 @@ theorem infinite_order (h : Fifth z) (zero : ∀ n : Int, (n : K) = 0 → n = 0)
     rw [e1, e2]
     exact square)
   omega
+
+/-- No power of σ₁σ₂⁻¹ acts as the identity if the integers embed into K. -/
+theorem infinite_order (h : Fifth z) (zero : ∀ n : Int, (n : K) = 0 → n = 0) (k : Nat) :
+    eval z 3 (powers (k+1)) ≠ unit 3 := by
+  intro same
+  apply trace_ne_two h zero k
+  rw [same, block_unit]
 
 end Canon.Fibonacci
