@@ -12,6 +12,7 @@ use std::fmt;
 use super::boundary::BoundaryGroup;
 use super::moves::{Move, Shape, transposition};
 use super::{CompiledNetwork, FactorKind, Network, NetworkError, Port, SlotGenerator, Wire};
+use crate::Generator;
 use crate::coset::{self, CosetError, SearchStats};
 use crate::group::{Permutation, PermutationError};
 use crate::order::Order;
@@ -210,8 +211,9 @@ pub enum Boundary {
 pub struct OpenNetwork {
     pub(super) network: Network,
     pub(super) kinds: BTreeMap<String, OpenKind>,
-    port_types: Vec<PortType>,
     leg_types: Vec<PortType>,
+    // Compiled port of each leg.
+    pub(super) leg_ports: Vec<usize>,
 }
 
 impl OpenNetwork {
@@ -265,16 +267,18 @@ impl OpenNetwork {
                 }
             }
         }
-        let mut open = Self {
+        let mut leg_ports = vec![0; leg_count];
+        for (port, &label) in network.word.iter().enumerate() {
+            if let Some(leg) = label.checked_sub(network.word.len()) {
+                leg_ports[leg] = port;
+            }
+        }
+        Ok(Self {
             network,
             kinds,
-            port_types,
-            leg_types: Vec::new(),
-        };
-        open.leg_types = (0..leg_count)
-            .map(|leg| open.port_types[open.leg_port(leg)].clone())
-            .collect();
-        Ok(open)
+            leg_types: leg_ports.iter().map(|&p| port_types[p].clone()).collect(),
+            leg_ports,
+        })
     }
 
     /// Returns the untyped network.
@@ -306,16 +310,6 @@ impl OpenNetwork {
         &self.leg_types
     }
 
-    /// Returns the compiled port holding a leg.
-    pub(super) fn leg_port(&self, leg: usize) -> usize {
-        let label = self.network.word.len() + leg;
-        self.network
-            .word
-            .iter()
-            .position(|&entry| entry == label)
-            .expect("every leg is attached once")
-    }
-
     /// Returns the generating moves. Local moves and factor exchanges come
     /// first and fix the legs. With a free boundary, exchanges of consecutive
     /// legs of one type follow.
@@ -336,14 +330,43 @@ impl OpenNetwork {
         moves
     }
 
-    /// Returns the word action used by [`Self::analyse`]. Labels are ports,
-    /// then legs, then factor occurrences.
+    /// Groups the legs that can be exchanged. Classes are numbered by their
+    /// first leg.
+    fn leg_classes(&self, boundary: Boundary) -> Vec<Vec<usize>> {
+        let mut classes: Vec<Vec<usize>> = Vec::new();
+        for (leg, port_type) in self.leg_types.iter().enumerate() {
+            let known = classes
+                .iter_mut()
+                .find(|class| boundary == Boundary::Free && self.leg_types[class[0]] == *port_type);
+            match known {
+                Some(class) => class.push(leg),
+                None => classes.push(vec![leg]),
+            }
+        }
+        classes
+    }
+
+    /// Returns the word action used by [`Self::analyse`].
+    ///
+    /// Labels are ports, then classes of interchangeable legs, then factor
+    /// occurrences. Only the generators of [`Network::moves`] appear. With a
+    /// free boundary each leg is replaced by its type. A move of the ports that
+    /// fixes this word extends to the legs in exactly one way, so exchanges of
+    /// legs need no search.
     pub fn compile(&self, boundary: Boundary) -> CompiledNetwork {
         let shape = self.shape();
+        let classes = self.leg_classes(boundary);
+        let mut word = self.network.word.clone();
+        for (class, legs) in classes.iter().enumerate() {
+            for &leg in legs {
+                word[self.leg_ports[leg]] = shape.ports + class;
+            }
+        }
+        let moves = self.network.moves();
         CompiledNetwork {
-            word: self.network.word.clone(),
-            label_count: shape.ports + shape.legs + shape.occurrences,
-            generators: self.moves(boundary).iter().map(Move::generator).collect(),
+            word,
+            label_count: shape.ports + classes.len() + shape.occurrences,
+            generators: moves.iter().map(|g| g.generator(classes.len())).collect(),
         }
     }
 
@@ -371,10 +394,17 @@ impl OpenNetwork {
             };
             result.network.word[element.ports.images()[port]] = image;
         }
+        for (leg, &port) in self.leg_ports.iter().enumerate() {
+            result.leg_ports[element.legs.images()[leg]] = element.ports.images()[port];
+        }
         Ok(result)
     }
 
-    /// Finds the least mate word, a move to it, and all symmetries.
+    /// Finds a canonical representative, a move to it, and all symmetries.
+    ///
+    /// The representative has the least word of [`Self::compile`]. Legs that can
+    /// be exchanged are numbered in port order. If legs of one type are
+    /// consecutive, or the boundary is pinned, its mate word is the least one.
     ///
     /// `node_budget` bounds the cosets visited by [`coset::canonicalise`].
     ///
@@ -393,18 +423,41 @@ impl OpenNetwork {
             &action.generators,
             node_budget,
         )?;
-        let transport = Move::from_generator(result.transporter(), shape)?;
+        let classes = self.leg_classes(boundary);
+        // The leg at each port, for the input and for the least word.
+        let mut input_legs = vec![usize::MAX; shape.ports];
+        for (leg, &port) in self.leg_ports.iter().enumerate() {
+            input_legs[port] = leg;
+        }
+        let mut least_legs = vec![usize::MAX; shape.ports];
+        for (class, legs) in classes.iter().enumerate() {
+            let label = shape.ports + class;
+            let ports = (0..shape.ports).filter(|&port| result.word()[port] == label);
+            for (port, &leg) in ports.zip(legs) {
+                least_legs[port] = leg;
+            }
+        }
+        // The ports determine the legs, given the leg at each target port.
+        let extend = |generator: &Generator, target: &[usize]| {
+            Move::from_generator(generator, classes.len(), |ports| {
+                let images = self.leg_ports.iter().map(|&p| target[ports.images()[p]]);
+                Permutation::new(images.collect()).expect("the move preserves the leg classes")
+            })
+        };
+        let transport = extend(result.transporter(), &least_legs)?;
         let mut symmetries = Vec::with_capacity(result.stabiliser_generators().len());
         for generator in result.stabiliser_generators() {
-            symmetries.push(Move::from_generator(generator, shape)?);
+            symmetries.push(extend(generator, &input_legs)?);
         }
+        let mut group_order_factors = result.group_chain().order_factors().to_vec();
+        group_order_factors.extend(classes.iter().flat_map(|class| 1..=class.len()));
         Ok(OpenAnalysis {
             boundary,
             canonical: self.apply(&transport)?,
             network: self.clone(),
             transport,
             symmetry: BoundaryGroup::generate(shape, &symmetries)?,
-            group_order_factors: result.group_chain().order_factors().to_vec(),
+            group_order_factors,
             stats: result.stats(),
         })
     }

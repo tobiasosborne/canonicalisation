@@ -345,13 +345,16 @@ struct Matching {
 
 /// Two pieces and the action of their boundary groups on matchings.
 ///
-/// A matching is the word of right partners in left leg order, with one more
-/// label for an open leg. The left group moves positions. The right group
-/// moves labels.
+/// A matching is listed as the word of right partners in left leg order, with
+/// one more label for an open leg. The search uses the equivalent mate word on
+/// the legs of both sides. That word alternates between the sides, so fixing
+/// a leg soon fixes its partner and the bounds become sharp early.
 struct Interface<'a> {
     left: &'a Piece,
     right: &'a Piece,
     kinds: BTreeMap<String, OpenKind>,
+    // Position of each left and right leg in the mate word.
+    points: [Vec<usize>; 2],
     generators: Vec<Generator>,
 }
 
@@ -367,28 +370,31 @@ impl<'a> Interface<'a> {
             }
         }
         let (n, m) = (left.network.shape().legs, right.network.shape().legs);
-        let generators = left
-            .symmetry
-            .image_lifts()
-            .map(|lift| Generator {
-                negative: false,
-                positions: lift.legs.inverse().images().to_vec(),
-                labels: (0..=m).collect(),
-            })
-            .chain(right.symmetry.image_lifts().map(|lift| {
-                let mut labels = lift.legs.images().to_vec();
-                labels.push(m);
-                Generator {
-                    negative: false,
-                    positions: (0..n).collect(),
-                    labels,
+        let points = [
+            (0..n).map(|i| i + i.min(m)).collect::<Vec<_>>(),
+            (0..m).map(|j| j + (j + 1).min(n)).collect::<Vec<_>>(),
+        ];
+        let mut generators = Vec::new();
+        for (piece, points) in [left, right].into_iter().zip(&points) {
+            for lift in piece.symmetry.image_lifts() {
+                let mut positions: Vec<_> = (0..n + m).collect();
+                let mut labels: Vec<_> = (0..=n + m).collect();
+                for (leg, &image) in lift.legs.images().iter().enumerate() {
+                    labels[points[leg]] = points[image];
+                    positions[points[image]] = points[leg];
                 }
-            }))
-            .collect();
+                generators.push(Generator {
+                    negative: false,
+                    positions,
+                    labels,
+                });
+            }
+        }
         Ok(Self {
             left,
             right,
             kinds,
+            points,
             generators,
         })
     }
@@ -441,16 +447,36 @@ impl<'a> Interface<'a> {
     /// The signs are left out here. If a kernel contains an odd element, the
     /// sign is not a function of the action on the legs.
     fn canonicalise(&self, word: &[usize], node_budget: usize) -> Result<Matching, OpenError> {
-        let m = self.unmatched();
-        let result = coset::canonicalise(word, m + 1, &self.generators, node_budget)?;
+        let [left, right] = &self.points;
+        let open = left.len() + right.len();
+        let mut mates = vec![open; open];
+        for (a, b) in self.pairs(word) {
+            mates[left[a]] = right[b];
+            mates[right[b]] = left[a];
+        }
+        let result = coset::canonicalise(&mates, open + 1, &self.generators, node_budget)?;
+        let mut leg_at = vec![self.unmatched(); open + 1];
+        for points in &self.points {
+            for (leg, &point) in points.iter().enumerate() {
+                leg_at[point] = leg;
+            }
+        }
         let split = |g: &Generator| -> Result<_, OpenError> {
-            Ok((
-                Permutation::new(g.positions.clone())?.inverse(),
-                Permutation::new(g.labels[..m].to_vec())?,
-            ))
+            let side = |points: &[usize]| {
+                Permutation::new(
+                    points
+                        .iter()
+                        .map(|&point| leg_at[g.labels[point]])
+                        .collect(),
+                )
+            };
+            Ok((side(left)?, side(right)?))
         };
         Ok(Matching {
-            word: result.word().to_vec(),
+            word: left
+                .iter()
+                .map(|&point| leg_at[result.word()[point]])
+                .collect(),
             transport: split(result.transporter())?,
             stabiliser: result
                 .stabiliser_generators()
@@ -668,15 +694,15 @@ impl Glued {
         }
         for (a, b) in interface.pairs(word) {
             wires.push(Wire::Internal(
-                port(0, sides[0].leg_port(a)),
-                port(1, sides[1].leg_port(b)),
+                port(0, sides[0].leg_ports[a]),
+                port(1, sides[1].leg_ports[b]),
             ));
         }
         let mut legs = shapes.map(|shape| vec![None; shape.legs]);
         for (label, &(_, side, leg)) in remaining.iter().enumerate() {
             legs[side][leg] = Some(label);
             wires.push(Wire::External {
-                port: port(side, sides[side].leg_port(leg)),
+                port: port(side, sides[side].leg_ports[leg]),
                 label,
             });
         }

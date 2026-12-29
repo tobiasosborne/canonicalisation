@@ -101,16 +101,14 @@ impl Move {
         }
     }
 
-    /// Writes the move as a word generator. Positions are ports. Labels are
-    /// ports, then legs, then occurrences. No mate word contains an occurrence
+    /// Writes the move as a word generator with `colours` fixed labels between
+    /// the ports and the occurrences. The leg permutation is left out, since a
+    /// wiring and the ports determine it. No mate word contains an occurrence
     /// label, so the final block records invisible exchanges and nothing else.
-    pub(super) fn generator(&self) -> Generator {
-        let shape = self.shape();
-        let mut labels = Vec::with_capacity(shape.ports + shape.legs + shape.occurrences);
-        labels.extend_from_slice(self.ports.images());
-        let offset = labels.len();
-        labels.extend(self.legs.images().iter().map(|&leg| offset + leg));
-        let offset = labels.len();
+    pub(super) fn generator(&self, colours: usize) -> Generator {
+        let offset = self.ports.degree() + colours;
+        let mut labels = self.ports.images().to_vec();
+        labels.extend(self.ports.degree()..offset);
         labels.extend(self.occurrences.images().iter().map(|&i| offset + i));
         Generator {
             negative: self.negative,
@@ -119,26 +117,21 @@ impl Move {
         }
     }
 
-    /// Reads back a product of generators written by [`Self::generator`].
-    /// The three label blocks are invariant under every such product.
+    /// Reads back a product of generators written by [`Self::generator`], with
+    /// the given action on the legs.
     pub(super) fn from_generator(
         generator: &Generator,
-        shape: Shape,
+        colours: usize,
+        legs: impl FnOnce(&Permutation) -> Permutation,
     ) -> Result<Self, PermutationError> {
-        let (ports, rest) = generator.labels.split_at(shape.ports);
-        let (legs, occurrences) = rest.split_at(shape.legs);
-        let block = |images: &[usize], offset: usize| {
-            Permutation::new(
-                images
-                    .iter()
-                    .map(|&image| image.wrapping_sub(offset))
-                    .collect(),
-            )
-        };
+        let ports = generator.positions.len();
+        let offset = ports + colours;
+        let occurrences = generator.labels[offset..].iter().map(|&i| i - offset);
+        let ports = Permutation::new(generator.labels[..ports].to_vec())?;
         Ok(Self {
-            occurrences: block(occurrences, shape.ports + shape.legs)?,
-            ports: block(ports, 0)?,
-            legs: block(legs, shape.ports)?,
+            occurrences: Permutation::new(occurrences.collect())?,
+            legs: legs(&ports),
+            ports,
             negative: generator.negative,
         })
     }
@@ -229,10 +222,11 @@ impl Network {
     /// factors without slots. The least word and its signs are unchanged.
     pub fn compile_faithful(&self) -> CompiledNetwork {
         let shape = self.shape();
+        let moves = self.moves();
         CompiledNetwork {
             word: self.word.clone(),
             label_count: self.label_count + shape.occurrences,
-            generators: self.moves().iter().map(Move::generator).collect(),
+            generators: moves.iter().map(|g| g.generator(shape.legs)).collect(),
         }
     }
 }
