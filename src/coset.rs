@@ -200,6 +200,19 @@ impl CosetCanonicalisation {
         self.stabiliser_lengths.iter().copied().product()
     }
 
+    /// Returns whether the group contains an element that only flips the sign.
+    pub(crate) fn has_odd_identity(&self) -> bool {
+        // The sign points stay last in every base order used by the search.
+        self.group_lengths.get(self.degree - 2) == Some(&2)
+    }
+
+    /// Returns the orbit lengths of the group and of the stabiliser at every
+    /// base point except the sign.
+    pub(crate) fn unsigned_factors(&self) -> [&[usize]; 2] {
+        [&self.group_lengths, &self.stabiliser_lengths]
+            .map(|lengths| lengths.get(..self.degree - 2).unwrap_or_default())
+    }
+
     /// Returns the exact number of distinct unsigned words in the orbit.
     pub fn orbit_size(&self) -> Order {
         quotient(
