@@ -6,6 +6,7 @@
 //! Arithmetic overflow is an error and carries no equivalence verdict.
 
 mod bar;
+mod descent;
 mod torus;
 use bar::Bar;
 pub use torus::{Certificate, Phase};

@@ -2,14 +2,20 @@ import Lean
 import Canon
 
 /-!
-Run after building the library. Inspect the transitive dependencies of every
-declaration in our modules, including private helpers and generated declarations.
+Run from the Lean project root after building the library. Check that the
+library covers every source module, then inspect the transitive dependencies
+of its declarations, including private helpers and generated declarations.
 -/
 
 open Lean Elab Command
 
 run_cmd do
   let header := (← getEnv).header
+  for path in ← System.FilePath.walkDir "Canon" do
+    if path.extension != some "lean" then continue
+    let name := (String.intercalate "." (path.withExtension "").components).toName
+    unless header.moduleNames.contains name do
+      throwError "unaudited source {path}, import {name} from Canon.lean"
   let allowed := [``propext, ``Classical.choice, ``Quot.sound]
   let mut files : Nat := 0
   let mut checked : Nat := 0
