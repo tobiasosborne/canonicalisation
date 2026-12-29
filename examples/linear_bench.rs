@@ -1,11 +1,15 @@
 //! Time quotients by sparse equations and write one CSV row per system.
 //!
 //! `cargo run --release --example linear_bench -- [family size]...`
+//!
+//! With `--write family size` it writes the equations instead, for use with
+//! `canon-linear` and other programs.
 
-use canonicalisation::linear::{System, Vector, verify};
+use canonicalisation::linear::{System, Vector, verify, write_system};
 use std::collections::BTreeMap;
 use std::env;
 use std::hint::black_box;
+use std::io::{self, BufWriter, Write};
 use std::time::{Duration, Instant};
 
 /// Marsaglia's xorshift generator.
@@ -70,7 +74,7 @@ fn rejoin(partner: &[usize], pairs: [(usize, usize); 2]) -> Vec<usize> {
 /// Products of `n` spinor brackets. Every crossing gives one Schouten
 /// identity <ac><bd> = <ab><cd> + <ad><bc>. The products without crossings
 /// form a basis, so the dimension is a Catalan number.
-fn schouten(n: usize) -> System {
+pub fn schouten(n: usize) -> System {
     let mut words = matchings(n);
     words.sort_by_cached_key(|word| crossings(word).len());
     let index: BTreeMap<_, _> = words.iter().cloned().zip(0..).collect();
@@ -127,14 +131,19 @@ fn milliseconds(time: Duration) -> f64 {
     time.as_secs_f64() * 1e3
 }
 
-fn measure(family: &str, size: usize) {
-    let system = match family {
+fn build(family: &str, size: &str) -> System {
+    let size = size.parse().expect("a natural size");
+    match family {
         "schouten" => schouten(size),
         "local" => local(size),
         "scattered" => scattered(size),
         "dense" => dense(size),
         _ => panic!("unknown family {family}"),
-    };
+    }
+}
+
+fn measure(family: &str, size: &str) {
+    let system = build(family, size);
     let start = Instant::now();
     let quotient = black_box(system.solve());
     let solved = start.elapsed();
@@ -165,26 +174,25 @@ fn measure(family: &str, size: usize) {
 
 fn main() {
     let args: Vec<_> = env::args().skip(1).collect();
+    let mut args: Vec<&str> = args.iter().map(String::as_str).collect();
+    if let ["--write", family, size] = args[..] {
+        let mut output = BufWriter::new(io::stdout().lock());
+        let written = write_system(&mut output, &build(family, size));
+        written.and_then(|()| output.flush()).expect("open output");
+        return;
+    }
+    if args.is_empty() {
+        args = "schouten 5 schouten 6 local 3000 local 30000 scattered 1000 dense 60"
+            .split(' ')
+            .collect();
+    }
     println!(
         "family,size,columns,rows,entries,rank,dimension,rule_terms,coefficient_bits,solve_ms,verify_ms"
     );
-    let default = [
-        ("schouten", 5),
-        ("schouten", 6),
-        ("local", 3_000),
-        ("local", 30_000),
-        ("scattered", 1_000),
-        ("dense", 60),
-    ];
-    if args.is_empty() {
-        for (family, size) in default {
-            measure(family, size);
-        }
-    }
     for pair in args.chunks(2) {
         let [family, size] = pair else {
             panic!("expected a size after {}", pair[0]);
         };
-        measure(family, size.parse().expect("a natural size"));
+        measure(family, size);
     }
 }

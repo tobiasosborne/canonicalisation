@@ -3,8 +3,8 @@
 #![forbid(unsafe_code)]
 
 use canonicalisation::linear::{
-    Comparison, Prover, System, Vector, check_system, read_answers, read_certificate, read_system,
-    read_vectors, write_answers, write_certificate, write_vectors,
+    Comparison, Prover, System, Vector, check_system, read_answers, read_certificate, read_rows,
+    read_system, read_vectors, write_answers, write_certificate, write_rows, write_vectors,
 };
 use std::env;
 use std::ffi::OsStr;
@@ -15,6 +15,8 @@ use std::process::ExitCode;
 
 const USAGE: &str = "usage: canon-linear solve <system>
        canon-linear check <system> <proof>
+       canon-linear rows <system>
+       canon-linear expand <system> <rows>
        canon-linear basis <system>
        canon-linear reduce <system> <vectors>
        canon-linear compare <system> <vectors>
@@ -57,6 +59,19 @@ fn run() -> Result<Vec<u8>, String> {
             let dimensions = join(ranks.iter().map(|rank| columns - rank));
             let ranks = join(ranks.iter().copied());
             writeln!(output, "verified rank {ranks} dimension {dimensions}")
+        }
+        (Some("rows"), [system]) => {
+            let quotient = read(system, read_system)?.solve();
+            let pivots = &quotient.certificate().pivots;
+            let mut rows: Vec<_> = pivots.iter().map(|pivot| pivot.0).collect();
+            rows.sort_unstable();
+            write_rows(&mut output, &rows)
+        }
+        (Some("expand"), [system, rows]) => {
+            let system = read(system, read_system)?;
+            let rows = read(rows, read_rows)?;
+            let quotient = system.solve_from_rows(&rows).map_err(|e| e.to_string())?;
+            write_certificate(&mut output, quotient.certificate())
         }
         (Some("basis"), [system]) => {
             let quotient = read(system, read_system)?.solve();

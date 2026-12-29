@@ -283,6 +283,16 @@ fn command_line() {
         "verified rank 2 3 dimension 2 1\n"
     );
     assert_eq!(output(&["basis", &system]), "0\n");
+    // Three equations suffice. The solver may choose others than these.
+    let rows = file("rows", "linear-rows-v1 3\n0\n1\n3\n");
+    let expanded = file("expanded", &output(&["expand", &system, &rows]));
+    assert!(output(&["check", &system, &expanded]).starts_with("verified rank 2 3 "));
+    let rows = file("own-rows", &output(&["rows", &system]));
+    let expanded = file("own-expanded", &output(&["expand", &system, &rows]));
+    assert!(output(&["check", &system, &expanded]).starts_with("verified rank 2 3 "));
+    let few = file("few-rows", "linear-rows-v1 2\n0\n3\n");
+    let unordered = file("bad-rows", "linear-rows-v1 2\n3\n0\n");
+    let past = file("past-rows", "linear-rows-v1 1\n4\n");
     let queries = "linear-vectors-v1 4 3\nvector 1 3 1\nvector 0\nvector 2 0 -1 1 3\n";
     let queries = file("queries", queries);
     assert_eq!(
@@ -299,13 +309,16 @@ fn command_line() {
     let wrong = file("wrong-answers", &answers.replacen("3 1", "3 2", 1));
     let wrong_proof = PROOF.replacen("1/3", "1/4", 1);
     let wrong_proof = file("wrong-proof", &wrong_proof);
-    let failures: [&[&str]; 7] = [
+    let failures: [&[&str]; 10] = [
         &[],
         &["solve"],
         &["prove", &system],
         &["solve", "no such file"],
         &["check", &system, &wrong_proof],
         &["check", &proof, &proof],
+        &["expand", &system, &few],
+        &["expand", &system, &unordered],
+        &["expand", &system, &past],
         &["check-answer", &system, &queries, &wrong],
     ];
     for args in failures {

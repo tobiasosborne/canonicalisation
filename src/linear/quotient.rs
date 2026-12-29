@@ -36,11 +36,16 @@ impl System {
     /// # Errors
     ///
     /// Returns [`Rejection::Equation`] for an equation that does not follow
-    /// from the given ones of the same and of earlier stages.
+    /// from the given ones of the same and of earlier stages, and
+    /// [`Rejection::Row`] for an index past the end.
     pub fn solve_from_rows(&self, rows: &[usize]) -> Result<Quotient, Rejection> {
         let mut chosen = rows.to_vec();
         chosen.sort_unstable();
         chosen.dedup();
+        if let Some(&row) = chosen.last().filter(|&&row| row >= self.rows()) {
+            let rows = self.rows();
+            return Err(Rejection::Row { row, rows });
+        }
         let mut part = System::new(self.columns());
         let mut rest = chosen.as_slice();
         for stage in self.stages() {

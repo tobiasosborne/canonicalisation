@@ -234,6 +234,7 @@ impl<'a> Prover<'a> {
             self.factors.solve(&mut digit);
             for (value, digit) in solution.iter_mut().zip(&mut digit) {
                 *digit = field.decode(*digit);
+                value.push(0);
                 residues.append(value, *digit);
             }
             residues.extend(field.prime());
@@ -310,7 +311,7 @@ impl<'a> Prover<'a> {
         let mut common = Integer::ONE;
         let mut terms: Vec<(usize, Integer, Integer)> = Vec::new();
         for (i, value) in solution.iter().enumerate() {
-            if value.is_empty() {
+            if value.iter().all(|&limb| limb == 0) {
                 continue;
             }
             let Some((numerator, _)) = residues.fraction(value, &mut common) else {

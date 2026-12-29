@@ -202,8 +202,8 @@ impl Residues {
     }
 
     /// Changes a class modulo `M` to one modulo `M * prime` that also has the
-    /// given Montgomery residue.
-    pub(super) fn lift(&self, step: &Step, value: &mut Vec<u64>, residue: u64) {
+    /// given Montgomery residue. There must be a limb for every prime.
+    pub(super) fn lift(&self, step: &Step, value: &mut [u64], residue: u64) {
         let field = &step.field;
         let old = field.encode_word(limbs::rem_word(value, field.prime()));
         let digit = field.mul(
@@ -215,9 +215,9 @@ impl Residues {
 
     /// Changes a class modulo `M` by a multiple of `M`, for a modulus that
     /// grows by a repeated prime.
-    pub(super) fn append(&self, value: &mut Vec<u64>, digit: u64) {
+    pub(super) fn append(&self, value: &mut [u64], digit: u64) {
         if digit != 0 {
-            limbs::add_assign(value, &limbs::mul(&self.modulus, &[digit]));
+            limbs::add_multiple(value, &self.modulus, digit);
         }
     }
 
@@ -354,7 +354,7 @@ mod tests {
         ];
         for row in rows {
             let mut residues = Residues::new();
-            let mut values = vec![Vec::new(); row.len()];
+            let mut values = vec![[0; 12]; row.len()];
             let mut found = None;
             for field in Primes::new().take(12) {
                 let step = residues.step(&field);

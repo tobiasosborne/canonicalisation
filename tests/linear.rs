@@ -282,6 +282,12 @@ fn stages_extend_and_restrict() {
             normal_forms(&rebuilt, columns),
             normal_forms(&whole, columns)
         );
+        let past = system.rows();
+        let bad = Rejection::Row {
+            row: past,
+            rows: past,
+        };
+        assert_eq!(system.solve_from_rows(&[past]), Err(bad));
         if let Some((_, fewer)) = rows.split_first() {
             assert!(matches!(
                 system.solve_from_rows(fewer),

@@ -81,6 +81,13 @@ pub enum Rejection {
         /// Offending column.
         column: usize,
     },
+    /// A compact proof refers to a row that does not exist.
+    Row {
+        /// Offending row.
+        row: usize,
+        /// Number of rows.
+        rows: usize,
+    },
     /// The rules do not reduce an equation to zero.
     Equation {
         /// Index of the equation.
@@ -110,6 +117,7 @@ impl fmt::Display for Rejection {
             Self::Column { row, column } => {
                 write!(out, "equation {row} has the invalid column {column}")
             }
+            Self::Row { row, rows } => write!(out, "row {row} is outside 0..{rows}"),
             Self::Equation { row } => write!(out, "equation {row} does not reduce to zero"),
             Self::Pivot { position } => write!(out, "pivot {position} is not independent"),
         }
