@@ -208,9 +208,9 @@ impl SlotGroup {
             }
         }
         let mut least = vec![u32::MAX; self.arity];
-        for slot in 0..self.arity {
+        for (slot, &place) in target.iter().enumerate() {
             let root = classes.root(slot);
-            least[root] = least[root].min(target[slot]);
+            least[root] = least[root].min(place);
         }
         let answer = Arrangement {
             label: (0..self.arity).map(|s| least[classes.root(s)]).collect(),
@@ -384,7 +384,8 @@ mod tests {
 
     #[test]
     fn arrangements_agree_with_enumeration() {
-        let cases: &[(usize, &[(&[usize], bool)])] = &[
+        type Moves<'a> = &'a [(&'a [usize], bool)];
+        let cases: &[(usize, Moves)] = &[
             (0, &[]),
             (0, &[(&[], true)]),
             (1, &[(&[0], true)]),

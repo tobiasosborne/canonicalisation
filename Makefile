@@ -15,9 +15,9 @@ VECTOR_CHECKER := lean/.lake/build/bin/canon-vector-check
 TENSOR_PRODUCER := $(CARGO_TARGET_DIR)/debug/canon-tensor
 VECTOR_PRODUCER := $(CARGO_TARGET_DIR)/debug/canon-vector
 
-.PHONY: check build rust lean rust-test audit replay roundtrip coset-check block-check paired-check power-check tensor-check vector-check open-check network-check fusion-check pointed-check defect-check quartic-check atlas-check tables-check deep-check demo book
+.PHONY: check build rust lean rust-test audit replay roundtrip coset-check block-check paired-check power-check tensor-check vector-check components-check open-check network-check fusion-check pointed-check defect-check quartic-check atlas-check tables-check deep-check demo book
 
-check: rust-test audit roundtrip coset-check block-check paired-check power-check tensor-check vector-check open-check network-check fusion-check pointed-check defect-check quartic-check
+check: rust-test audit roundtrip coset-check block-check paired-check power-check tensor-check vector-check components-check open-check network-check fusion-check pointed-check defect-check quartic-check
 
 build: rust lean
 
@@ -116,6 +116,11 @@ tensor-check: build
 
 vector-check: build
 	python3 tests/vector_replay.py "$(VECTOR_PRODUCER)" "$(VECTOR_CHECKER)" "$(TENSOR_PRODUCER)" "$(TENSOR_CHECKER)"
+
+components-check: build
+	cargo build --locked --example components
+	python3 tests/components_replay.py "$(CARGO_TARGET_DIR)/debug/examples/components" "$(CHECKER)"
+	python3 tests/component_check.py "$(CARGO_TARGET_DIR)/debug/examples/components" "lean/.lake/build/bin/canon-components-check"
 
 network-check: build
 	@mkdir -p "$(CARGO_TARGET_DIR)/demo"

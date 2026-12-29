@@ -41,6 +41,10 @@ impl<'a> ClassUse<'a> {
         self.group.members.len()
     }
 
+    pub(super) fn members(&self) -> &'a [u32] {
+        &self.group.members
+    }
+
     /// Returns the marks, identities and leg names of these components, which
     /// the class leaves out. The list is empty for unmarked components without
     /// distinct factors or pinned legs.
@@ -358,8 +362,24 @@ impl<'a> Analysis<'a> {
         result
     }
 
+    /// The network factor at each canonical occurrence, with a free entry.
+    pub(super) fn factors(&self, component: u32) -> Vec<(u32, usize)> {
+        let assembly = self.assembly;
+        let entry = &assembly.components[component as usize];
+        let presentation = entry
+            .presentation
+            .as_ref()
+            .expect("the analysis is complete");
+        let members = assembly.members_of(component);
+        let mut result = vec![(0, 0); members.len()];
+        for (&factor, &place) in members.iter().zip(&presentation.occurrences) {
+            result[place as usize].0 = factor;
+        }
+        result
+    }
+
     /// The network port at each canonical port of a component.
-    fn ports(&self, component: u32) -> Vec<u32> {
+    pub(super) fn ports(&self, component: u32) -> Vec<u32> {
         let assembly = self.assembly;
         let entry = &assembly.components[component as usize];
         let presentation = entry
