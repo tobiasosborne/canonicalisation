@@ -21,28 +21,36 @@ a word.
 
 - **Without free indices** both return the least word in the same order of
   labels. Words and signs have to be equal.
-- **With free indices** SymPy first moves these to the least slots. Its word
-  is sometimes a different member of the same class. Then only zero can be
-  compared.
+- **With free indices** the two words can differ. The scripts for this page
+  then compare only whether the answers are zero, and do not show that the
+  words belong to the same class. The [signed replay](sympy-replay.md) does so.
+  It found 14 different words among 120 inputs with free names, and Lean
+  verified the signed relation for each of them.
 - Ordered factors, named components and equal scalars without slots are left
   out. The comparison has one index type.
 
 Both programs also ran on 4,500 random products with up to 16 slots, and
 again on a random rewriting of each. They agreed on zero in all 9,000 runs,
 and on word and sign in all 2,148 without free indices. With free
-indices the words differed in 144 runs. Neither program's result
-depended on the notation.
+indices the words differed in 144 of 6,852 runs, for which nothing but zero
+was compared. Neither program's result depended on the notation, and the
+signs of the two notations were related as the rules demand.
 
 ## Time for one call
 
 Medians in milliseconds. Every case has five notations, which apply random
-rules to one product. `canonicalise` and `certify` have five batches of at
-least 2 ms for each notation and a budget of 200,000 nodes. SymPy has three calls
-for each notation. A case stops after a call of 20 s, or once its calls
-add up to 20 s. Neither side counts the preparation of the slot groups.
+rules to one product. Neither side counts the preparation of the slot groups.
 
-† marks a case in which some notations ran out of nodes or time. An empty
-field under `certify` means that all of them ran out of nodes.
+- **`canonicalise` and `certify`** have five batches for each notation and a
+  budget of 200,000 nodes. The time of the first call sets the number of calls
+  in a batch, aiming at 2 ms. Later calls are often faster, so 53 percent of
+  the batches were shorter, and the shortest took 0.03 ms.
+- **SymPy** has three calls for each notation, 15 in all. A case ends early
+  if a call takes 20 s, or once its calls add up to 20 s. The number of calls
+  is in brackets if there are fewer. A median of two calls says little.
+
+† marks a case in which some notations ran out of nodes. An empty field
+under `certify` means that all of them did.
 
 | Case | Zero | `canonicalise` | SymPy | Ratio | `certify` |
 |---|:---:|---:|---:|---:|---:|
@@ -51,8 +59,8 @@ field under `certify` means that all of them ran out of nodes.
 | `riemann_8` | 0 | 0.051 | 5.33 | 104 | 4.20 |
 | `riemann_16` | 0 | 0.097 | 30.0 | 309 | 51.4 |
 | `riemann_24` |  | 0.213 | 226 | 1,063 |  |
-| `riemann_48` |  | 0.928 | 2,521 | 2,716 |  |
-| `riemann_100` | 0 | 18.3 | 13,777 | 753 |  |
+| `riemann_48` |  | 0.928 | 2,521 (9) | 2,716 |  |
+| `riemann_100` | 0 | 18.3 | 13,777 (2) | 753 |  |
 | `riemann_free_8` | 0 | 0.055 | 7.97 | 146 | 3.22 |
 | `riemann_squares_2` |  | 0.464 | 5.88 | 13 | 1.16 |
 | `riemann_squares_4` |  | 2.04 | 55.3 | 27 | 4.19 |
@@ -60,27 +68,27 @@ field under `certify` means that all of them ran out of nodes.
 | `riemann_ring_8` |  | 0.403 | 36.7 | 91 | 4.08 |
 | `field_squares_4` |  | 0.098 | 7.33 | 75 | 0.621 |
 | `field_squares_8` |  | 0.381 | 297 | 779 | 2.41 |
-| `field_squares_16` |  | 1.67 | > 20,000 |  | 12.0 |
+| `field_squares_16` |  | 1.67 | > 20,000 (1) |  | 12.0 |
 | `field_ring_8` |  | 0.037 | 5.65 | 153 | 0.589 |
 | `field_ring_9` | 0 | 0.043 | 8.53 | 198 | 0.734 |
 | `field_ring_32` |  | 0.217 | 183 | 844 | 10.2 |
 | `field_ring_33` | 0 | 0.266 | 214 | 805 | 10.7 |
 | `spinors_4` |  | 0.064 | 2.00 | 31 | 0.430 |
-| `spinors_16` |  | 0.864 | > 20,000 |  | 7.52 |
+| `spinors_16` |  | 0.864 | > 20,000 (1) |  | 7.52 |
 | `spinors_zero_4` | 0 | 0.054 | 0.515 | 10 | 0.396 |
 | `spinors_zero_16` | 0 | 0.785 | 14.7 | 19 | 6.98 |
 | `petersen_f` | 0 | 0.144 | 243 | 1,691 | 2.60 |
 | `petersen_d` |  | 0.140 | 257 | 1,837 | 2.41 |
 | `cube_f` |  | 0.087 | 21.3 | 246 | 1.57 |
 | `prism_d_16` |  | 0.590 | 1,031 | 1,748 | 70.7 † |
-| `hypercube_4` |  | 0.401 | > 20,000 |  |  |
+| `hypercube_4` |  | 0.401 | > 20,000 (1) |  |  |
 | `vectors_6` |  | 0.062 | 34.2 | 550 | 0.658 |
 | `vectors_8` |  | 0.098 | 1,090 | 11,074 | 1.17 |
 | `vectors_zero_6` | 0 | 0.062 | 26.1 | 420 | 0.711 |
 | `epsilon_6` |  | 0.008 | 44.0 | 5,367 | 0.337 |
 | `epsilon_zero_6` | 0 | 0.008 | 29.5 | 3,585 | 0.330 |
-| `epsilon_16` |  | 0.022 | > 20,000 |  | 2.83 |
-| `chern_simons_11` |  | 0.020 | > 20,000 |  |  |
+| `epsilon_16` |  | 0.022 | > 20,000 (1) |  | 2.83 |
+| `chern_simons_11` |  | 0.020 | > 20,000 (1) |  |  |
 | `symmetric4_12` |  | 0.167 | 44.9 | 269 | 70.7 |
 | `symmetric6_6` |  | 0.046 | 25.5 | 557 | 123 |
 | `symmetric8_4` |  | 0.046 | 17.1 | 374 | 28.0 |

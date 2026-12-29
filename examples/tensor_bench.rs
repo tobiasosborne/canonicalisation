@@ -13,7 +13,9 @@ const SAMPLES: usize = 5;
 const BATCH: Duration = Duration::from_millis(2);
 const NODES: usize = 200_000;
 
-/// Print the mean time of batches of at least `BATCH`, or of one failed call.
+/// Print the mean time of a few batches, or the time of one failed call. The
+/// first call sets the number of calls so that a batch takes about `BATCH`. It
+/// can be the slowest one, and then the batches are shorter.
 fn measure<T>(
     label: &str,
     mut call: impl FnMut() -> Result<T, TensorError>,
