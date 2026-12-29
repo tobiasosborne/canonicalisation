@@ -452,3 +452,423 @@ fn larger_networks_agree_with_the_coset_search() {
         }
     }
 }
+
+/// Everything an analysis reports that does not depend on numbering.
+fn report(analysis: &Analysis<'_>) -> (CanonicalForm, [SymbolicOrder; 4], u8) {
+    let orders = [
+        analysis.order(),
+        analysis.kernel_order(),
+        analysis.image_order(),
+        analysis.group_order(),
+    ];
+    let sign = match analysis.sign() {
+        ComponentSign::Trivial => 0,
+        ComponentSign::Alternating(_) => 1,
+        ComponentSign::Vanishing(_) => 2,
+    };
+    (analysis.form(), orders, sign)
+}
+
+#[test]
+fn edits_agree_with_a_fresh_analysis() {
+    let mut random = Random(0x5eed_0503);
+    let kinds = catalogue_of_kinds();
+    let mut shared = Catalogue::new();
+    let mut forgetful = Catalogue::with_limit(0);
+    for boundary in [Boundary::Free, Boundary::Pinned] {
+        let mut assembly = Assembly::new(kinds.clone(), boundary).unwrap();
+        for step in 0..260 {
+            let legs: Vec<_> = assembly.legs().map(|(_, port)| port).collect();
+            match random.below(8) {
+                0 | 1 => {
+                    let kind = &kinds[random.below(kinds.len())];
+                    assembly.add(&kind.name).unwrap();
+                }
+                2..=5 if legs.len() > 1 => {
+                    let (a, b) = (random.below(legs.len()), random.below(legs.len()));
+                    let (a, b) = (legs[a], legs[b]);
+                    let before = assembly.legs().count();
+                    let result = match random.below(3) {
+                        0 => assembly.join_marked(a, b, Cut(random.below(2) as u32)),
+                        _ => assembly.join(a, b),
+                    };
+                    let joined = if result.is_ok() { 2 } else { 0 };
+                    assert_eq!(assembly.legs().count(), before - joined);
+                }
+                6 if assembly.port_count() > 0 => {
+                    let port = random.below(assembly.port_count());
+                    let port = (0..assembly.factor_count())
+                        .flat_map(|factor| {
+                            let slots = assembly.factor_kind(factor).unwrap().slots.len();
+                            (0..slots).map(move |slot| Port::new(factor, slot))
+                        })
+                        .nth(port)
+                        .unwrap();
+                    if let Some(mate) = assembly.mate(port).unwrap() {
+                        let [a, b] = assembly.cut(port).unwrap();
+                        assert_eq!(assembly.leg_port(a), Some(port));
+                        assert_eq!(assembly.leg_port(b), Some(mate));
+                    }
+                }
+                _ if assembly.factor_count() > 0 => {
+                    let factor = random.below(assembly.factor_count());
+                    assembly.mark(factor, random.below(3) as u64).unwrap();
+                }
+                _ => (),
+            }
+            if step % 3 != 0 {
+                continue;
+            }
+            let mut fresh = assembly.clone();
+            let known = report(&assembly.analyse(&mut shared, BUDGET).unwrap());
+            // Another catalogue forces every component to be found again.
+            assert_eq!(
+                report(&fresh.analyse(&mut forgetful, BUDGET).unwrap()),
+                known
+            );
+            assert_eq!(
+                report(&fresh.analyse(&mut Catalogue::new(), BUDGET).unwrap()),
+                known
+            );
+            let analysis = assembly
+                .analyse(&mut shared, 0)
+                .expect("nothing has changed");
+            assert_eq!(report(&analysis), known);
+            assert!(
+                analysis
+                    .generators()
+                    .all(|g| analysis.assembly().is_symmetry(&g))
+            );
+            if !assembly.is_marked() {
+                let (network, _) = assembly.to_network().unwrap();
+                let reference = network.analyse(boundary, 1_000).ok();
+                if let Some(reference) = reference {
+                    assert_eq!(known.1[0].expand(), reference.symmetry().order());
+                    assert_eq!(known.1[1].expand(), reference.symmetry().kernel_order());
+                }
+            }
+        }
+        assert!(assembly.factor_count() > 40);
+        assembly.forget_marks();
+        assert!(!assembly.is_marked());
+        let mut fresh = assembly.clone();
+        let known = report(&assembly.analyse(&mut shared, BUDGET).unwrap());
+        assert_eq!(
+            report(&fresh.analyse(&mut Catalogue::new(), BUDGET).unwrap()),
+            known
+        );
+        let (network, _) = assembly.to_network().unwrap();
+        let mut plain = Assembly::from_network(&network, boundary).unwrap();
+        let plain = report(&plain.analyse(&mut shared, BUDGET).unwrap());
+        if boundary == Boundary::Free {
+            assert_eq!(plain, known);
+        } else {
+            // The legs of the copy have other names in the same order.
+            assert_eq!(plain.1, known.1);
+        }
+    }
+    assert_eq!(forgetful.stats().reused, 0);
+    assert!(shared.stats().reused > 0);
+}
+
+/// Every complete or partial typed matching of `size` pairs.
+fn matchings(left: &[PortType], right: &[PortType], size: usize) -> Vec<Vec<(usize, usize)>> {
+    fn extend(
+        left: &[PortType],
+        right: &[PortType],
+        from: usize,
+        size: usize,
+        pairs: &mut Vec<(usize, usize)>,
+        found: &mut Vec<Vec<(usize, usize)>>,
+    ) {
+        if pairs.len() == size {
+            found.push(pairs.clone());
+            return;
+        }
+        for a in from..left.len() {
+            for b in 0..right.len() {
+                if left[a].dual() == right[b] && pairs.iter().all(|pair| pair.1 != b) {
+                    pairs.push((a, b));
+                    extend(left, right, a + 1, size, pairs, found);
+                    pairs.pop();
+                }
+            }
+        }
+    }
+    let mut found = Vec::new();
+    extend(left, right, 0, size, &mut Vec::new(), &mut found);
+    found
+}
+
+#[test]
+fn marked_gluings_have_the_marked_group_and_classes() {
+    let mut random = Random(0x5eed_0504);
+    let mut catalogue = Catalogue::new();
+    let cases: &[(&[&str], usize, &[&str], usize, usize)] = &[
+        (&["vertex"], 0, &["vertex"], 0, 3),
+        (&["vertex", "scalar"], 0, &["vertex", "scalar"], 0, 2),
+        (&["anti", "anti"], 0, &["anti", "vector"], 0, 3),
+        (&["anti", "anti"], 1, &["anti", "anti"], 1, 2),
+        (&["bare", "anti"], 0, &["bare", "ghost"], 0, 1),
+        (&["ghost", "vector"], 0, &["ghost", "vector"], 0, 1),
+        (&["ghost", "ghost", "vector"], 0, &["vector"], 0, 1),
+        (&["fermion", "fermion"], 0, &["fermion", "fermion"], 0, 2),
+        (&["fermion", "fermion"], 1, &["fermion", "spin"], 0, 1),
+        (&["named", "vector"], 0, &["named", "named"], 1, 2),
+        (&["riemann"], 1, &["riemann"], 1, 2),
+        (&["cyclic", "vector"], 1, &["cyclic", "vector"], 1, 2),
+        (&["twist"], 0, &["vectorodd", "vectorodd"], 0, 2),
+        (
+            &["vectorodd", "vectorodd"],
+            0,
+            &["vectorodd", "vectorodd"],
+            0,
+            1,
+        ),
+        (&["vertex", "vertex"], 1, &["vertex"], 0, 3),
+    ];
+    let mut merged = 0;
+    for &(left, left_joins, right, right_joins, size) in cases {
+        let networks = [
+            random_network(&mut random, left, left_joins),
+            random_network(&mut random, right, right_joins),
+        ];
+        let pieces = networks
+            .clone()
+            .map(|network| network.analyse(Boundary::Free, BUDGET).unwrap().piece());
+        let classes =
+            classify_gluings(&pieces[0], &pieces[1], Legs::Exactly(size), BUDGET).unwrap();
+        let sides = networks
+            .clone()
+            .map(|network| Assembly::from_network(&network, Boundary::Free).unwrap());
+        let mut marked: HashMap<_, Vec<_>> = HashMap::new();
+        for pairs in matchings(networks[0].leg_types(), networks[1].leg_types(), size) {
+            let mut glued = Assembly::glue(&sides[0], &sides[1], &pairs).unwrap();
+            assert!(glued.is_marked());
+            let analysis = glued.analyse(&mut catalogue, BUDGET).unwrap();
+            let form = analysis.form().to_string() + &format!("{:?}", names(&analysis));
+            let reference = glue(&pieces[0], &pieces[1], &pairs, BUDGET).unwrap();
+            let symmetry = reference.piece().symmetry();
+            assert_eq!(analysis.order().expand(), symmetry.order());
+            assert_eq!(analysis.kernel_order().expand(), symmetry.kernel_order());
+            assert_eq!(analysis.image_order().expand(), symmetry.image_order());
+            assert_eq!(
+                matches!(analysis.sign(), ComponentSign::Vanishing(_)),
+                matches!(symmetry.sign(), BoundarySign::Vanishing(_)),
+            );
+            assert_eq!(
+                matches!(analysis.sign(), ComponentSign::Trivial),
+                symmetry.sign() == BoundarySign::Trivial
+            );
+            let entry = marked.entry(form).or_default();
+            entry.push(reference.canonical_pairs().to_vec());
+
+            // Without marks the network is an ordinary one, with more symmetry.
+            let small = analysis.order();
+            let marked_form = analysis.form();
+            glued.forget_marks();
+            let analysis = glued.analyse(&mut catalogue, BUDGET).unwrap();
+            let whole = reference.piece().forget_cut(BUDGET).unwrap();
+            assert_eq!(analysis.order().expand(), whole.symmetry().order());
+            assert!(analysis.order().divide(&small).is_some());
+            assert_ne!(analysis.form(), marked_form, "marks must stay visible");
+            merged += usize::from(analysis.order() != small);
+        }
+        // Equal marked forms mean equal canonical matchings, and conversely.
+        assert_eq!(marked.len(), classes.classes().len());
+        for pairs in marked.values() {
+            assert!(pairs.iter().all(|other| *other == pairs[0]));
+            let class = classes
+                .classes()
+                .iter()
+                .find(|class| class.canonical_pairs() == pairs[0]);
+            assert_eq!(class.unwrap().orbit_len(), &number(pairs.len()).expand());
+        }
+    }
+    assert!(
+        merged > 0,
+        "some cut has to be forgotten to gain a symmetry"
+    );
+}
+
+fn names(analysis: &Analysis<'_>) -> Vec<Vec<u64>> {
+    analysis
+        .classes()
+        .iter()
+        .map(|class| class.names().to_vec())
+        .collect()
+}
+
+/// A closed network of vertices with fully symmetric slots.
+fn graph(vertices: usize, edges: &[(usize, usize)], random: &mut Random) -> OpenNetwork {
+    let mut labels: Vec<_> = (0..vertices).collect();
+    random.shuffle(&mut labels);
+    let mut degrees = vec![0; vertices];
+    for &(a, b) in edges {
+        degrees[labels[a]] += 1;
+        degrees[labels[b]] += 1;
+    }
+    let kinds: BTreeMap<usize, OpenKind> = degrees
+        .iter()
+        .map(|&degree| {
+            let swaps: Vec<_> = (1..degree)
+                .map(|slot| {
+                    let mut images: Vec<_> = (0..degree).collect();
+                    images.swap(slot - 1, slot);
+                    (images, false)
+                })
+                .collect();
+            let swaps: Vec<_> = swaps
+                .iter()
+                .map(|(images, sign)| (&images[..], *sign))
+                .collect();
+            let name = format!("v{degree}");
+            (degree, kind(&name, &vec![x(); degree], &swaps, EVEN))
+        })
+        .collect();
+    let mut slots: Vec<Vec<_>> = degrees
+        .iter()
+        .map(|&degree| (0..degree).collect())
+        .collect();
+    for list in &mut slots {
+        random.shuffle(list);
+    }
+    let mut port = |vertex: usize| {
+        let vertex = labels[vertex];
+        Port::new(vertex, slots[vertex].pop().unwrap())
+    };
+    let wires: Vec<_> = edges
+        .iter()
+        .map(|&(a, b)| Wire::Internal(port(a), port(b)))
+        .collect();
+    let names: Vec<_> = degrees
+        .iter()
+        .map(|&degree| kinds[&degree].name.as_str())
+        .collect();
+    OpenNetwork::new(kinds.values().cloned().collect(), &names, 0, &wires).unwrap()
+}
+
+fn relation(points: usize, related: impl Fn(usize, usize) -> bool) -> Vec<(usize, usize)> {
+    (0..points)
+        .flat_map(|a| (0..a).map(move |b| (a, b)))
+        .filter(|&(a, b)| related(a, b))
+        .collect()
+}
+
+/// Replaces every vertex by the even subsets of its edges.
+fn twisted(vertices: usize, base: &[(usize, usize)], twist: bool) -> (usize, Vec<(usize, usize)>) {
+    let mut count = 0;
+    let mut edges = Vec::new();
+    let mut outer = vec![Vec::new(); base.len()];
+    for vertex in 0..vertices {
+        let incident: Vec<_> = (0..base.len())
+            .filter(|&edge| base[edge].0 == vertex || base[edge].1 == vertex)
+            .collect();
+        let first = count;
+        count += 2 * incident.len();
+        for (place, &edge) in incident.iter().enumerate() {
+            outer[edge].push(first + 2 * place);
+        }
+        for subset in 0..1usize << incident.len() {
+            if subset.count_ones() % 2 == 0 {
+                for place in 0..incident.len() {
+                    edges.push((count, first + 2 * place + (subset >> place & 1)));
+                }
+                count += 1;
+            }
+        }
+    }
+    for (edge, ends) in outer.iter().enumerate() {
+        for value in 0..2 {
+            let flip = usize::from(twist && edge == 0);
+            edges.push((ends[0] + value, ends[1] + (value ^ flip)));
+        }
+    }
+    (count, edges)
+}
+
+/// Graphs whose vertices all look alike to repeated colouring by neighbours.
+/// The group orders are textbook values.
+#[test]
+fn refinement_alone_cannot_decide_these_graphs() {
+    let mut random = Random(0x5eed_0505);
+    let k4: Vec<_> = relation(4, |_, _| true);
+    let petersen = {
+        // Two-element subsets of five points, joined if disjoint.
+        let sets: Vec<_> = (0..5).flat_map(|a| (0..a).map(move |b| (a, b))).collect();
+        relation(10, move |i, j| {
+            let (a, b) = (sets[i], sets[j]);
+            a.0 != b.0 && a.0 != b.1 && a.1 != b.0 && a.1 != b.1
+        })
+    };
+    let rook = relation(16, |a, b| a / 4 == b / 4 || a % 4 == b % 4);
+    let shrikhande = relation(16, |a, b| {
+        let (r, c) = ((4 + a / 4 - b / 4) % 4, (4 + a % 4 - b % 4) % 4);
+        matches!((r, c), (0, 1 | 3) | (1 | 3, 0) | (1, 1) | (3, 3))
+    });
+    let paley = relation(13, |a, b| [1, 3, 4, 9, 10, 12].contains(&(a - b)));
+    let two_triangles = vec![(0, 1), (1, 2), (2, 0), (3, 4), (4, 5), (5, 3)];
+    let hexagon: Vec<_> = (0..6).map(|i| (i, (i + 1) % 6)).collect();
+    let (plain, straight) = twisted(4, &k4, false);
+    let (_, crossed) = twisted(4, &k4, true);
+    let (_, moved) = {
+        // The position of the twist does not matter.
+        let mut base = k4.clone();
+        base.rotate_left(3);
+        twisted(4, &base, true)
+    };
+    // Cycles of the base graph act without moving a vertex. K4 has 2³ of them.
+    let cases = [
+        (4, k4.clone(), 24),
+        (10, petersen, 120),
+        (16, rook, 1152),
+        (16, shrikhande, 192),
+        (13, paley, 78),
+        (6, two_triangles, 72),
+        (6, hexagon, 12),
+        (plain, straight, 8 * 24),
+        (plain, crossed.clone(), 8 * 24),
+    ];
+    let mut catalogue = Catalogue::new();
+    let mut forms = Vec::new();
+    for (vertices, edges, order) in &cases {
+        let mut known = None;
+        for _ in 0..4 {
+            let network = graph(*vertices, edges, &mut random);
+            let mut assembly = Assembly::from_network(&network, Boundary::Free).unwrap();
+            let analysis = assembly.analyse(&mut catalogue, BUDGET).unwrap();
+            assert_eq!(analysis.order(), number(*order));
+            assert!(
+                analysis
+                    .generators()
+                    .all(|g| analysis.assembly().is_symmetry(&g))
+            );
+            let form = analysis.form();
+            assert!(known.as_ref().is_none_or(|known| *known == form));
+            known = Some(form);
+        }
+        forms.extend(known);
+    }
+    for (index, form) in forms.iter().enumerate() {
+        assert!(!forms[..index].contains(form));
+    }
+    let network = graph(plain, &moved, &mut random);
+    assert_eq!(form(&network, Boundary::Free, &mut catalogue), forms[8]);
+    assert_ne!(form(&network, Boundary::Free, &mut catalogue), forms[7]);
+}
+
+#[test]
+fn an_exhausted_budget_can_be_raised() {
+    let mut random = Random(0x5eed_0506);
+    let rook = relation(16, |a, b| a / 4 == b / 4 || a % 4 == b % 4);
+    let network = graph(16, &rook, &mut random);
+    let mut assembly = Assembly::from_network(&network, Boundary::Free).unwrap();
+    let mut catalogue = Catalogue::new();
+    for budget in [0, 1, 5] {
+        let error = assembly.analyse(&mut catalogue, budget).unwrap_err();
+        assert!(matches!(error, ComponentError::Search(_)), "{error}");
+        assert!(catalogue.classes().is_empty());
+    }
+    let order = assembly.analyse(&mut catalogue, BUDGET).unwrap().order();
+    assert_eq!(order, number(1152));
+}
