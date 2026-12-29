@@ -6,14 +6,21 @@
 //! certificate, parsing and Lean replay are not included. Each fixture is
 //! checked before timing, against sorting or a second scrambled input.
 //!
+//! With `-- --write <folder>` it writes the actions as `action-v1` files and
+//! measures nothing. `canon-coset` and `canon-check` can then process them.
+//!
 //! stdout is CSV with one row per batch, holding its mean time per call. The
 //! median and nearest-rank p95 are taken over the batches of a case.
 
+use std::env;
+use std::fs::File;
 use std::hint::black_box;
-use std::io::{self, Write};
+use std::io::{self, BufWriter, Write};
+use std::path::Path;
 use std::time::{Duration, Instant};
 
 use canonicalisation::blocks::{self, Shape};
+use canonicalisation::protocol::write_action;
 use canonicalisation::{Canonicalisation, CanonicalisationError, Generator, Sign};
 use canonicalisation::{canonicalise, coset};
 
@@ -241,6 +248,18 @@ fn main() -> io::Result<()> {
             false,
         ),
     ];
+    if let Some(folder) = env::args_os().skip_while(|arg| arg != "--write").nth(1) {
+        for fixture in fixtures.iter().filter(|case| !case.generators.is_empty()) {
+            let path = Path::new(&folder).join(format!("{}.action", fixture.name));
+            write_action(
+                &mut BufWriter::new(File::create(path)?),
+                &fixture.input,
+                fixture.label_count,
+                &fixture.generators,
+            )?;
+        }
+        return Ok(());
+    }
     let mut out = io::stdout().lock();
     writeln!(out, "case,method,sample,calls,mean_ns,median_ns,p95_ns")?;
     for fixture in &fixtures {

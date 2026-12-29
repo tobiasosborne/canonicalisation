@@ -13,6 +13,7 @@
 use std::borrow::Cow;
 
 use super::ceiling::{ceilings, effort};
+use crate::order::Order;
 
 /// Dense point images.
 pub(super) type Images = Box<[u32]>;
@@ -376,6 +377,7 @@ impl Chain {
         };
         checked.resize(self.strong.len(), 0);
         let mut residue = vec![0; self.degree()].into_boxed_slice();
+        let mut derivation = Vec::new();
         for (name, strong) in self.strong.iter().enumerate() {
             if strong.depth < level {
                 continue;
@@ -400,11 +402,12 @@ impl Chain {
                 for (&source, &image) in orbit.inverse(from).iter().zip(&strong.images) {
                     residue[source as usize] = target[image as usize];
                 }
-                let mut derivation = vec![
+                derivation.clear();
+                derivation.extend([
                     Factor::Representative(level as u32, from as u32),
                     Factor::Strong(name as u32),
                     Factor::Inverse(level as u32, to as u32),
-                ];
+                ]);
                 if let Some(depth) = self.sift(level + 1, &mut residue, &mut derivation) {
                     self.insert(start, depth, residue, derivation);
                     return Relation::Added(depth);
@@ -475,7 +478,11 @@ impl Chain {
         }
 
         let old: Vec<_> = self.orbits[at..].iter_mut().map(Option::take).collect();
-        let goal: f64 = old.iter().flatten().map(|orbit| log(orbit.len())).sum();
+        let goal_order = order(&old);
+        // Every orbit is at most as long as it has to become. If one is too
+        // short, the logarithms fall short by at least the reciprocal of the
+        // degree. They only avoid most of the exact products.
+        let goal = log_order(&old) - 0.5 / self.degree() as f64;
         let (kept, moved): (Vec<_>, Vec<_>) = std::mem::take(&mut self.strong)
             .into_iter()
             .partition(|strong| strong.depth < at);
@@ -487,17 +494,8 @@ impl Chain {
                 self.insert(at, depth, residue, Vec::new());
             }
         }
-        // A proper subgroup falls short by at least one point in some orbit.
-        // The margin is half the smallest such gap.
-        let goal = goal - 0.5 / self.degree() as f64;
         let mut failures = 0;
-        while self.orbits[at..]
-            .iter()
-            .flatten()
-            .map(|orbit| log(orbit.len()))
-            .sum::<f64>()
-            < goal
-        {
+        while log_order(&self.orbits[at..]) < goal || order(&self.orbits[at..]) != goal_order {
             if failures == 128 {
                 self.saturate(at, Goal::Closure);
                 break;
@@ -521,8 +519,14 @@ impl Chain {
     }
 }
 
-fn log(length: usize) -> f64 {
-    (length as f64).ln()
+/// The product of the orbit lengths.
+fn order(orbits: &[Option<Box<Orbit>>]) -> Order {
+    orbits.iter().flatten().map(|orbit| orbit.len()).product()
+}
+
+fn log_order(orbits: &[Option<Box<Orbit>>]) -> f64 {
+    let lengths = orbits.iter().flatten().map(|orbit| orbit.len());
+    lengths.map(|length| (length as f64).ln()).sum()
 }
 
 /// One step in a straight line program over a group's generators.
@@ -778,13 +782,11 @@ mod tests {
                 .position(|&point| strong.images[point as usize] != point);
             assert_eq!(first, Some(strong.depth));
         }
-        let mut lengths = 0.0;
         for (depth, orbit) in chain.orbits.iter().enumerate() {
             let base = chain.order[depth];
             assert_eq!(chain.rank(base), depth);
             let closed = Orbit::close(base, degree, chain.residual(depth));
             assert_eq!(closed.len(), orbit.as_ref().map_or(1, |orbit| orbit.len()));
-            lengths += log(closed.len());
             for (entry, &point) in orbit
                 .iter()
                 .flat_map(|orbit| orbit.points.iter().enumerate())
@@ -803,13 +805,7 @@ mod tests {
             }
         }
         // Valid orbits with the right product leave no element over.
-        let expected: f64 = reference
-            .orbits
-            .iter()
-            .flatten()
-            .map(|o| log(o.len()))
-            .sum();
-        assert!((lengths - expected).abs() < 1e-6);
+        assert_eq!(order(&chain.orbits), order(&reference.orbits));
     }
 
     #[test]

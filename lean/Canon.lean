@@ -45,6 +45,7 @@ import Canon.Paired
 import Canon.Partitions
 import Canon.PhaseCheck
 import Canon.Pointed
+import Canon.Power
 import Canon.ProduceCoset
 import Canon.Protocol
 import Canon.Quartic
