@@ -19,11 +19,14 @@ import Canon.Paired
 import Canon.Partitions
 import Canon.ProduceCoset
 import Canon.Protocol
+import Canon.Quartic.Forest
+import Canon.Quartic.Fourier
 import Canon.Schreier
 import Canon.Skeleton
 import Canon.Solve
 import Canon.Successor
 import Canon.ThreeLines
+import Canon.Torus
 import Canon.ValidateChain
 import Canon.Wiring
 import Canon.WiringOrbit

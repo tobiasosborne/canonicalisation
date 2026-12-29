@@ -6,10 +6,12 @@
 
 pub mod analysis;
 pub mod coset;
+pub mod crossed;
 pub mod group;
 pub mod network;
 pub mod order;
 pub mod paired;
+pub mod pointed;
 pub mod protocol;
 pub mod quartic;
 pub mod quartic_counts;
