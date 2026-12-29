@@ -14,6 +14,7 @@ import Canon.Order
 import Canon.PairCheck
 import Canon.Paired
 import Canon.Partitions
+import Canon.Pointed
 import Canon.Protocol
 import Canon.Schreier
 import Canon.Solve
