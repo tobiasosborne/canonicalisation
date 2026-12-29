@@ -24,3 +24,7 @@ root = "QuarticBasis"
 [[lean_exe]]
 name = "quartic-check"
 root = "QuarticCheck"
+
+[[lean_exe]]
+name = "quartic-compact"
+root = "QuarticCompact"
