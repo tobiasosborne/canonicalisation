@@ -1,11 +1,13 @@
 use std::collections::{BTreeMap, HashMap};
+use std::path::Path;
+use std::process::Command;
 
 use canonicalisation::Sign;
 use canonicalisation::invar::{
     Canoniser, Case, Census, Contraction, Error, Evidence, Expression, Geometry, Hierarchy,
     Identity, Options, Reduction, Source, Stage, connected_scalars, scalars,
 };
-use canonicalisation::linear::{Rational, verify};
+use canonicalisation::linear::{Rational, Vector, read_certificate, read_system, verify};
 
 const FULL: bool = !cfg!(debug_assertions);
 
@@ -215,17 +217,97 @@ fn an_exhaustive_search_finds_no_further_dimension_identity() {
             let a = Reduction::new(&[case(name)], sampled).unwrap();
             let b = Reduction::new(&[case(name)], exhaustive).unwrap();
             // Different rows, but the same normal forms.
-            let rules = |r: &Reduction| {
-                let columns = 0..r.hierarchy().columns().len();
-                let quotient = r.quotient(Stage::Dimension).unwrap();
-                let unit = canonicalisation::linear::Vector::unit;
-                columns
-                    .map(|c| quotient.normal_form(&unit(c)).unwrap())
-                    .collect::<Vec<_>>()
-            };
             assert_eq!(rules(&a), rules(&b), "{name} in dimension {dimension}");
         }
     }
+}
+
+/// The normal form of each scalar in the last quotient.
+fn rules(reduction: &Reduction) -> Vec<Vector> {
+    let quotient = reduction.quotient(Stage::Dimension).unwrap();
+    (0..reduction.hierarchy().columns().len())
+        .map(|c| quotient.normal_form(&Vector::unit(c)).unwrap())
+        .collect()
+}
+
+/// Tries all 145,312 sources of the closure of `{0,1,3}` in dimension four.
+///
+/// `cargo test --release --test invar -- --ignored`
+#[test]
+#[ignore = "takes a minute in a release build"]
+fn the_main_case_has_no_further_dimension_identity() {
+    let sampled = options(Some(4));
+    let exhaustive = Options {
+        exhaustive: true,
+        ..sampled
+    };
+    let a = Reduction::new(&[case("0,1,3")], sampled).unwrap();
+    let b = Reduction::new(&[case("0,1,3")], exhaustive).unwrap();
+    assert_eq!(a.basis(Stage::Commute).unwrap().len(), 287);
+    assert_eq!(b.basis(Stage::Dimension).unwrap().len(), 152);
+    assert_eq!(rules(&a), rules(&b));
+}
+
+/// Adds up a dimension identity in all orders of the marks.
+#[test]
+fn alternations_include_every_order() {
+    fn visit(
+        right: &mut Vec<usize>,
+        fixed: usize,
+        negative: bool,
+        add: &mut dyn FnMut(&[usize], bool),
+    ) {
+        if fixed == right.len() {
+            return add(right, negative);
+        }
+        for i in fixed..right.len() {
+            right.swap(fixed, i);
+            visit(right, fixed + 1, negative ^ (i != fixed), add);
+            right.swap(fixed, i);
+        }
+    }
+    let mut canoniser = Canoniser::default();
+    let mut nontrivial = 0;
+    for text in [
+        "dimension 1 {0,0} 01eef0f1",
+        "dimension 2 {0,0,0} eee00112f2ff",
+        "dimension 2 {0,2} eee0f1ff01",
+        "dimension 3 {0,0,2} eeef0112eff02f",
+        "dimension 4 {0,0,0} eeeeefffff00",
+        "dimension 4 {0,1,1} e0e1ffffe1e0fe",
+        "dimension 4 {0,0}* eef0eff0eeff",
+        "dimension 4 {0,0,0}* eeee0f1ffe1f02f2",
+        "dimension 5 {0,0,0} eeeeeeffffff",
+    ] {
+        let source: Source = text.parse().unwrap();
+        let word = source.word();
+        let slots = |mark: u8| {
+            (0..word.len())
+                .filter(|&s| word[s] == mark)
+                .collect::<Vec<_>>()
+        };
+        let (left, mut right) = (slots(14), slots(15));
+        let mut sum = Expression::default();
+        visit(&mut right, 0, false, &mut |right, negative| {
+            let mut names = word.clone();
+            for (i, (&a, &b)) in left.iter().zip(right).enumerate() {
+                (names[a], names[b]) = (20 + i as u8, 20 + i as u8);
+            }
+            let mut rest = names.as_slice();
+            let mut factors = Vec::new();
+            for &k in source.case().orders() {
+                let (factor, tail) = rest.split_at(4 + usize::from(k));
+                factors.push(factor.to_vec());
+                rest = tail;
+            }
+            let term = Contraction::new(factors, rest.try_into().ok()).unwrap();
+            let sign = Rational::from(if negative { -1 } else { 1 });
+            sum.add_contraction(&term, &sign, &mut canoniser);
+        });
+        assert_eq!(relation(&source, true), sum, "{text}");
+        nontrivial += usize::from(!sum.is_zero());
+    }
+    assert!(nontrivial >= 6, "{nontrivial}");
 }
 
 #[test]
@@ -939,6 +1021,22 @@ fn extreme_requests_are_errors() {
         .map(|(m, c)| (m.clone(), c.clone()))
         .unwrap();
     assert_eq!(metric.evaluate_monomial(&scalar), None);
+    // An intermediate tensor would have 11^6 components.
+    let wide = Geometry::random(11, 0, 0).unwrap();
+    let complete = [
+        [0, 1, 2, 3],
+        [0, 4, 5, 6],
+        [1, 4, 7, 8],
+        [2, 5, 7, 9],
+        [3, 6, 8, 9],
+    ];
+    let complete = Contraction::new(complete.map(|f| f.to_vec()).to_vec(), None).unwrap();
+    assert_eq!(wide.evaluate(&complete), None);
+    assert!(metric.evaluate(&complete).is_some());
+    let none = Hierarchy::new(&[], Options::default()).unwrap();
+    assert!(none.columns().is_empty() && none.rows().is_empty());
+    let empty = Canoniser::default().canonicalise(&Contraction::default());
+    assert!(empty.monomial.parts().is_empty() && empty.sign == Sign::Positive);
     let reduction = Reduction::new(&[case("0,0")], Options::default()).unwrap();
     assert!(matches!(
         reduction.reduce(&read("S S"), Stage::Cyclic),
@@ -948,4 +1046,168 @@ fn extreme_requests_are_errors() {
         reduction.basis(Stage::Dimension).unwrap_err(),
         Error::Stage(Stage::Dimension)
     );
+}
+
+/// Numbers of factors, positions and dimensions come from the caller.
+#[test]
+fn identities_that_do_not_apply_are_errors() {
+    let huge = usize::MAX;
+    let word = [0, 1, 0, 1, 2, 3, 2, 3, 4, 4];
+    for factor in [0, 1, 2, 7, 8, 255, 256, huge - 1, huge] {
+        let new = |identity| Source::new(identity, case("0,2"), &word);
+        assert_eq!(new(Identity::Cyclic { factor }).is_ok(), factor < 2);
+        for first_pair in [false, true] {
+            let identity = Identity::Bianchi { factor, first_pair };
+            assert_eq!(new(identity).is_ok(), factor == 1);
+        }
+        for position in [0, 1, 2, 255, 256, huge - 1, huge] {
+            let identity = Identity::Commutator { factor, position };
+            assert_eq!(new(identity).is_ok(), factor == 1 && position == 0);
+        }
+        // This word has no marks.
+        assert!(new(Identity::Dimension { dimension: factor }).is_err());
+    }
+    // Five and five marks belong to dimension four only.
+    let marked = [14, 14, 14, 14, 14, 15, 15, 15, 15, 15, 0, 0];
+    for dimension in [0, 1, 3, 4, 5, 15, 16, 31, 32, 255, huge - 1, huge] {
+        let identity = Identity::Dimension { dimension };
+        let source = Source::new(identity, case("0,0,0"), &marked);
+        assert_eq!(source.is_ok(), dimension == 4, "{dimension}");
+    }
+    // A commutator adds two slots, so it needs a case below the limit.
+    let long: Vec<u8> = (0..16).flat_map(|n| [n, n]).collect();
+    let identity = Identity::Commutator {
+        factor: 0,
+        position: 0,
+    };
+    assert!(Source::new(identity, case("28"), &long).is_err());
+    assert!(Source::new(Identity::Cyclic { factor: 0 }, case("28"), &long).is_ok());
+    assert!(Source::new(Identity::Cyclic { factor: 0 }, case("0"), &[0, 0, 200, 200]).is_err());
+    // A dimension beyond half the slots gives no identity, even when all are tried.
+    for dimension in [4, 5, 31, 32, 255, huge - 1, huge] {
+        for exhaustive in [false, true] {
+            let options = Options {
+                exhaustive,
+                ..options(Some(dimension))
+            };
+            let hierarchy = Hierarchy::new(&[case("0,0")], options).unwrap();
+            assert!(hierarchy.stages()[3].is_empty(), "{dimension}");
+        }
+    }
+}
+
+fn run(arguments: &[&str]) -> (bool, String, String) {
+    let output = Command::new(env!("CARGO_BIN_EXE_canon-invar"))
+        .args(arguments)
+        .output()
+        .unwrap();
+    let text = |bytes| String::from_utf8(bytes).unwrap();
+    (
+        output.status.success(),
+        text(output.stdout),
+        text(output.stderr),
+    )
+}
+
+#[test]
+fn the_program_counts_reduces_and_compares() {
+    let good = |arguments: &[&str]| {
+        let (success, output, error) = run(arguments);
+        assert!(success && error.is_empty(), "{arguments:?}: {error}");
+        output
+    };
+    let numbers = |line: &str| -> Vec<u64> {
+        line.split_whitespace()
+            .skip(1)
+            .filter_map(|n| n.parse().ok())
+            .collect()
+    };
+    let table = good(&["table", "10", "--dimension", "4"]);
+    assert_eq!(table.lines().count(), 13);
+    let main = table
+        .lines()
+        .find(|line| line.starts_with("{0,1,3} "))
+        .unwrap();
+    assert_eq!(numbers(main), [3237, 3099, 1387, 442, 53, 5, 47]);
+    assert_eq!(good(&["count", "{0,1,3}"]).lines().count(), 2);
+    let solved = good(&["solve", "0,2", "--dimension", "4"]);
+    let main = solved
+        .lines()
+        .find(|line| line.starts_with("{0,2} "))
+        .unwrap();
+    assert_eq!(numbers(main), [12, 9, 5, 3, 3]);
+    assert_eq!(good(&["basis", "0,0", "--products"]).lines().count(), 3);
+    assert_eq!(
+        good(&["basis", "0,0", "--stage", "slots"]).lines().count(),
+        3
+    );
+    assert_eq!(good(&["reduce", "Ric(a,b;a,b)"]), "1/2 R(a,b,a,b;c,c)\n");
+    assert_eq!(good(&["reduce", "0"]), "0\n");
+    let (left, right) = ("Ric(a,b) S(;a,b)", "Ric(a,b) S(;b,a)");
+    assert!(good(&["compare", left, right]).starts_with("equal"));
+    assert!(good(&["compare", left, "0"]).starts_with("different"));
+    // Exact commutators know the terms that graded ones leave out.
+    let (left, right) = ("Ric(a,b) Ric(a,c;b,c)", "Ric(a,b) Ric(a,c;c,b)");
+    assert!(good(&["compare", left, right, "--graded"]).starts_with("equal"));
+    assert!(good(&["compare", left, right]).starts_with("different"));
+    for bad in [
+        &[][..],
+        &["table"],
+        &["table", "18446744073709551616"],
+        &["table", "18446744073709551615"],
+        &["count"],
+        &["solve", "1"],
+        &["solve", "28"],
+        &["solve", "0,0", "--dimension"],
+        &["solve", "0,0", "--dimension", "0"],
+        &["solve", "0,0", "--dimension", "-1"],
+        &["solve", "0,0", "--exhaustive"],
+        &["solve", "0,0", "--fast"],
+        &["basis", "0,0", "--stage", "dimension"],
+        &["basis", "0,0", "--stage", "last"],
+        &["reduce", "R(a,b)"],
+        &["compare", "S"],
+    ] {
+        let (success, output, error) = run(bad);
+        assert!(!success && output.is_empty(), "{bad:?}");
+        assert!(error.starts_with("canon-invar: "), "{bad:?}: {error}");
+    }
+}
+
+#[test]
+fn exported_files_agree_with_the_library() {
+    let directory = Path::new(env!("CARGO_TARGET_TMPDIR")).join("invar-export");
+    let path = directory.to_str().unwrap();
+    let (success, _, error) = run(&["export", "1,1", path, "--dimension", "4"]);
+    assert!(success, "{error}");
+    let file = |name| std::fs::read_to_string(directory.join(name)).unwrap();
+    let reduction = Reduction::new(&[case("1,1")], options(Some(4))).unwrap();
+    let hierarchy = reduction.hierarchy();
+    let columns: Vec<Expression> = file("columns").lines().map(read).collect();
+    assert_eq!(columns.len(), hierarchy.columns().len());
+    for (expression, column) in columns.iter().zip(hierarchy.columns()) {
+        assert_eq!(
+            expression.terms().next().unwrap(),
+            (column, &Rational::from(1))
+        );
+    }
+    let sources: Vec<Source> = file("sources")
+        .lines()
+        .map(|s| s.parse().unwrap())
+        .collect();
+    assert!(
+        sources
+            .iter()
+            .eq(hierarchy.rows().iter().map(|row| &row.source))
+    );
+    let system = read_system(file("system").as_bytes()).unwrap();
+    assert_eq!(system, *reduction.system());
+    let proof = read_certificate(file("proof").as_bytes()).unwrap();
+    assert_eq!(verify(&system, &proof).unwrap().len(), 4);
+    // The proof does not fit a system with another coefficient.
+    let mut changed = read_system(file("system").replacen("-1", "-2", 1).as_bytes()).unwrap();
+    assert_ne!(changed, system);
+    assert!(verify(&changed, &proof).is_err());
+    changed = system;
+    assert!(verify(&changed, &proof).is_ok());
 }

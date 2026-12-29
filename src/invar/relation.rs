@@ -70,21 +70,18 @@ pub struct Relation {
     terms: Vec<(Monomial, i64)>,
 }
 
-impl Relation {
-    /// Adds like terms and leaves out those that cancel.
-    fn new(mut terms: Vec<(Monomial, i64)>) -> Self {
-        terms.sort_by(|a, b| a.0.cmp(&b.0));
-        let mut out: Vec<(Monomial, i64)> = Vec::with_capacity(terms.len());
-        for (monomial, coefficient) in terms {
-            match out.last_mut() {
-                Some(last) if last.0 == monomial => last.1 += coefficient,
-                _ => out.push((monomial, coefficient)),
-            }
-        }
-        out.retain(|term| term.1 != 0);
-        Self { terms: out }
-    }
+/// Adds like terms, and leaves them in increasing order.
+fn collect(terms: &mut Vec<(Monomial, i64)>) {
+    terms.sort_by(|a, b| a.0.cmp(&b.0));
+    terms.dedup_by(|term, last| {
+        let same = term.0 == last.0;
+        last.1 += if same { term.1 } else { 0 };
+        same
+    });
+    terms.retain(|term| term.1 != 0);
+}
 
+impl Relation {
     /// Terms in increasing order of monomials, with nonzero coefficients.
     pub fn terms(&self) -> &[(Monomial, i64)] {
         &self.terms
@@ -121,7 +118,11 @@ impl fmt::Display for Relation {
 struct Sum<'a> {
     canoniser: &'a mut Canoniser,
     terms: Vec<(Monomial, i64)>,
+    // Number of terms at which to add like ones.
+    limit: usize,
 }
+
+const LIMIT: usize = 1 << 12;
 
 impl Sum<'_> {
     fn add(&mut self, factors: Vec<Vec<u8>>, alternating: Option<[u8; 4]>, coefficient: i64) {
@@ -132,6 +133,11 @@ impl Sum<'_> {
             Sign::Negative => -coefficient,
         };
         self.terms.push((result.monomial, coefficient));
+        // Many terms of an alternation agree. This bounds the memory.
+        if self.terms.len() >= self.limit {
+            collect(&mut self.terms);
+            self.limit = (2 * self.terms.len()).max(LIMIT);
+        }
     }
 }
 
@@ -141,8 +147,8 @@ impl Source {
     /// # Errors
     ///
     /// Fails if the word is not a contraction of this case with names in the
-    /// order of appearance, or the identity does not apply to it. A dimension identity needs a word
-    /// with two sets of `dimension + 1` marked slots.
+    /// order of appearance, or the identity does not apply to it. A dimension
+    /// identity needs a word with two sets of `dimension + 1` marked slots.
     pub fn new(identity: Identity, case: Case, word: &[u8]) -> Result<Self, Error> {
         let bad = |text: &str| Err(Error::Source(text.to_string()));
         if word.len() != case.slots() {
@@ -216,6 +222,10 @@ impl Source {
     ///
     /// Without `remainder`, commutators omit the terms with an additional
     /// curvature. Such a graded relation holds for leading terms only.
+    ///
+    /// A dimension identity in dimension `d` adds up to `(d + 1)!` terms. The
+    /// time grows accordingly, but the memory only with the number of distinct
+    /// scalars.
     pub fn relation(&self, remainder: bool) -> Relation {
         self.relation_with(remainder, &mut Canoniser::default())
     }
@@ -233,6 +243,7 @@ impl Source {
         let mut sum = Sum {
             canoniser,
             terms: Vec::new(),
+            limit: LIMIT,
         };
         match self.identity {
             Identity::Cyclic { factor } => {
@@ -255,7 +266,8 @@ impl Source {
                 alternate(&mut sum, &layout, &word, dimension + 1);
             }
         }
-        Relation::new(sum.terms)
+        collect(&mut sum.terms);
+        Relation { terms: sum.terms }
     }
 }
 
@@ -321,26 +333,64 @@ fn curvature_terms(
 }
 
 /// Contracts the two marked sets in all orders with alternating signs.
+///
+/// An exchange of two marks of one set in antisymmetric slots reverses the sign
+/// of the order and of the tensor. So these orders give equal terms, and one of
+/// them with a multiplicity stands for all.
 fn alternate(sum: &mut Sum<'_>, layout: &Layout, word: &[u8], size: usize) {
     let find =
         |letter: u8| -> Vec<usize> { (0..word.len()).filter(|&s| word[s] == letter).collect() };
-    let [left, right] = LETTERS.map(find);
+    let sets = LETTERS.map(|letter| {
+        let slots = find(letter);
+        // Runs of consecutive marks in antisymmetric slots.
+        let block = |slot: usize| {
+            let start = (0..layout.degree)
+                .rev()
+                .map(|i| usize::from(layout.starts[i]))
+                .find(|&start| start <= slot);
+            match start {
+                _ if slot >= layout.curvature_slots() => Some(word.len()),
+                Some(start) if slot < start + 4 => Some(start + (slot - start) / 2),
+                _ => None,
+            }
+        };
+        let blocks: Vec<Option<usize>> = slots.iter().map(|&s| block(s)).collect();
+        let joined = |i: &usize| blocks[*i].is_some() && blocks[*i] == blocks[i - 1];
+        let ascents: Vec<usize> = (1..size).filter(joined).collect();
+        let mut multiplicity = 1;
+        let mut run = 1;
+        for i in 1..size {
+            run = if ascents.contains(&i) { run + 1 } else { 1 };
+            multiplicity *= run;
+        }
+        (multiplicity, slots, ascents)
+    });
+    // The sign of an order is that of its inverse, so the sets can change roles.
+    let [a, b] = sets;
+    let ((multiplicity, left, ascents), (_, right, _)) = if a.0 >= b.0 { (a, b) } else { (b, a) };
     // Marked slots take names above all others.
     let mut order: Vec<usize> = (0..size).collect();
     let mut negative = false;
     loop {
-        let mut names = word.to_vec();
-        for i in 0..size {
-            names[left[i]] = 16 + i as u8;
-            names[right[order[i]]] = 16 + i as u8;
+        if ascents.iter().all(|&i| order[i - 1] < order[i]) {
+            let mut names = word.to_vec();
+            for i in 0..size {
+                names[left[i]] = 16 + i as u8;
+                names[right[order[i]]] = 16 + i as u8;
+            }
+            let factors = (0..layout.degree)
+                .map(|i| {
+                    names[usize::from(layout.starts[i])..usize::from(layout.starts[i + 1])].to_vec()
+                })
+                .collect();
+            let alternating = names[layout.curvature_slots()..].try_into().ok();
+            let coefficient = if negative {
+                -multiplicity
+            } else {
+                multiplicity
+            };
+            sum.add(factors, alternating, coefficient);
         }
-        let factors = (0..layout.degree)
-            .map(|i| {
-                names[usize::from(layout.starts[i])..usize::from(layout.starts[i + 1])].to_vec()
-            })
-            .collect();
-        let alternating = names[layout.curvature_slots()..].try_into().ok();
-        sum.add(factors, alternating, if negative { -1 } else { 1 });
         // Next permutation in lexicographic order, with its sign.
         let Some(i) = (1..size).rev().find(|&i| order[i - 1] < order[i]) else {
             return;
