@@ -16,30 +16,102 @@ open CycleSymmetry (Bij Size)
 
 variable {k n f m g : Nat} {D : Diagram k n f} {E : Diagram k m g}
 
-/-- Give each free flag a colour encoding both its index and original colour.
-Matched flags keep their colours. Their mates distinguish them from free ones. -/
-def Diagram.pin (D : Diagram k n f) : Diagram k n f :=
+namespace Diagram
+
+/-- The order on the boundary is inherited from the slots that are open. -/
+def legs (D : Diagram k n f) : List (Fin f) :=
+  (List.finRange f).filter fun i => D.mate i == none
+
+@[simp] theorem mem_legs {i : Fin f} : i ∈ D.legs ↔ D.mate i = none := by
+  simp [legs]
+
+theorem legs_nodup (D : Diagram k n f) : D.legs.Nodup :=
+  (List.nodup_finRange f).filter _
+
+/-- Zero-based rank in the ordered free list. Only used at open flags. -/
+def rank (D : Diagram k n f) (i : Fin f) : Nat := D.legs.idxOf i
+
+theorem rank_lt {i : Fin f} (h : D.mate i = none) : D.rank i < D.legs.length :=
+  List.idxOf_lt_length_iff.mpr (mem_legs.mpr h)
+
+theorem rank_bound {i : Fin f} (h : D.mate i = none) : D.rank i < f :=
+  Nat.lt_of_lt_of_le (rank_lt h)
+    (Nat.le_trans (List.length_filter_le _ (List.finRange f)) (Nat.le_of_eq List.length_finRange))
+
+/-- A boundary map on open occurrences can equally act on leg numbers. -/
+def numbering (D : Diagram k n f) : Bij {i // D.mate i = none} (Fin D.legs.length) where
+  toFun i := ⟨D.rank i.val, rank_lt i.property⟩
+  inv j := ⟨D.legs[j.val], mem_legs.mp (List.getElem_mem _)⟩
+  left i := Subtype.ext (List.getElem_idxOf (rank_lt i.property))
+  right j := Fin.ext (D.legs_nodup.idxOf_getElem _ _)
+
+/-- Encode the leg rank and original colour together. Matched flags keep
+their colours, and their mates distinguish them from free ones. -/
+def pin (D : Diagram k n f) : Diagram k n f :=
   { D with flagColour := fun i =>
-      if D.mate i = none then 1 + (i.val + f * D.flagColour i) else D.flagColour i }
+      if D.mate i = none then 1 + (D.rank i + f * D.flagColour i) else D.flagColour i }
+
+end Diagram
 
 private theorem flag_count (b : Bij (Fin f) (Fin g)) : f = g :=
   QuarticCheck.Size.unique (CycleSymmetry.Size.fin f)
     (CycleSymmetry.Size.via b (CycleSymmetry.Size.fin g))
 
-private theorem unpack {i : Fin f} {j : Fin g} {a b : Nat} (same : f = g)
-    (h : 1 + (i.val + f * a) = 1 + (j.val + g * b)) : i.val = j.val ∧ a = b := by
+private theorem unpack {i j a b : Nat} (hi : i < f) (hj : j < g) (same : f = g)
+    (h : 1 + (i + f * a) = 1 + (j + g * b)) : i = j ∧ a = b := by
   subst g
   have eq := Nat.add_left_cancel h
   have lo := congrArg (· % f) eq
-  simp only [Nat.add_mul_mod_self_left, Nat.mod_eq_of_lt i.isLt, Nat.mod_eq_of_lt j.isLt] at lo
+  simp only [Nat.add_mul_mod_self_left, Nat.mod_eq_of_lt hi, Nat.mod_eq_of_lt hj] at lo
   rw [lo] at eq
   exact ⟨lo, Nat.mul_left_cancel (by omega) (Nat.add_left_cancel eq)⟩
 
 namespace Transport
 
-/-- Pin every open index pointwise, independently of repeated colours. -/
+/-- The transport in the two presentations' free-leg numbering. -/
+def onLeg (t : Transport D E) : Bij (Fin D.legs.length) (Fin E.legs.length) :=
+  (D.numbering.symm.trans t.boundary).trans E.numbering
+
+theorem onLeg_apply (t : Transport D E) (i : Fin f) (hi : D.mate i = none) :
+    (t.onLeg (D.numbering ⟨i, hi⟩)).val = E.rank (t.flag i) := by
+  simp only [onLeg, Bij.trans, Bij.symm, D.numbering.left]
+  rfl
+
+theorem onLeg_eq_iff {t u : Transport D E} : t.onLeg = u.onLeg ↔ t.boundary = u.boundary := by
+  constructor
+  · intro h
+    apply Bij.ext
+    intro i
+    apply E.numbering.inj
+    have e := congrArg (fun b => b.toFun (D.numbering i)) h
+    simpa only [onLeg, Bij.trans, Bij.symm, D.numbering.left] using e
+  · intro h
+    rw [onLeg, onLeg, h]
+
+/-- The same leg number may belong to a different slot in another presentation. -/
 def FixesBoundary (t : Transport D E) : Prop :=
-  ∀ i, D.mate i = none → (t.flag i).val = i.val
+  ∀ i, D.mate i = none → E.rank (t.flag i) = D.rank i
+
+theorem fixesBoundary_iff_onLeg (t : Transport D E) :
+    t.FixesBoundary ↔ ∀ r, (t.onLeg r).val = r.val := by
+  constructor
+  · intro h r
+    obtain ⟨⟨i, hi⟩, rfl⟩ := (show ∃ i, D.numbering i = r from ⟨_, D.numbering.right r⟩)
+    rw [onLeg_apply, h i hi]
+    rfl
+  · intro h i hi
+    rw [← t.onLeg_apply i hi, h]
+    rfl
+
+/-- On one presentation rank preservation fixes the open slots pointwise. -/
+theorem fixesBoundary_iff (t : Transport D D) :
+    t.FixesBoundary ↔ ∀ i, D.mate i = none → t.flag i = i := by
+  constructor
+  · intro h i hi
+    have e : t.boundary ⟨i, hi⟩ = ⟨i, hi⟩ := D.numbering.inj (Fin.ext (h i hi))
+    exact congrArg Subtype.val e
+  · intro h i hi
+    rw [h i hi]
 
 def pin (t : Transport D E) (fix : t.FixesBoundary) : Transport D.pin E.pin where
   vertex := t.vertex
@@ -54,13 +126,14 @@ def pin (t : Transport D E) (fix : t.FixesBoundary) : Transport D.pin E.pin wher
   mate := t.mate
 
 private theorem pin_flags (u : Transport D.pin E.pin) (i : Fin f) :
-    D.flagColour i = E.flagColour (u.flag i) ∧ (D.mate i = none → (u.flag i).val = i.val) := by
+    D.flagColour i = E.flagColour (u.flag i) ∧ (D.mate i = none → E.rank (u.flag i) = D.rank i) := by
   have h := u.flags i
   have openEq : E.mate (u.flag i) = none ↔ D.mate i = none := u.open_iff i
   simp only [Diagram.pin, openEq] at h
   by_cases e : D.mate i = none
   · rw [ite_eq_left e, ite_eq_left e] at h
-    obtain ⟨idx, col⟩ := unpack (i := i) (j := u.flag i) (flag_count u.flag) h
+    obtain ⟨idx, col⟩ := unpack (Diagram.rank_bound e)
+      (Diagram.rank_bound (openEq.mpr e)) (flag_count u.flag) h
     exact ⟨col, fun _ => idx.symm⟩
   · rw [ite_eq_right e, ite_eq_right e] at h
     exact ⟨h, fun q => (e q).elim⟩
@@ -85,36 +158,38 @@ def pinBij (D : Diagram k n f) (E : Diagram k m g) :
   left _ := rfl
   right _ := rfl
 
+/-- The exact extra condition on a sparse isomorphism between pinned graphs. -/
 theorem pin_iso_iff {p : Nat → Nat} :
     Iso D.pin.graph E.pin.graph p ↔ Iso D.graph E.graph p ∧
-      ∀ i, D.mate i = none → p (n + i.val) = m + i.val := by
+      ∀ i j, D.mate i = none → p (n + i.val) = m + j.val → E.rank j = D.rank i := by
   rw [iso_iff, iso_iff]
   constructor
   · rintro ⟨u, h⟩
-    refine ⟨⟨u.unpin, h⟩, fun i e => ?_⟩
-    rw [← h _ (by omega), u.push_flag]
-    exact congrArg (m + ·) (u.unpin_fixes i e)
+    refine ⟨⟨u.unpin, h⟩, fun i j e image => ?_⟩
+    rw [← h _ (by omega), u.push_flag] at image
+    rw [← show u.flag i = j from Fin.ext (Nat.add_left_cancel image)]
+    exact u.unpin_fixes i e
   · rintro ⟨⟨t, h⟩, fixed⟩
     have fix : t.FixesBoundary := by
       intro i e
-      apply Nat.add_left_cancel (n := m)
-      rw [← t.push_flag, h _ (by omega), fixed i e]
+      exact fixed i _ e ((h _ (by omega)).symm.trans (t.push_flag i))
     exact ⟨t.pin fix, h⟩
 
 private theorem same_boundary (a t : Transport D D) :
     (t.trans a.symm).FixesBoundary ↔ t.boundary = a.boundary := by
+  rw [Transport.fixesBoundary_iff]
   constructor
   · intro h
     apply Bij.ext
     intro i
     apply Subtype.ext
     change t.flag i.val = a.flag i.val
-    have e : a.flag.inv (t.flag i.val) = i.val := Fin.ext (h _ i.property)
+    have e : a.flag.inv (t.flag i.val) = i.val := h _ i.property
     exact (a.flag.right _).symm.trans (congrArg a.flag.toFun e)
   · intro h i hi
     have e : t.flag i = a.flag i :=
       congrArg Subtype.val (congrArg (fun b => b.toFun ⟨i, hi⟩) h)
-    change (a.flag.inv (t.flag i)).val = i.val
+    change a.flag.inv (t.flag i) = i
     rw [e, a.flag.left]
 
 /-- Every realised boundary permutation has exactly the pinned group
