@@ -13,10 +13,11 @@ from tempfile import TemporaryDirectory
 from coset_replay import check_claim
 from roundtrip import Action, action_text, read_example, rejected, require, run
 
-# Legs on the two sides and pairs joined, for the cases of examples/gluing.rs.
-# All legs have the same type.
-CASES = {"forms": (8, 8, 8), "scalars": (3, 4, 2)}
-CLAIM = re.compile(rb"verified ([-+0]) (\[.*\]) \(group (\d+), stabiliser (\d+), (\d+) unsigned states\)\n")
+# Legs on the two sides, pairs joined, and factors and ports hidden on the two
+# sides, for the cases of examples/gluing.rs. All legs have the same type.
+CASES = {"forms": (8, 8, 8, 4 + 8, 4 + 8), "scalars": (3, 4, 2, 4 + 3, 2 + 4)}
+CLAIM = re.compile(
+    rb"verified ([-+0]) (\[.*\]) \(group (\d+), stabiliser (\d+), (\d+) unsigned states\)\n")
 
 
 def certify(case: str, producer: Path, checker: Path, action: Path, proof: Path) -> tuple:
@@ -25,9 +26,29 @@ def certify(case: str, producer: Path, checker: Path, action: Path, proof: Path)
     proof.write_bytes(result.stdout)
     result = run(case, checker, action, proof)
     claim = CLAIM.fullmatch(result.stdout)
-    require(result.returncode == 0 and claim is not None, f"{case}: expected acceptance, got {result}")
+    require(result.returncode == 0 and claim is not None,
+            f"{case}: expected acceptance, got {result}")
     sign, word, *orders = claim.groups()
     return sign, word, *map(int, orders)
+
+
+def check_layout(case: str, action: Action, sizes: tuple[int, ...]) -> None:
+    """Match the word and generators with Lean's `gluingWord` and `gluing`."""
+    left, right, pairs, hidden_left, hidden_right = sizes
+    legs = left + right
+    side = [s for i in range(max(left, right)) for s in (0, 1) if i < (left, right)[s]]
+    labels = side + [None] + [0] * hidden_left + [1] * hidden_right
+    require(len(action.word) == legs and action.alphabet == len(labels), f"{case}: wrong layout")
+    joined = [i for i, mate in enumerate(action.word) if mate != legs]
+    require(len(joined) == 2 * pairs and all(
+        action.word[action.word[i]] == i and side[action.word[i]] != side[i] for i in joined),
+        f"{case}: the word is not a matching of the two sides")
+    for g in action.generators:
+        moved = {labels[i] for i, image in enumerate(g.labels) if i != image}
+        require(all(g.labels[g.positions[i]] == i for i in range(legs))
+                and all(labels[i] == labels[image] for i, image in enumerate(g.labels))
+                and g.labels[legs] == legs and len(moved) <= 1,
+                f"{case}: a generator is not a symmetry of one side")
 
 
 def mutations(checker: Path, folder: Path) -> int:
@@ -94,12 +115,13 @@ def main() -> None:
             if gluings == "-":
                 pieces[case] = pieces.get(case, 1) * stabiliser
             else:
+                check_layout(name, read_example(folder / f"{name}.action"), CASES[case])
                 require(states == int(gluings), f"{name}: Lean counts {states} gluings")
                 require(group == pieces[case], f"{name}: the group of pairs has order {group}")
                 classes[case].append((word, states))
 
-        # Distinct certified words and sizes that add up leave no class out.
-        for case, (left, right, pairs) in CASES.items():
+        # Lean's `gluings_exhaust` shows that such a list leaves no class out.
+        for case, (left, right, pairs, *_) in CASES.items():
             words = {word for word, _ in classes[case]}
             require(len(words) == len(classes[case]), f"{case}: a class appears twice")
             total = comb(left, pairs) * comb(right, pairs) * factorial(pairs)
