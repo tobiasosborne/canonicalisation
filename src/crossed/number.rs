@@ -174,6 +174,9 @@ impl Number {
     }
 
     fn reduce(&mut self) {
+        if self.shift == 0 {
+            return;
+        }
         let zeros = self.coefficients.iter().filter(|&&c| c != 0);
         // Zero has no nonzero coefficient, so it receives shift zero.
         let spare = zeros.map(|c| c.trailing_zeros()).min();
@@ -256,8 +259,15 @@ impl Mul for Number {
 
     fn mul(self, other: Self) -> Self {
         let mut coefficients = [0_i128; 8];
-        for (i, &a) in self.coefficients.iter().enumerate().filter(|x| *x.1 != 0) {
+        for (i, &a) in self.coefficients.iter().enumerate() {
+            // Most entries have one or two nonzero coefficients.
+            if a == 0 {
+                continue;
+            }
             for (j, &b) in other.coefficients.iter().enumerate() {
+                if b == 0 {
+                    continue;
+                }
                 let term = a.checked_mul(b).expect(OVERFLOW);
                 let slot = &mut coefficients[(i + j) % 8];
                 let sum = if i + j < 8 {
@@ -278,8 +288,22 @@ impl Mul for Number {
 impl Mul<Phase> for Number {
     type Output = Self;
 
+    /// Rotates the coefficients. No product of coefficients is needed.
     fn mul(self, phase: Phase) -> Self {
-        self * Self::from(phase)
+        let turns = usize::from(phase.0);
+        let mut coefficients = [0; 8];
+        for (k, &c) in self.coefficients.iter().enumerate() {
+            let target = (k + turns) % 16;
+            coefficients[target % 8] = if target < 8 {
+                c
+            } else {
+                c.checked_neg().expect(OVERFLOW)
+            };
+        }
+        Self {
+            coefficients,
+            ..self
+        }
     }
 }
 

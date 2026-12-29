@@ -1,6 +1,6 @@
 //! Toric code defect theories and the order-two layer that relates them.
 
-use super::{CrossedData, CrossedError, CrossedFusion, Group, Number, Phase};
+use super::{CrossedData, CrossedError, CrossedFusion, CrossedModular, Group, Number, Phase};
 
 /// The vacuum of the toric code.
 pub const VACUUM: usize = 0;
@@ -155,6 +155,14 @@ pub fn toric_duality(signs: Signs) -> CrossedData {
     };
     CrossedData::new(duality_fusion(), f, r, u, |_, _, _| Phase::ONE)
         .expect("the published entries are small")
+}
+
+/// The duality theory with its quantum dimensions, 1 for anyons and sqrt(2) for defects.
+pub fn toric_duality_sectors(signs: Signs) -> CrossedModular {
+    let root = Number::sqrt_two_power(1);
+    let one = Number::ONE;
+    CrossedModular::new(toric_duality(signs), vec![one, one, one, one, root, root])
+        .expect("the defects have dimension sqrt(2)")
 }
 
 /// The vertex phases that reverse `s_e` in [`toric_duality`].
