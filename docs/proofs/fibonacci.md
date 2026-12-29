@@ -171,11 +171,13 @@ the pentagon for every $e$ with $e^2=0$. It is equivalent to $T_a$ only if $e=0$
 
 [Canon.FibonacciConjugate](../../lean/Canon/FibonacciConjugate.lean)
 
-**Claim** No assignment of natural numbers to $1,\tau$ respects the fusion rules.
+**Claim** No assignment of positive integers to $1,\tau$ respects the fusion rules.
 The space of $n+1$ copies of $\tau$ has dimension $f_n$ for total $1$ and
 $f_{n+1}$ for total $\tau$, with $f_0=0$, $f_1=1$ and $f_{n+2}=f_{n+1}+f_n$.
 
-**⟨1⟩1.** A fibre functor assigns to $\tau$ a dimension with $d^2=1+d$. For
+**⟨1⟩1.** Multiplication by the unit preserves the positive dimension of
+$\tau$, so the unit has dimension one. A fibre functor thus assigns to
+$\tau$ a dimension with $d^2=1+d$. For
 $d\le1$ the left side is too small, and $d\ge2$ gives $d^2\ge2d>1+d$
 (*no_dimension*, *no_character*). This applies to both species, since only the
 fusion rules enter.
@@ -262,8 +264,9 @@ $$
 
 and $R=1$ at the other vertices satisfies all thirty hexagons. Every consistent
 braided table with invertible unit symbols is gauge equivalent to exactly one of
-these. Without zero divisors the solutions are $z,z^2,z^3,z^4$. They are distinct
-if $5\ne0$. Replacing $z$ by $z^2$ exchanges the two classes of claim B.
+these. Given a root $z$ in a domain, all roots are among $z,z^2,z^3,z^4$.
+They are distinct if $5\ne0$. Replacing $z$ by $z^2$ sends the parameter
+$a$ of claim B to $-1-a$.
 
 **⟨1⟩1. Necessity.** Put $F$ in normal form. The equations with a unit leaf give
 $(R^{11}_1)^2=R^{11}_1$, $(R^{1\tau}_\tau)^2=R^{1\tau}_\tau$ and
@@ -360,11 +363,15 @@ $x_i\in x_{i-1}\tau$. The crossing $\sigma_i$ of strands $i,i+1$ changes only
 $x_i$. With $x=x_{i-1}$ and $w=x_{i+1}$ its matrix is
 
 $$
-B_{yy'}=\sum_fF^{x\tau\tau}_{w;yf}\,R^{\tau\tau}_f\,F^{x\tau\tau}_{w;fy'} .
+B_{yy'}=\sum_fF^{x\tau\tau}_{w;yf}\,R^{\tau\tau}_f\,
+          \bigl[(F^{x\tau\tau}_w)^{-1}\bigr]_{fy'} .
 $$
 
-Each block of $T_a$ is its own inverse, so this is $FRF^{-1}$. Matrices act on
-row vectors, and a word is a product in written order.
+The inverse has right channels as rows and left channels as columns.
+Each numerical block of $T_a$ is its own inverse, although the labels
+can differ. For instance, for $x=w=1$ the left channel is $\tau$ and
+the right channel is $1$. Matrices act on row vectors, and a word is a
+product in written order.
 
 **Claim** For every $n$ these matrices satisfy the braid relations. The matrix
 for $z^4$ is the inverse, and $\sigma_i-z^3\sigma_i^{-1}=z^2-z$.
@@ -526,8 +533,10 @@ the uniqueness of the Jones polynomial in I.
 - The classification concerns skeletal tables for one fusion ring. Over
   $\mathbb C$ it agrees with
   [Ostrik's classification of rank two](https://arxiv.org/abs/math/0203255).
-- Rust numbers have 128-bit numerators and denominators. Overflow is an error and
-  leaves the question open. It never gives a wrong answer.
+- Rust numbers have 128-bit numerators and denominators. Overflow in a checked
+  calculation leaves the question open. Use `try_conjugate` for potentially
+  large coefficients. The low-level `conjugate` convenience method can panic
+  when the conjugate is outside this range.
 - The number of paths grows like $\varphi^n$. Matrices are dense, so
   `braid_matrix`, `closure` and `jones` need a path budget.
   [Path budgets](fibonacci-limits.md) are proved and tested separately. The Lean
@@ -544,11 +553,10 @@ the uniqueness of the Jones polynomial in I.
 
 ```sh
 cargo run --locked --example fibonacci
-cargo test --locked --test fibonacci --test fibonacci_boundaries
+cargo test --locked --test fibonacci --test fibonacci_boundaries --test fibonacci_projective
 cargo run --quiet --locked --example fibonacci -- --tables \
   | python3 tests/fibonacci_oracle.py
-cd lean && lake build Canon.FibonacciMarkov Canon.FibonacciOrder \
-  Canon.FibonacciModular
+cd lean && lake build Canon.FibonacciProjective Canon.FusionBudget
 ```
 
 `make check` adds the axiom audit and the replay by `leanchecker`.

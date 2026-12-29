@@ -21,8 +21,9 @@ cargo run --locked --example fibonacci
 
 ## Two solutions from one equation
 
-Three particles can be fused from the left or from the right. The change of basis
-is a two by two matrix, and consistency fixes it up to a rescaling of basis vectors:
+Three particles can be fused from the left or from the right. At total charge
+$\tau$ the two fusion paths give a two by two change of basis. After rescaling
+the basis vectors, consistency reduces to one equation.
 
 $$
 F=\begin{pmatrix}a&1\\a&-a\end{pmatrix},\qquad a^2+a=1 .
@@ -38,10 +39,11 @@ Two operations look similar here, and the difference matters.
 - **Galois conjugation** sends $\sqrt5$ to $-\sqrt5$ in every entry. It turns one
   solution into the other.
 
-Algebra cannot tell the two theories apart, since every equation with rational
-coefficients holds in both or in neither. Positivity can. Fibonacci has basis
-vectors of positive length that make $F$ an isometry. In Yang–Lee an entry of any
-such matrix would have to be larger than one.
+The two normal forms satisfy the same polynomial equations over the rationals,
+yet their gauge invariants differ. In the Fibonacci case one can assign
+positive lengths to the basis vectors so that $F$ is an isometry. In the
+Yang–Lee case an orthonormal basis would require a matrix entry of magnitude
+$\varphi>1$, impossible for a unitary matrix.
 
 ```rust
 use canonicalisation::fibonacci::metric::{Positivity, positivity};
@@ -83,9 +85,9 @@ Rows 1 and 4 are mirror images, as are rows 2 and 3.
 
 ## Knots
 
-Close a braid of $\tau$ particles into a link and take the trace. After a correction
-for twisting, the result depends only on the link. It is the Jones polynomial at
-$t=z$.
+Close a braid of $\tau$ particles into a link. Weight each total-charge trace
+by its quantum dimension and correct for the writhe. Dividing by the unknot
+value $d_\tau$ gives the Jones polynomial at $t=z$ with $\sqrt t=z^3$.
 
 ```rust
 use canonicalisation::fibonacci::{BraidWord, links::jones};
@@ -101,14 +103,16 @@ assert_eq!(jones(&figure_eight.mirror(), 1, budget)?, Some(value));
 # Ok::<(), canonicalisation::fibonacci::FibonacciError>(())
 ```
 
-The work grows with the number of fusion paths, about $1.618^n$ for $n$ strands. The
-last argument caps it. A request beyond the cap returns an error.
+The number of fusion paths grows like $\varphi^n$ for $n$ strands. The last
+argument caps this number for each total charge. Going over the cap returns
+an error. A dense matrix needs one entry for each pair of paths.
 
 ## What conjugation is good for
 
-Does some power of the braid $\sigma_1\sigma_2^{-1}$ act trivially on three Fibonacci
-particles? Its matrix is unitary, so the traces of its powers stay between $-2$
-and $2$, and looking at them settles nothing. Conjugate them:
+Does any positive power of $\sigma_1\sigma_2^{-1}$ act trivially on three
+Fibonacci particles with total charge $\tau$? In an orthonormal basis this
+matrix is unitary with determinant one. Its power traces stay between $-2$
+and $2$. Conjugating these numbers in $\mathbb Q(\sqrt5)$ gives a useful test.
 
 | Power | Fibonacci | Yang–Lee |
 |---|---|---|
@@ -117,9 +121,12 @@ and $2$, and looking at them settles nothing. Conjugate them:
 | 5 | $34-20\varphi$ | $14+20\varphi$ |
 | 20 | $3336514-2062080\varphi$ | $1274434+2062080\varphi$ |
 
-The right column grows without bound, while the identity has trace 2. So no
-power is trivial in Yang–Lee. Conjugation respects products, and the same is true
-for Fibonacci.
+The right column starts above two and grows without bound, so the Yang–Lee
+matrix has infinite order. Conjugation preserves products and the identity,
+giving the same conclusion for Fibonacci. Even if a common scalar is
+unobservable, the powers remain [pairwise distinct](proofs/fibonacci-projective.md).
+Indeed a scalar power would have determinant one, so squaring it would
+give the identity.
 
 ## What has been proved
 
