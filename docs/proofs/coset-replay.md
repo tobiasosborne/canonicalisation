@@ -330,3 +330,27 @@ then identical (`lookup_build`). Lookup is used only on chain suffixes.
 passes the independent check, hence `CosetBound.lower` proves validity.
 Each edge list and each position list is finite. Cache construction
 shortens the chain. QED.
+
+## Shortcuts during Schreier sifting
+
+**Given** a valid chain for subgroup $H$ and a candidate $g$.
+**Claim.** [`ChainProof.strip_iff`](../../lean/Canon/ChainProof.lean)
+accepts exactly $g∈H$.
+
+**⟨1⟩1.** With no levels, validity gives triviality, and equality
+with identity decides membership. Otherwise induct on the valid suffix.
+
+> **⟨2⟩1.** If $g$ fixes the base it belongs to $H$ exactly when
+> it belongs to the suffix subgroup. Recur unchanged.
+>
+> **⟨2⟩2.** If no representative matches, transversality excludes $g$.
+> Otherwise strip the matched representative $r$. By
+> [`IsSubgroup.strip_iff`](chain.md), membership is equivalent to
+> $gr^{-1}$ belonging to the suffix. Accept identity immediately, and
+> apply induction to every other residue.
+
+**⟨1⟩2.** Both recursive cases shorten the chain. This proves the
+claim, so the corrections test in `layers_sound` can substitute
+`strip` for `sift` after establishing suffix validity. Applying
+`materialize` to the input generators and representative array
+preserves each element by `materialize_eq`. QED.

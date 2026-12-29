@@ -1,6 +1,7 @@
 """Check Rust coset-v1 claims in Lean and compare full finite subgroups independently."""
 
 from argparse import ArgumentParser
+from math import factorial
 from pathlib import Path
 from tempfile import TemporaryDirectory
 
@@ -185,6 +186,36 @@ def hand_cases(checker: Path, inp: Path, out: Path) -> tuple[int, int]:
     return len(positives), len(bad)
 
 
+def descending(n: int) -> Action:
+    """Full symmetric group by adjacent swaps, trivial unsigned stabiliser."""
+    identity = tuple(range(n))
+    generators = []
+    for i in range(n - 1):
+        p = list(identity)
+        p[i], p[i+1] = p[i+1], p[i]
+        generators.append(Generator(False, tuple(p), identity))
+    return Action(identity[::-1], n, tuple(generators))
+
+
+def structured(producer: Path, checker: Path, inp: Path, out: Path) -> None:
+    negative = ROOT / "examples/negative.action"
+    rejected("negative one below", run("negative", producer, negative, "2"),
+             b"canon-coset: ", b"node budget")
+    result = run("negative", producer, negative, "3")
+    require(result.returncode == 0, "negative exact budget")
+    accepted("negative exact", checker, read_example(negative), result.stdout.decode("ascii"), inp, out)
+    n = 20
+    inp.write_text(action_text(descending(n)), encoding="ascii")
+    result = run("descending", producer, inp, str(n*n))
+    require(result.returncode == 0 and not result.stderr, f"descending producer: {result}")
+    out.write_bytes(result.stdout)
+    expected = (f"verified + {list(range(n))} (group {factorial(n)}, stabiliser 1, "
+                f"{factorial(n)} unsigned states)\n").encode()
+    got = run("descending", checker, inp, out)
+    require(got.returncode == 0 and got.stdout == expected and not got.stderr, f"descending: {got}")
+    print(f"Passed exact-budget regression and S{n} replay ({len(result.stdout)} proof bytes).")
+
+
 def main() -> None:
     parser = ArgumentParser(description=__doc__)
     parser.add_argument("producer", nargs="?", type=Path, default=ROOT / "target/debug/canon-coset")
@@ -214,6 +245,7 @@ def main() -> None:
             require(failure.returncode == 1 and not failure.stdout, f"{case}: budget leak: {failure}")
         print(f"Passed {len(cases)} Rust to Lean coset checks, subgroup oracles, "
               "mutated signs and zero-budget failures.")
+        structured(args.producer, args.checker, inp, out)
 
 
 if __name__ == "__main__":
