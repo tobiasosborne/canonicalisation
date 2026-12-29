@@ -336,7 +336,9 @@ fn intern<'a>(all: &'a mut Classes, analysis: &OpenAnalysis) -> Result<&'a mut D
     let key = analysis.canonical().word().to_vec();
     Ok(match all.entry(key) {
         std::collections::btree_map::Entry::Occupied(e) => e.into_mut(),
-        std::collections::btree_map::Entry::Vacant(e) => e.insert(Diagram::from_analysis(analysis)?),
+        std::collections::btree_map::Entry::Vacant(e) => {
+            e.insert(Diagram::from_analysis(analysis)?)
+        }
     })
 }
 

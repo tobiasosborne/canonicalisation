@@ -2,13 +2,13 @@
 //! and every orbit of cuts, even for signed relabellings.
 use std::collections::{BTreeMap, BTreeSet};
 
-use canonicalisation::wick::{Contractions, assemble};
 use canonicalisation::network::{
     Exchange, NetworkError, Port, SlotGenerator, Wire,
     boundary::BoundarySign,
     glue::glue,
     open::{Boundary, OpenError, OpenKind, OpenNetwork, PortType},
 };
+use canonicalisation::wick::{Contractions, assemble};
 use canonicalisation::{Sign, quartic};
 
 const BUDGET: usize = 100_000;
