@@ -112,6 +112,49 @@ even. Halving all the parts of a surviving partition of ten gives an
 arbitrary partition of five, explaining the seven survivors. A connected
 wiring must have just one component, so only `[10]` is connected.
 
+## Check a full answer in Lean
+
+The [square input](../examples/square.wiring) puts the middle two ports
+out of order. Feed it to the Rust producer, then check the result against
+the original input.
+
+```sh
+make build
+target/debug/canon-paired examples/square.wiring > target/square.paired
+lean/.lake/build/bin/canon-check examples/square.wiring target/square.paired
+```
+
+```text
+verified - [0, 3, 2, 1] (parts [2], stabiliser 4, orbit 16)
+```
+
+The input format is `wiring-v1`, the number $n$ of pairs on **one**
+side, and $2n$ right ports. For this example the certificate is
+
+```text
+paired-v1
+parts 1 2
+result - 0 3 2 1
+positions 0 1 3 2
+labels 0 1 3 2
+stabiliser 4
+orbit 16
+```
+
+The first number after `parts` counts components. Each of the next
+three tables has $2n$ entries. `result` also gives the sign, with `0`
+for both signs. The final two integers use exact decimal notation. The
+[shared token grammar](protocol.md#encoding-and-failure) applies.
+The empty input is `wiring-v1 0`.
+
+The checker computes the cycle profile from the input. It verifies
+that both moves preserve pairs and that the actual transport reaches the
+specified normal form. It recomputes both orders and the full set of signs.
+It accepts other witnesses for the same answer. The Lean checker uses
+list operations and favours a small proof over fast access to large
+tables. The linear-space Rust traversal and the Lean replay have
+different cost profiles.
+
 ## Follow the proofs
 
 1. [Two matchings give alternating cycles](proofs/alternating.md).
@@ -119,13 +162,9 @@ wiring must have just one component, so only `[10]` is connected.
 3. [Symmetries of a collection of cycles determine order and sign](proofs/cycle-symmetry.md).
 4. [Partition enumeration and the twenty-port calculation](proofs/partitions.md).
 5. [Transporting the symmetry and sign calculations back to arbitrary wirings](proofs/paired.md).
-
-In Lean, [`Wiring.orbit_size` and `Partitions.orbitCount_sum`](../lean/Canon/WiringOrbit.lean)
-establish the orbit formula and factorial sum for every pair count.
-[`Successor.signatures_perm`](../lean/Canon/Successor.lean) connects the
-streaming enumeration to the independent recursive partition list.
-The [handoff](handoff.md) records how much of the result can be checked
-from raw port tables.
+6. [How many labelled wirings does a shape represent?](proofs/wiring-orbit.md)
+7. [Streaming signatures without gaps](proofs/successor.md).
+8. [A complete checker and certificate existence for every input](proofs/pair-check.md).
 
 The sign test concerns this particular action, with antisymmetry on the
 left and symmetry on the right. For other valences or local symmetry

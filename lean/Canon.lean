@@ -34,6 +34,7 @@ import Canon.OpenGlue
 import Canon.OrbitColors
 import Canon.Order
 import Canon.PairCheck
+import Canon.PairNormal
 import Canon.PairProtocol
 import Canon.PairVerify
 import Canon.Paired

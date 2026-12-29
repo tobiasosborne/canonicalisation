@@ -36,6 +36,9 @@ proofs were unfinished at the checkpoint.
 | Order and sign for a family of alternating cycles | [Cycle symmetries](cycle-symmetry.md) | [CycleSymmetry](../../lean/Canon/CycleSymmetry.lean) · `CycleSymmetry.family_order`, `family_parity`, `transported_odd_iff` |
 | Enumeration, survival counts and the $20!$ sum | [Counting partitions](partitions.md) | [Partitions](../../lean/Canon/Partitions.lean) · `Partitions.count_partitions_ten`, `count_surviving_ten`, `orbitCount_sum_ten` |
 | Stabiliser order and survival for arbitrary paired wirings | [Paired wirings](paired.md) | [Paired](../../lean/Canon/Paired.lean) · `Paired.paired_blocks_exact`, `survivors_ten`, `connected_survivors_ten` |
+| Orbit sizes, exact division and the factorial sum for all pair counts | [Fibres](wiring-orbit.md) | [WiringOrbit](../../lean/Canon/WiringOrbit.lean) · `Wiring.orbit_size`, `Partitions.orbitCount_mul_div`, `orbitCount_sum` |
+| Streaming partitions without omissions or repetitions | [Successor](successor.md) | [Successor](../../lean/Canon/Successor.lean) · `Successor.no_between`, `signatures_nodup`, `signatures_perm` |
+| Paired certificate acceptance, classification and existence | [Complete checker](pair-check.md) | [PairCheck](../../lean/Canon/PairCheck.lean) · `reaches_iff` · [PairVerify](../../lean/Canon/PairVerify.lean) · `verify_iff`, `images_iff` · [PairNormal](../../lean/Canon/PairNormal.lean) · `representative_exact`, `has_certificate` |
 | Torus equivalence and dual cycles | [Torus](torus.md) | [Torus](../../lean/Canon/Torus.lean) · `Echelon.classifies`, `Echelon.alternative` · [Elimination](../../lean/Canon/Elimination.lean) · `eliminate`, `echelon` · [Turn](../../lean/Canon/Turn.lean) · `roots`, `klein_classes` |
 | Twisted transporters and SPT classes | [Pointed](pointed.md) | [Pointed](../../lean/Canon/Pointed.lean) · `associativity_iff`, `Klein.classify`, `parity_obstruction` · [Bar](../../lean/Canon/Bar.lean) · `classify`, `classify₃`, `realise` |
 | Rust-to-Lean phase witnesses | [Replay](pointed.md#replay-rust-witnesses-in-lean) | [PhaseCheck](../../lean/Canon/PhaseCheck.lean) · `gauge_iff`, `excludes`, `complete` |
@@ -52,9 +55,6 @@ proofs were unfinished at the checkpoint.
 
 | Result | Lean module and entry points |
 |---|---|
-| Paired orbit sizes, exact division and the factorial sum for all pair counts | [WiringOrbit](../../lean/Canon/WiringOrbit.lean) · `Wiring.orbit_size`, `Partitions.orbitCount_mul_div`, `Partitions.orbitCount_sum` |
-| Streaming partitions without omissions or repetitions | [Successor](../../lean/Canon/Successor.lean) · `Successor.no_between`, `signatures_nodup`, `signatures_perm` |
-| Port table decoding, representative entries and possible signs | [PairCheck](../../lean/Canon/PairCheck.lean) · `PairCheck.readRaw_iff`, `readBoundary_iff`, `representative_get`, `reaches_iff` |
 | Limb arithmetic and bounds on intermediate values | [Order](../../lean/Canon/Order.lean) · `Order.add_spec`, `mulWord_spec`, `product_spec`, `div_fits` |
 
 See the [handoff](../handoff.md) for the limits of these results.

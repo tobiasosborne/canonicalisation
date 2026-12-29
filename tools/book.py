@@ -55,6 +55,9 @@ PROOFS = {
     "cycle-symmetry.md": "Symmetries of alternating cycles",
     "partitions.md": "Counting partitions",
     "paired.md": "Stabilisers and surviving classes",
+    "wiring-orbit.md": "Counting labelled wirings",
+    "successor.md": "Streaming partitions",
+    "pair-check.md": "Complete paired verification",
 }
 
 
