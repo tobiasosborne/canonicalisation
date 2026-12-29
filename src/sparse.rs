@@ -5,11 +5,13 @@
 //! the adjacency matrix or the tensor word lexicographically.
 
 mod cfi;
+mod dimacs;
 mod ir;
 mod plane;
 mod product;
 
 use crate::order::Order;
+pub use dimacs::{parse_dimacs, write_labelling};
 use std::fmt;
 
 /// Invalid sparse graph or vertex map.
