@@ -11,6 +11,7 @@ pub mod network;
 pub mod order;
 pub mod paired;
 pub mod protocol;
+pub mod quartic;
 pub mod transport;
 
 use std::cmp::Ordering;
