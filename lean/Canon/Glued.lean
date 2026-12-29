@@ -1,1 +1,1 @@
-import Canon.Glued.Literal
+import Canon.Glued.Check
