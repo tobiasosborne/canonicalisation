@@ -1,6 +1,7 @@
 import Canon.Alternating
 import Canon.Bar
 import Canon.BuildChain
+import Canon.Category
 import Canon.Chain
 import Canon.Composition
 import Canon.Coset
@@ -10,6 +11,7 @@ import Canon.Elimination
 import Canon.Embedding
 import Canon.Existence
 import Canon.Fixed
+import Canon.FusionGauge
 import Canon.Ising
 import Canon.Network
 import Canon.Order
