@@ -6,6 +6,20 @@ use canonicalisation::crossed::{
     Phase, Shape, gauge,
 };
 
+#[test]
+fn zero_needs_no_denominator_alignment() {
+    let tiny = Number::new([1, 0, 0, 0, 0, 0, 0, 0], u32::MAX);
+    assert_eq!(Number::ZERO + tiny, tiny);
+    assert_eq!([tiny].into_iter().sum::<Number>(), tiny);
+}
+
+#[test]
+#[should_panic(expected = "exact number exceeds its fixed capacity")]
+fn conjugation_checks_negation_even_without_profile_overflow_checks() {
+    let value = Number::new([0, i128::MIN, 0, 0, 0, 0, 0, 0], 0);
+    let _ = value.conjugate();
+}
+
 /// Deterministic generator from splitmix64.
 struct Random(u64);
 

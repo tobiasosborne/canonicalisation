@@ -136,11 +136,21 @@ impl Number {
     }
 
     /// Returns the complex conjugate.
+    ///
+    /// # Panics
+    ///
+    /// Panics if negating a nonconstant coefficient exceeds `i128`.
     #[must_use]
     pub fn conjugate(self) -> Self {
         let c = self.coefficients;
         // zeta^-k = -zeta^(8 - k).
-        let coefficients = std::array::from_fn(|k| if k == 0 { c[0] } else { -c[8 - k] });
+        let coefficients = std::array::from_fn(|k| {
+            if k == 0 {
+                c[0]
+            } else {
+                c[8 - k].checked_neg().expect(OVERFLOW)
+            }
+        });
         Self {
             coefficients,
             ..self
@@ -164,7 +174,7 @@ impl Number {
             })
     }
 
-    /// Whether numerators and denominators have at most 16 bits.
+    /// Whether numerators and the denominator are at most `2^16` in magnitude.
     pub(super) fn is_small(&self) -> bool {
         self.shift <= 16
             && self
@@ -190,6 +200,9 @@ impl Number {
     }
 
     fn numerators_at(&self, shift: u32) -> [i128; 8] {
+        if *self == Self::ZERO {
+            return [0; 8];
+        }
         let scale = 1_i128
             .checked_shl(shift - self.shift)
             .filter(|&scale| scale > 0)
