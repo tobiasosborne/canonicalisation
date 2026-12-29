@@ -176,6 +176,14 @@ took 70.03 s wall, 86.12 s user, 0.09 s system and 24,580 KiB peak.
 These are individual measurements on a shared machine. Rust build and
 replay and the independent Lean checker perform different work.
 
+The release test `extreme_degree_twelve_blocks` opens two individual keys
+directly. The twelve disjoint double loops have a symmetry order above
+64 bits and just one surviving direction. Diagram 2,895,469 has trivial
+symmetry. Its ordinary solver selects all 4,096 words and expresses the
+product of the twelve third pairings as their sum. Each single third
+pairing is minus the sum of the first two, so this is a full-size test
+with a known answer.
+
 ```sh
 cargo test --locked --release --test quartic_index --test quartic_sparse
 cargo build --locked --release --example quartic --example quartic_index

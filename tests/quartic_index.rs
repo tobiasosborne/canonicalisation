@@ -134,3 +134,47 @@ fn sampling_cuts_off_exactly_the_incomplete_residue_block() {
         assert_eq!(sample_rank(m, u64::MAX), Some(m - 1));
     }
 }
+
+#[test]
+fn extreme_degree_twelve_blocks() {
+    // At twelve disjoint double loops the full flag stabiliser exceeds u64.
+    let loops = Key::from_bytes(&std::array::from_fn::<_, 12, _>(|i| 17 * i as u8))
+        .unwrap()
+        .topology();
+    assert_eq!(loops.components(), 12);
+    assert_eq!(loops.flag_order(), 8u128.pow(12) * 479_001_600);
+    assert!(loops.flag_order() > u128::from(u64::MAX));
+    assert_eq!(
+        loops.symmetry_factor().denominator as u128,
+        loops.flag_order()
+    );
+    assert_eq!(loops.curvature_dimension(), 1);
+    assert_eq!(loops.curvature_basis().ordinary_masks(), [4095]);
+
+    // Diagram 2,895,469 has no flag symmetry. Its 4,096 binary words
+    // are a tensor product basis before any graph action.
+    let key = Key::from_bytes(&[
+        0x12, 0x34, 0x23, 0x53, 0x67, 0x56, 0x87, 0x98, 0xaa, 0xb9, 0xba, 0xbb,
+    ])
+    .unwrap();
+    let graph = key.topology();
+    assert_eq!(graph.flag_order(), 1);
+    assert!(graph.flag_generators().is_empty());
+    assert_eq!(graph.curvature_dimension(), 4096);
+    let b = graph.curvature_basis();
+    assert_eq!(b.dimension(), 4096);
+    assert!(Position { key, local: 4095 }.resolve().is_some());
+    assert!(Position { key, local: 4096 }.resolve().is_none());
+    if !cfg!(debug_assertions) {
+        let ordinary = b.ordinary_basis();
+        assert!(ordinary.masks().iter().copied().eq(0..4096));
+        // At every vertex e₂ = −e₀ − e₁, and the twelve minus signs cancel.
+        let coefficients = ordinary.coordinates(&[2; 12]).unwrap().unwrap();
+        assert_eq!(coefficients.len(), 4096);
+        assert!(
+            coefficients
+                .iter()
+                .all(|q| q.numerator == 1 && q.denominator == 1)
+        );
+    }
+}
