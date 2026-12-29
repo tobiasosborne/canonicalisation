@@ -35,7 +35,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
     let mut result = Ok(());
     let mut count = 0usize;
     let mut connected = 0usize;
-    let mut mass = 0;
+    let mut labelled = 0;
     let mut dimension = 0usize;
     let mut connected_dimension = 0usize;
     visit(n, |g| {
@@ -44,7 +44,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
         }
         count += 1;
         connected += usize::from(g.components() == 1);
-        mass += g.orbit_size();
+        labelled += g.orbit_size();
         if command == "scalar" {
             return;
         }
@@ -71,11 +71,11 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
         }
     })?;
     result?;
-    assert_eq!(mass, (1..4 * n as u128).step_by(2).product());
+    assert_eq!(labelled, (1..4 * n as u128).step_by(2).product());
     if command == "scalar" || command == "atlas" {
         writeln!(
             output,
-            "degree {n}  scalar {count}  connected {connected}  mass {mass}"
+            "degree {n}  scalar {count}  connected {connected}  labelled {labelled}"
         )?;
         if command == "atlas" {
             writeln!(

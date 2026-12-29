@@ -26,13 +26,13 @@ fn rejects_bad_inputs() {
 }
 
 #[test]
-fn atlas_mass_and_transport() {
+fn atlas_labelled_and_transport() {
     for (n, expected) in [1, 1, 3, 7, 20, 56, 187, 654, 2705].into_iter().enumerate() {
         let mut keys = HashSet::new();
-        let mut mass = 0;
+        let mut labelled = 0;
         visit(n, |g| {
             assert!(keys.insert(triangle(g)));
-            mass += g.orbit_size();
+            labelled += g.orbit_size();
             let mates = g.mates();
             for p in g.flag_generators() {
                 check_transport(&mates, &mates, &p);
@@ -49,7 +49,7 @@ fn atlas_mass_and_transport() {
         })
         .unwrap();
         assert_eq!(keys.len(), expected);
-        assert_eq!(mass, (1..4 * n as u128).step_by(2).product());
+        assert_eq!(labelled, (1..4 * n as u128).step_by(2).product());
     }
 }
 
