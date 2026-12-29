@@ -61,6 +61,8 @@ fusion-check:
 	@mkdir -p "$(CARGO_TARGET_DIR)/demo"
 	cargo run --quiet --locked --example fusion -- --tables > "$(CARGO_TARGET_DIR)/demo/fusion.tables"
 	python3 tests/fusion_oracle.py < "$(CARGO_TARGET_DIR)/demo/fusion.tables"
+	cargo run --quiet --locked --example fibonacci -- --tables > "$(CARGO_TARGET_DIR)/demo/fibonacci.tables"
+	python3 tests/fibonacci_oracle.py < "$(CARGO_TARGET_DIR)/demo/fibonacci.tables"
 
 pointed-check: lean
 	python3 tests/pointed_replay.py
@@ -90,10 +92,16 @@ deep-check: check atlas-check tables-check
 # Compare the two bases with independent coverage and mass checks on the same rows.
 ATLAS_DEGREE ?= 7
 atlas-check:
-	cargo build --locked --release --example quartic
-	cd lean && lake build quartic-basis quartic-check
+	cargo build --locked --release --example quartic --example quartic_index
+	cd lean && lake build quartic-basis quartic-check quartic-compact quartic-ordinary quartic-index
 	python3 tests/quartic_basis.py "$(CARGO_TARGET_DIR)/release/examples/quartic" \
 		lean/.lake/build/bin/quartic-basis lean/.lake/build/bin/quartic-check "$(ATLAS_DEGREE)"
+	python3 tests/quartic_compact.py lean/.lake/build/bin/quartic-compact \
+		"$(CARGO_TARGET_DIR)/release/examples/quartic" --degree "$(ATLAS_DEGREE)"
+	python3 tests/quartic_ordinary.py lean/.lake/build/bin/quartic-ordinary \
+		"$(CARGO_TARGET_DIR)/release/examples/quartic" --degree "$(ATLAS_DEGREE)"
+	python3 tests/quartic_index.py "$(CARGO_TARGET_DIR)/release/examples/quartic_index" \
+		"$(CARGO_TARGET_DIR)/release/examples/quartic" lean/.lake/build/bin/quartic-index "$(ATLAS_DEGREE)"
 
 open-check: build
 	cargo build --locked --example gluing
