@@ -1,6 +1,6 @@
 name = "canonicalisation"
 version = "0.1.0"
-defaultTargets = ["Canon", "canon-check", "canon-reference", "canon-block-reference", "canon-gluing-check", "canon-power-check", "canon-defect-check", "canon-tensor-check", "canon-vector-check", "canon-components-check", "canon-qed-check", "canon-linear-check", "canon-sparse-check", "canon-lines-check", "canon-invar-check"]
+defaultTargets = ["Canon", "canon-check", "canon-reference", "canon-block-reference", "canon-gluing-check", "canon-power-check", "canon-defect-check", "canon-tensor-check", "canon-vector-check", "canon-components-check", "canon-qed-check", "canon-linear-check", "canon-sparse-check", "canon-lines-check", "canon-invar-check", "canon-primitive-check"]
 
 [leanOptions]
 autoImplicit = false
@@ -84,3 +84,7 @@ root = "LineMain"
 [[lean_exe]]
 name = "canon-invar-check"
 root = "CovariantMain"
+
+[[lean_exe]]
+name = "canon-primitive-check"
+root = "PrimitiveMain"

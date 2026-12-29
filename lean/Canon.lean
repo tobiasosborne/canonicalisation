@@ -71,6 +71,11 @@ import Canon.Partitions
 import Canon.PhaseCheck
 import Canon.Pointed
 import Canon.Power
+import Canon.Primitive
+import Canon.PrimitiveFlow
+import Canon.PrimitiveProducts
+import Canon.PrimitiveQuotient
+import Canon.PrimitiveTwist
 import Canon.ProduceCoset
 import Canon.Protocol
 import Canon.QEDBatch
