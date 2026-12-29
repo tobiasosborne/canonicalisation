@@ -1,68 +1,102 @@
-# Handoff · 28 December 2026
+# Handoff · 29 December 2026
 
-The last published checkpoint before recovery was `f45fd90`. This checkpoint
-collects the staged and unstaged work that survived the interruption.
-The [original tree](../archive/README.md) is unchanged. The active build
-uses Rust 1.85 or later and the [pinned Lean version](../lean/lean-toolchain).
+The code checkpoint is `b8bd9de` on `main`. Both final programmes have
+closed. The [original project](../archive/README.md) is unchanged. The
+active build uses Rust 1.85 or later and [Lean 4.37.1](../lean/lean-toolchain).
 
-## What can be checked today
+## What the library does
 
-**For a result that another process can verify, use the signed-word
-solver and `canon-check`.** The [file protocol](protocol.md) binds the
-certificate to the caller's action. The checker reconstructs the orbit,
-checks closure and verifies the minimum, sign and transport paths. The
-[network example](../examples/network.rs) exports the same input format.
-The scalar sunset has 192 signed states and six automorphisms. The group
-order and stabiliser returned by Rust are separate from that certificate.
+A canonical representative answers one question about a tensor or graph.
+The map to it and the symmetries that fix it answer several more. They
+tell us which changes of notation are allowed, whether a sign is forced,
+which attachments are distinct, and which linear combinations survive.
 
-**For two distinguished sides of unordered pairs, use the
-[paired interface](paired.md).** It produces a cycle normal form and can
-stream one signature per class. Ten pairs per side give 42 classes, seven
-survivors under left antisymmetry and one connected survivor. The 42 orbit
-sizes sum to $20!$. With twenty pairs per side the Rust example visits
-627 classes and checks their sum against $40!$. Lean proves the
-[classification and sign rule](proofs/paired.md) and the
-[orbit-size sum for every pair count](../lean/Canon/WiringOrbit.lean).
+The shared mathematics is [transport between representatives](proofs/skeleton.md)
+and [reduction of coefficient equations to stabilisers](proofs/coefficients.md).
+The implementations expose different interfaces and different levels of
+evidence. The [proof index](proofs/README.md) pairs each structured argument
+with the relevant Lean statements and their assumptions.
 
-**For the experimental branch-and-bound search, use
-[`coset::canonicalise`](../src/coset.rs).** Its budget counts visited
-cosets. The default word solver counts distinct signed states. Their
-budgets have different meanings. The coset result carries a permutation
-and stabiliser generators. The existing command-line checker accepts
-only the orbit format.
-
-## Where verification stops
-
-| Area | Checked in Lean | Open at the checkpoint |
+| Question | Entry point | Evidence and scope |
 |---|---|---|
-| Group representation | Faithful signed embedding, executable chain construction, membership and order | Correspondence with the optimised Rust chain builder |
-| Coset search | `Coset.verify_exact` proves soundness given a valid chain and a sound bound checker | Rust does not emit the Lean rows. The concrete Rust bound and completeness of certificate production are unproved |
-| Paired results | `PairCheck` decodes tables and proves representative entries and the signs possible for a given transport | No single acceptance function or CLI checks an entire Rust paired claim |
-| Exact arithmetic | Addition, multiplication, products and per-step width bounds | The full multi-limb division loop remains outside the proof |
+| Can I rewrite this tensor, or does it vanish? | [Written tensors](tensor.md), [cosets](coset.md), [paired wirings](paired.md) | The checked routes recover the allowed moves and signs. An odd stabiliser forces zero over the rationals. A surviving sign does not rule out a further linear identity. |
+| Can I build larger diagrams from smaller ones? | [Open networks](open-networks.md), [Wick assembly](wick.md) | Boundary groups retain the internal kernel. Lean checks coverage of marked gluing lists. Rust also restores symmetries across forgotten cuts and checks the resulting multiplicities. |
+| Can I work on a large graph? | [Sparse graphs](sparse.md), [public examples](frontier.md) | The sparse checker certifies the displayed paths, zero witnesses and a subgroup order lower bound. Global minimality and full group generation still depend on search hypotheses. |
+| Can I compare sums? | [Phase equations](coefficients.md), [rational quotients](linear.md) | One phase checker serves signed words, curvature modes and twisted centres. The linear checker verifies normal forms and separating assignments for the supplied equations. |
+| Can I decide equivalence of symmetry data? | [Pointed modules](proofs/pointed.md), [fusion](fusion.md), [Fibonacci](fibonacci.md), [crossed examples](proofs/crossed.md) | Fixed labelled actions have gauge witnesses or separating cycles. The non-invertible examples cover specified families and scalar fields. A fusion channel need not be a change of presentation. |
 
-The [proof index](proofs/README.md) separates the modules with written
-Lamport proofs from the six recovered modules whose standalone write-ups
-are still missing. Kernel checking covers Lean definitions and theorems.
-Parsing, compiled executables and equivalence to the Rust implementation
-remain separate testing boundaries. The [roadmap](plan.md) describes
-the wider project and its acceptance criteria.
+## Results worth reproducing
 
-## Reproduce the checkpoint
+**Quartic diagrams.** The [degree-12 atlas](quartic-index.md) has
+2,897,432 topologies and 309,771,466 curvature basis elements in stable
+dimension. Compiled Lean independently rebuilt the packed basis. It also
+accepted an [ordinary basis of individual contractions](measurements/atlas-join.md#a-second-basis-of-ordinary-contractions)
+of the same dimension. The [degree-100 tables](quartic-counts.md) count
+without constructing that catalogue. Their independent residue checks
+have a different scope from the small kernel evaluations.
 
-Run these commands from the repository root.
+**Curvature with derivatives.** The [marked calculation](proofs/covariant.md)
+regenerates 13,728 equations on 5,159 columns. The connected
+$\{0,1,3\}$ family goes from 3,099 to 1,387, 442, 53 and 42 dimensions.
+Keeping both coupled families and products gives 152 dimensions.
+Lean checks raw queries in the supplied presentation and the rank of
+the supplied sample matrix. The geometric conclusion assumes those
+samples lift to the stated rational metric evaluations. The
+[general generation argument](proofs/invar.md) is a paper proof.
+Counts and independence tests for products of dual scalars are in the
+tree. Explicit epsilon-product reductions and the full exact derivative
+calculation at order twelve remain open.
+
+**QED.** The [diagram guide](qed.md) specifies which legs are fixed and
+which cuts and fermion cycles are kept. Four-loop annihilation gives
+10,584 one-particle-irreducible diagrams before the Furry filter.
+Five-loop connected Bhabha scattering gives 1,162,266. The large-order
+series and the individually replayed catalogues are different computations.
+
+**Primitive massless quartics.** The [direct census](primitive-census.md)
+reached 82,698,184 completed primitive graphs at fifteen loops. The
+sixteen-loop run stopped after 18 of 64 parts. No total is claimed for
+that run. The [period move calculation](primitive.md) reaches twelve
+loops. Its combined class counts agree with the reference there. The
+split-only calculation finds 1, 3 and 13 additional reductions at ten,
+eleven and twelve loops respectively. The reason remains unresolved.
+Lean checks cuts and supplied transformation witnesses in the stated
+fragment. Neither the fast census nor the analytic period identities
+are fully formalised. No numerical integral evaluation is implied.
+
+**Structured computations.** The [vector path](measurements/vector-replay.md)
+handles a million slots. The [defect simulator](defects.md) handles
+a million defects within a projective state representation. Neither
+measurement predicts the cost of an arbitrary tensor expression.
+The [tensor](measurements/tensor.md) and [graph](measurements/sparse.md)
+measurements distinguish finding an answer from checking it.
+
+## Verification
+
+The integrated Rust suite passed 480 tests, including 37 documentation
+tests, on both the default toolchain and Rust 1.85. Eight opt-in tests
+were skipped in each default run. The Lean audit covered 20,861 declarations
+across 266 modules. The full derivative replay checked seven hierarchies,
+six commutator queries and fifteen rejection cases.
+
+Run the following commands from the repository root.
 
 ```sh
 make check
-cargo +1.85.0 test --locked
 make replay
-make demo
-cargo run --locked --example paired -- 20
+cargo +1.85.0 test --locked
+make invar-full-check
 make book
 ```
 
-The clean build audited 3,115 declarations across 30 Lean modules.
-Each signed-word producer passed 93 round trips with exact and
-insufficient budgets, plus three checker acceptances and 33 rejections.
-Rust 1.85 passed 60 unit and integration tests and one doctest.
-The [book](reading.md) is optional and requires Pandoc. Its local entry
-point is `target/book/index.html`.
+`make check` includes the primitive graph replay. `make replay` checks the
+Lean library and dependencies in a fresh kernel environment. The
+[reading edition](reading.md) is optional and requires Pandoc.
+The larger atlas files and external reference datasets are generated
+locally. Reproduction commands and file digests are linked above.
+
+The theorem statements concern typed inputs. A successful compiled
+replay checks a particular file subject to parsing, I/O and native
+execution. A proof of the checker does not verify the entire Rust
+producer. See the [verification boundary](proofs/README.md#scope-of-verification)
+before relying on a result.

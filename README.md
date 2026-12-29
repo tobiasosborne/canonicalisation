@@ -1,8 +1,14 @@
 # Canonicalisation
 
-Canonicalise signed words, tensor networks and paired wirings under their
-allowed symmetries. The default word solver returns the least image,
-the moves that take it there and a certificate for an independent checker.
+Canonicalise tensors, generate Feynman diagrams and reduce identities under
+the symmetries of a problem. The Rust library keeps witnesses and symmetry
+groups for later calculations. Lean checks the results described in the
+[proof index](docs/proofs/README.md).
+
+The [current handoff](docs/handoff.md) summarises the tested scope, including
+the [quartic atlas](docs/quartic-index.md), [curvature derivatives](docs/proofs/covariant.md),
+[QED](docs/qed.md), [primitive diagrams](docs/primitive.md) and
+[non-invertible symmetries](docs/fusion.md).
 
 [Run the example](#three-wires-two-answers) · [Rust API](src/lib.rs) ·
 [Networks](docs/networks.md) · [Paired wirings](docs/paired.md) · [Groups](docs/groups.md) ·
@@ -61,6 +67,8 @@ only their respective standard libraries.
 ```sh
 make demo
 ```
+
+Selected lines from the run follow.
 
 ```text
 sunset            verified + [0, 1, 2] (6 signed states)
@@ -121,8 +129,8 @@ transporter. Run `cargo doc --open --no-deps` for the full API.
 |---|---|---|
 | [`canonicalise`](src/lib.rs) | Least word, sign and generator paths within a signed-state budget | `canon-check` replays the orbit certificate |
 | [`analysis::analyse`](src/analysis.rs) | The same result plus the group and input stabiliser | The orbit certificate covers the word result |
-| [`coset::canonicalise`](src/coset.rs) | Least word, sign, transport and stabiliser by branch and bound within a node budget | Experimental Rust path. Its search trace is outside the file protocol |
-| [`paired::canonicalise`](src/paired.rs) | Cycle normal form and signed transport for two distinguished sides of pairs | Lean proves the classification. The Rust result has no end-to-end checker |
+| [`coset::certify`](src/coset.rs) | Least word, sign, transport and stabiliser by branch and bound within a node budget | [Compact replay](docs/coset.md) with `canon-check` verifies the result, including the stabiliser |
+| [`paired::canonicalise`](src/paired.rs) | Cycle normal form and signed transport for two distinguished sides of pairs | [Paired replay](docs/paired.md#check-a-full-answer-in-lean) with `canon-check` verifies the profile, moves, orders and signs |
 
 [The Lean reference solver](lean/Canon/Solve.lean)
 has proofs of success, invalid input and exhaustion. [The independent
