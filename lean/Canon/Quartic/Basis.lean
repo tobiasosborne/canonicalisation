@@ -1,5 +1,6 @@
 import Canon.Quartic.Forest
 import Canon.Quartic.Graph
+import Canon.Quartic.Transversal
 
 /-!
 Independent reconstruction of the Fourier action and checking of the
@@ -83,12 +84,16 @@ private def pairing (slots : Flags) (k : Nat) : Nat :=
   let z := if j == 0 then k else if j == k then 0 else 6 - k - j
   slots[z]! - 1
 
-def flagMove (p : Flags) : Move :=
-  let data := (List.range (p.size/4)).map fun i =>
+abbrev LocalData := List (Nat × Phase)
+
+def compile (p : Flags) : LocalData :=
+  (List.range (p.size/4)).map fun i =>
     let slots := (p.extract (4*i) (4*i+4)).map (· % 4)
     let a := pairing slots 1
     let b := pairing slots 2
     (p[4*i]! / 4, (decide ((a+1)%3 ≠ b), (⟨a%3, by omega⟩ : Fin 3)))
+
+def step (data : LocalData) : Move :=
   fun x => Id.run do
     let mut y := 0
     let mut phase : Phase := (false, 0)
@@ -145,8 +150,8 @@ def verifyBasis (n : Nat) (m : Matrix) (order : Nat) (claim : List Descriptor) :
   if !fourRegular n m then false else
   let ps := extensions n m n
   let mates := representative n m
-  let flags := kernel mates ++ ps.map (fun p => lift mates p.reverse.toArray)
-  let gs := flags.map flagMove
+  let flags := kernel mates ++ (representatives ps).map (fun p => lift mates p.toArray)
+  let gs := (flags.map compile).map step
   let size := 2^n
   let tags := discover gs size
   let t := fun i => tags[i]?.getD default
@@ -155,11 +160,11 @@ def verifyBasis (n : Nat) (m : Matrix) (order : Nat) (claim : List Descriptor) :
 
 def action (n : Nat) (m : Matrix) : List Flags :=
   let mates := representative n m
-  kernel mates ++ (extensions n m n).map (fun p => lift mates p.reverse.toArray)
+  kernel mates ++ (representatives (extensions n m n)).map (fun p => lift mates p.toArray)
 
 theorem verifyBasis_iff {n order : Nat} {m : Matrix} {claim : List Descriptor} :
     verifyBasis n m order claim ↔
-      let gs := (action n m).map flagMove
+      let gs := ((action n m).map compile).map step
       let t := fun i => (discover gs (2^n))[i]?.getD default
       fourRegular n m ∧ order = (extensions n m n).length * kernelOrder n m ∧
       (∀ p ∈ action n m, fixes (representative n m) p) ∧
