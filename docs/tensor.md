@@ -101,12 +101,20 @@ lean/.lake/build/bin/canon-tensor-check examples/zero.tensor target/zero.coset
 
 The last line prints `verified 0 32 2 3 0 1 1 4 0 2 1 3`. Lean reads the
 tensors itself, builds the action and replays the certificate. See
-[what it proves](proofs/tensor-replay.md). More inputs are
-[`scalars`](../examples/scalars.tensor), two equal odd scalars among even
-ones, [`petersen`](../examples/petersen.tensor), ten structure constants on a
-graph, and [`chern_simons`](../examples/chern_simons.tensor),
-$ε_{11}F_4F_4C_3$. The last needs five million nodes and half a minute in
-Lean.
+[what it proves](proofs/tensor-replay.md). To extract the checked
+representative, including for a cancelling product, use the following
+command. The sign is reported by the ordinary check above.
+
+```sh
+lean/.lake/build/bin/canon-tensor-check --canonical examples/zero.tensor target/zero.coset
+```
+
+Other examples include [two odd scalars among even ones](../examples/scalars.tensor),
+[ten structure constants on a graph](../examples/petersen.tensor), and
+[a contraction of two four-forms and one three-form](../examples/chern_simons.tensor)
+with an alternating tensor of rank eleven, $ε_{11}F_4F_4C_3$. The
+last example replayed in about half a minute with a production budget
+of one million nodes.
 
 | Call | Output |
 |---|---|

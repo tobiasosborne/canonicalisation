@@ -31,10 +31,10 @@ with answer $(u,d)$. This uses the same generators since they depend
 only on the frame.
 
 **⟨1⟩2.** Require $d=c$ and $t u=s$. By
-[`Tensor.Verified.transport_iff`](../../lean/Canon/TensorCheck.lean),
-these equalities are equivalent to a transport of sign $t$ between the
-two products. The check would fail for a change of sign alone, a zero
-disagreement, or a different orbit. QED.
+[`Tensor.Verified.written_iff`](../../lean/Canon/TensorSemantics.lean),
+these equalities are equivalent to a derivation of sign $t$ between
+the two written products, with $-1$ encoded as true. The check would
+fail for a change of sign alone, a zero disagreement, or a different orbit. QED.
 
 The 60 closed inputs use five seeded notations of each conventional
 benchmark with at most sixteen slots, including curvature, field,
