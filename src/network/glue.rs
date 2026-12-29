@@ -353,12 +353,12 @@ pub fn classify_gluings(
     let root = interface
         .canonicalise(&empty, node_budget)?
         .at_representative()?;
-    let mut level = BTreeMap::from([(root.word.clone(), root)]);
+    let mut level = BTreeMap::from([(root.0.word.clone(), root)]);
     for _ in 0..size {
         let mut next = BTreeMap::new();
         for matching in level.values() {
             for (a, b) in interface.extensions(matching, legs) {
-                let mut word = matching.word.clone();
+                let mut word = matching.0.word.clone();
                 word[a] = b;
                 let child = interface.canonicalise(&word, node_budget)?;
                 if let std::collections::btree_map::Entry::Vacant(slot) =
@@ -373,7 +373,7 @@ pub fn classify_gluings(
 
     let mut classes = Vec::with_capacity(level.len());
     let mut mass = Order::zero();
-    for (word, matching) in &level {
+    for (word, Representative(matching)) in &level {
         let class = interface.finish(word, matching)?;
         mass += &class.orbit_len;
         classes.push(class);
@@ -396,11 +396,15 @@ struct Matching {
     stabiliser_factors: Vec<usize>,
 }
 
+/// Extension is defined only for a stabiliser based at the stored word.
+/// A search result for a different source cannot be passed to it directly.
+struct Representative(Matching);
+
 impl Matching {
     /// Change the source to the stored representative before extending or
     /// lifting it. If f^t = c, then t⁻¹ g t fixes c for each g fixing f.
     /// Retaining the source stabiliser here may merge unrelated extensions.
-    fn at_representative(mut self) -> Result<Self, OpenError> {
+    fn at_representative(mut self) -> Result<Representative, OpenError> {
         let (l, r) = &self.transport;
         if !is_identity(l) || !is_identity(r) {
             let (il, ir) = (l.inverse(), r.inverse());
@@ -418,7 +422,7 @@ impl Matching {
                 self.word[a.images()[i]] == b.images().get(j).copied().unwrap_or(b.degree())
             })
         }));
-        Ok(self)
+        Ok(Representative(self))
     }
 }
 
@@ -620,7 +624,11 @@ impl<'a> Interface<'a> {
     /// When every leg must be joined, it is enough to extend at one left leg,
     /// because each completion joins that leg to something. The choice of leg
     /// affects only the number of intermediate classes.
-    fn extensions(&self, matching: &Matching, legs: Legs) -> Vec<(usize, usize)> {
+    fn extensions(
+        &self,
+        Representative(matching): &Representative,
+        legs: Legs,
+    ) -> Vec<(usize, usize)> {
         let (n, m) = (self.left_legs(), self.unmatched());
         let used: BTreeSet<_> = matching.word.iter().copied().collect();
         let open_left: Vec<_> = (0..n).filter(|&a| matching.word[a] == m).collect();
@@ -943,7 +951,7 @@ mod tests {
             stabiliser: vec![(swap(0, 1), swap(0, 2))],
             stabiliser_factors: vec![2],
         };
-        let normal = matching.at_representative().unwrap();
+        let Representative(normal) = matching.at_representative().unwrap();
         assert_eq!(normal.stabiliser, vec![(swap(0, 1), swap(0, 1))]);
         assert!(is_identity(&normal.transport.0) && is_identity(&normal.transport.1));
         assert_eq!(normal.stabiliser_factors, [2]);
