@@ -33,6 +33,8 @@ proofs were unfinished at the checkpoint.
 | Stabiliser order and survival for arbitrary paired wirings | [Paired wirings](paired.md) | [Paired](../../lean/Canon/Paired.lean) · `Paired.paired_blocks_exact`, `survivors_ten`, `connected_survivors_ten` |
 | Quartic graphs, rational curvature bases and ordinary reductions | [Quartic atlas](quartic.md) | [Quartic](../../lean/Canon/Quartic.lean) · `Quartic.extensions_exact`, `Quartic.Tensor.tensor_inverse`, `Quartic.normal_form`, `Quartic.reduction_exact`, `Quartic.verifyBasis_iff`, `Quartic.Ordinary.verify_exact`, `Quartic.Certificate.accepted` |
 | Character after imposing loop and parallel-edge symmetries | [Edge symmetries](quartic-character.md) | [Character](../../lean/Canon/Quartic/Character.lean) · `Character.transport`, `diagonal_invariants`, `cycle_trace` |
+| Complete quartic atlas, graph symmetry and global dimension | [Atlas checker](quartic-check.md) | [QuarticCheck](../../lean/Canon/QuarticCheck.lean) · `QuarticCheck.check_sound`, `QuarticCheck.Atlas.dimension`, `QuarticCheck.complete_sound` |
+| Quartic character averages, elimination and exact counts | [Quartic counts](quartic-counts.md) | [QuarticCounts](../../lean/Canon/QuarticCounts.lean) · `QuarticCounts.diagram_count`, `curvature_count`, `contraction_dimension` |
 
 ## Additional checked Lean results
 

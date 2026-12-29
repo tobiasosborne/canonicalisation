@@ -13,6 +13,11 @@ tensors. There are no free slots, derivatives, orientation tensors or
 dimension-specific identities. Each input flag belongs to exactly one
 pair. Dummy names play no role. An ordered quartet denotes $R_{abcd}$.
 
+For exact coefficients without building a basis, see [quartic
+counts](quartic-counts.md). For an independent check of every graph,
+symmetry order, block dimension and completeness of the atlas, see the
+[atlas checker](proofs/quartic-check.md).
+
 ## Start with a contraction
 
 ```sh
@@ -49,6 +54,7 @@ slots are read as $acdb$ instead of $abcd$. Vertex zero is the low bit.
 
 ```sh
 target/release/examples/quartic scalar 12
+target/release/examples/quartic character 12
 target/release/examples/quartic atlas 7
 target/release/examples/quartic export 7 > target/graphs
 target/release/examples/quartic basis 7 > target/bases
@@ -60,7 +66,10 @@ lean/.lake/build/bin/quartic-basis --ordinary 7 target/ordinary
 ```
 
 `scalar` streams only the topologies and accumulates their labelled
-orbit sizes. `atlas` also constructs each Fourier basis and reduction
+orbit sizes. `character` also computes dimensions by [averaging the
+remaining vertex symmetries](proofs/quartic-character.md) after imposing
+the loop and parallel-edge relations. This is the path used by `export`.
+`atlas` also constructs each Fourier basis and reduction
 table, then discards it before moving to the next graph. The three
 exports use decimal integers separated by spaces, one topology per line.
 
