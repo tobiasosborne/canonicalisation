@@ -187,6 +187,22 @@ lifts differ by the kernel generated in ⟨2⟩3. Thus lifted generators and
 chord vectors suffice. Multiply the quotient order by two per chord.
 QED.
 
+**Lean scope.** [`SparseCFI`](../../lean/Canon/SparseCFI.lean) treats the
+equations in ⟨1⟩5. Present the spanning tree in leaf-removal order
+(`Tree`) and the other links as a list of chords, with repetitions
+and loops allowed. The residual at a vertex is the XOR of its current
+port turns. `deposit_total` computes the initial sum of residuals from
+the twist differences. `run_total` shows that turning both ends of a
+link preserves that sum. In `tree_solution` the first vertex removed
+forces its parent-link bit, since the remaining links avoid it.
+Induction proves that the resulting sweep is the unique solution iff
+the residual sum is zero. `lifts_exact` characterises every assignment
+by its chord word and this sweep. `lifts_count` proves distinctness
+and the exact count, zero or $2^{|\mathrm{chords}|}$. This is a
+mathematical enumeration. Rust builds a basis without expanding it.
+Recognition, the port coordinates, equivariance of the quotient order
+and generation from the unit vectors use the paper arguments above.
+
 ## An incidence invariant
 
 **⟨1⟩1. Recognise two sides.** For the optional
@@ -226,9 +242,35 @@ independently of every choice of probes. Conjugation transports it under
 any isomorphism. Use these counts as extra initial marks in the general
 search. No generation assumption about elations enters the proof. QED.
 
+**Lean scope.** [`SparsePlane`](../../lean/Canon/SparsePlane.lean) starts
+from unique joins and meets and two points on each line. It proves
+⟨1⟩2–3 for each incident flag, including the use of arbitrary samples.
+
+> **⟨2⟩1.** `Elation.reconstruct` and `Elation.candidate` recover the
+> entire point map from one image. `Elation.sample` proves that comparing
+> intersections with the axis cannot discard a genuine map.
+>
+> **⟨2⟩2.** Even for an untested candidate, `projection` proves that
+> both lines used in the intersection are distinct, the resulting point
+> lies on the required ray off the axis, and reversing the projection
+> recovers the original point. Consequently the two-probe extension
+> really sends $A$ to $D$, preserves rays and fixes the axis.
+> `passes_iff` proves that the sampled, injective, line-preserving
+> candidates are precisely the images at $A$ of nonidentity elations.
+>
+> **⟨2⟩3.** `Mark.enumeration` replaces a duplicate-free list of passing
+> choices by a duplicate-free list of all the nonidentity maps.
+> `Iso.mark_invariant` uses conjugation along a colour-preserving
+> incidence isomorphism to prove equality of the two list lengths.
+> The two sides can use different probes and samples.
+
+The plane recognition counts, implementation of the tables and loops,
+and summation of these contributions over flags remain paper arguments.
+
 ## Evidence boundary
 
-These are paper proofs of the Rust algorithms. `Labelling::check_witnesses`
+The Lean results concern mathematical models. The connection to the Rust
+algorithms uses the arguments on this page. `Labelling::check_witnesses`
 rechecks the image, all generators and the subgroup order by a separate
 [stabiliser chain](chain.md). An automorphism subgroup of the stated
 order is a lower bound. Completeness and the choice of representative
