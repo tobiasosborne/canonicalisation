@@ -3,69 +3,14 @@
 //! `cargo run --release --example invar_replay -- 0,1,3 target/invar --four`
 //! writes the marked sources, exact equations and their proof separately.
 
-use canonicalisation::invar::{Case, Hierarchy, Identity, Options};
+use canonicalisation::invar::{Case, Hierarchy, Options};
 use canonicalisation::linear::{write_certificate, write_system};
 use std::error::Error;
 use std::fs::{File, create_dir_all};
-use std::io::{self, BufWriter, Write};
+use std::io::{BufWriter, Write};
 use std::path::PathBuf;
 
 const USAGE: &str = "usage: invar_replay ORDERS DIRECTORY [--products | --four]";
-
-fn write_word(out: &mut impl Write, factors: &[Vec<u8>]) -> io::Result<()> {
-    write!(out, " {}", factors.len())?;
-    for factor in factors {
-        write!(out, " {}", factor.len())?;
-        for name in factor {
-            write!(out, " {name}")?;
-        }
-    }
-    writeln!(out)
-}
-
-fn sources(h: &Hierarchy, out: &mut impl Write) -> io::Result<()> {
-    let stages = h.stages();
-    writeln!(out, "covariant-v1 {} {}", h.columns().len(), stages.len())?;
-    for column in h.columns() {
-        // A different connected component starts its dummy names at zero.
-        let mut factors = Vec::new();
-        let mut offset = 0;
-        for part in column.parts() {
-            for factor in part.contraction().factors() {
-                factors.push(factor.iter().map(|name| offset + name).collect());
-            }
-            offset += (part.case().slots() / 2) as u8;
-        }
-        write!(out, "column")?;
-        write_word(out, &factors)?;
-    }
-    for rows in stages {
-        writeln!(out, "stage {}", rows.len())?;
-        for row in rows {
-            let source = &row.source;
-            match source.identity() {
-                Identity::Cyclic { factor } => write!(out, "cyclic {factor}")?,
-                Identity::Bianchi { factor, first_pair } => {
-                    write!(out, "bianchi {factor} {}", u8::from(first_pair))?;
-                }
-                Identity::Commutator { factor, position } => {
-                    write!(out, "commute {factor} {position}")?;
-                }
-                Identity::Dimension { dimension } => write!(out, "dimension {dimension}")?,
-            }
-            let word = source.word();
-            let mut rest = word.as_slice();
-            let mut factors = Vec::new();
-            for &k in source.case().orders() {
-                let (factor, tail) = rest.split_at(4 + usize::from(k));
-                factors.push(factor.to_vec());
-                rest = tail;
-            }
-            write_word(out, &factors)?;
-        }
-    }
-    out.flush()
-}
 
 fn main() -> Result<(), Box<dyn Error>> {
     let args: Vec<_> = std::env::args().skip(1).collect();
@@ -92,7 +37,9 @@ fn main() -> Result<(), Box<dyn Error>> {
     let base = PathBuf::from(directory);
     create_dir_all(&base)?;
     let file = |name| File::create(base.join(name)).map(BufWriter::new);
-    sources(&h, &mut file("sources")?)?;
+    let mut sources = file("sources")?;
+    h.write_marked(&mut sources)?;
+    sources.flush()?;
     let mut equations = file("equations")?;
     write_system(&mut equations, &system)?;
     equations.flush()?;

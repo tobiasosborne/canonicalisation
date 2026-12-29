@@ -98,8 +98,10 @@ Checking it is much easier than solving.
 
 Counting dimensions then gives everything else. The [proof](proofs/linear-native.md)
 has the details and covers the solver as well. `verify` performs both steps
-in Rust. [The Lean checker](../lean/Canon/Linear/Check.lean) does the same
-independently, with a theorem about what acceptance means.
+in Rust. [The Lean checker](../lean/Canon/Linear/Check.lean) works independently.
+Its [acceptance theorem](proofs/linear.md) also connects the decision
+to the original terms before transport. For an example that starts with
+raw tensor indices see [the commutator replay](proofs/covariant.md).
 
 ```sh
 cargo run --release --example linear_bench -- --write schouten 5 > target/s.linear
@@ -206,7 +208,7 @@ solve and 0.06 s to check. 945,945 equations on 135,135 columns took 7.9 s and
 1.5 GB. Lean replays the smaller proof in a few seconds. See
 [the measurements](measurements/linear.md).
 
-- **Fill** decides, not the number of equations. Local identities stay
+- **Fill** can dominate the cost. Local identities stay
   sparse. Random equations between arbitrary columns do not, and their
   normal forms are long.
 - **Long coefficients** cost one more modular elimination per 62 bits, on

@@ -287,6 +287,11 @@ impl Hierarchy {
         Row { source, terms }
     }
 
+    /// The choices used to construct the columns and equations.
+    pub fn options(&self) -> Options {
+        self.options
+    }
+
     /// All cases, in increasing order.
     pub fn cases(&self) -> &[Case] {
         &self.cases

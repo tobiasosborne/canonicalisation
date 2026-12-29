@@ -161,6 +161,9 @@ def queries(commands, checker, files, labels):
     rust = checked(native, "reduce", system, vectors)
     require(rust.split() == checked(lean, "reduce", system, proof, vectors).split(),
             "unequal normal forms")
+    fixture = Path(__file__).resolve().parents[1] / "examples" / "covariant.queries"
+    require(checked(checker, "reduce", *files, fixture).splitlines()[1:] ==
+            [b"vector 0", b"vector 2 4 1 5 1"], "worked commutator example")
     require(checked(checker, "reduce", *files, raw).split() == rust.split(),
             "unequal normal forms for raw words")
     require(checked(checker, "check-answer", src, system, raw, answers)
