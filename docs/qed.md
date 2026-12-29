@@ -42,7 +42,11 @@ $k=L+f-1$ internal photons and $n=2k+p$ vertices.
 
 - The only equivalences rename internal vertices, preserving the port
   types and arrows. Closed paths have no chosen starting point. There is
-  no extra reflection or charge-conjugation quotient.
+  no extra reflection or charge-conjugation quotient. For example, on a
+  triangle with three distinct external photons, reversing the arrows
+  gives a second class. With one external photon and the other two
+  vertices joined by an internal photon, exchanging those two vertices
+  transports one orientation to the other.
 - Default `Filter::ALL` includes self-energies on external lines, tadpoles,
   odd fermion loops, loops of one vertex and parallel propagators.
   All diagrams are connected and have at least one interaction vertex.

@@ -716,3 +716,17 @@ fn altered_certificates_are_rejected() {
         Err(CertificateError::Input(GraphError::Empty))
     );
 }
+
+#[test]
+fn arrow_reversal_requires_a_transport_preserving_the_attachments() {
+    let directed = |photon: &[usize]| {
+        [[1, 2, 0], [2, 0, 1]].map(|next| canonicalise(&graph(&[], &next, photon)).unwrap())
+    };
+    // Three pinned photons forbid any nontrivial relabelling.
+    let [a, b] = directed(&[3, 4, 5]);
+    assert_eq!(a.transporter(&b), None);
+    // The pinned vertex stays put and the ends of the chord can swap.
+    let [a, b] = directed(&[3, 2, 1]);
+    assert_eq!(a.transporter(&b), Some(vec![0, 2, 1]));
+    assert_eq!(a.order, 1);
+}

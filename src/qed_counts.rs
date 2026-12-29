@@ -22,8 +22,9 @@
 //! A diagram with [`Boundary`] `f, p` has `f` incoming electrons, `f` outgoing
 //! electrons and `p` photons. All of these legs are distinguishable, so
 //! electron lines can join them in `f!` ways. Vertices have no names. Fermion
-//! edges are directed, and the two directions of a closed fermion loop with
-//! three or more vertices count separately. Diagrams with a loop of one vertex,
+//! edges are directed. A reversed loop represents the same diagram only
+//! if a vertex relabelling transports every directed edge and preserves the
+//! photon matching and external labels. Diagrams with a loop of one vertex,
 //! parallel edges and self-energy insertions are included.
 //!
 //! A connected diagram with an external leg has no symmetry that fixes its
