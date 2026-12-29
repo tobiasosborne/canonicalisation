@@ -357,7 +357,7 @@ def emit (A : RightAction K X) (ls : List (Level G P)) (x c : X) (u₀ : G)
     else []
   | .split | .prune _ => []
 
-private def checkRule (A : RightAction K X) (ls : List (Level G P))
+def checkRule (A : RightAction K X) (ls : List (Level G P))
     (checkBound : List G → X → X → Bool) (x c : X)
     (seen : List (Nat × G)) (i : Nat) (t : G) : Rule G X → Bool
   | .split =>
@@ -372,7 +372,7 @@ private def checkRule (A : RightAction K X) (ls : List (Level G P))
 
 /-- The table contains only earlier checked keys. No recursive lookup of a
 reference, even on a malformed or cyclic input. -/
-private def replay (B : RightAction K P) (A : RightAction K X) (ls : List (Level G P))
+def replay (B : RightAction K P) (A : RightAction K X) (ls : List (Level G P))
     (checkBound : List G → X → X → Bool) (x c : X) :
     List (Nat × G) → List (Row G X) → Option (List (Nat × G))
   | seen, [] => some seen
