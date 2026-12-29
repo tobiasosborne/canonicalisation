@@ -54,9 +54,17 @@ fn check_group(pair: &Pair, catalogue: &mut Catalogue, tag: &str) {
     let part = &pair.part;
     assert_eq!(part.legs(), leg_names(&pair.network).len(), "{tag}");
     assert_eq!(part.order(), analysis.order(), "{tag}: order");
-    assert_eq!(part.kernel_order(), analysis.kernel_order(), "{tag}: kernel");
+    assert_eq!(
+        part.kernel_order(),
+        analysis.kernel_order(),
+        "{tag}: kernel"
+    );
     assert_eq!(part.image_order(), analysis.image_order(), "{tag}: image");
-    assert_eq!(part.has_bare_sign(), analysis.has_bare_sign(), "{tag}: bare");
+    assert_eq!(
+        part.has_bare_sign(),
+        analysis.has_bare_sign(),
+        "{tag}: bare"
+    );
     assert_eq!(part.sign(), sign_of(&analysis), "{tag}: sign");
     let vanishing = part.sign() == PartSign::Vanishing;
     let mut generators = Vec::new();
@@ -65,10 +73,16 @@ fn check_group(pair: &Pair, catalogue: &mut Catalogue, tag: &str) {
         for &(leg, image) in &symmetry.legs {
             images[leg] = image;
         }
-        assert!(!(vanishing && symmetry.negative), "{tag}: a vanishing part has no signs");
+        assert!(
+            !(vanishing && symmetry.negative),
+            "{tag}: a vanishing part has no signs"
+        );
         let sign = lifted_sign(&analysis, &images);
         assert!(sign.is_some(), "{tag}: {symmetry:?} is not a symmetry");
-        assert!(vanishing || sign == Some(symmetry.negative), "{tag}: {symmetry:?}");
+        assert!(
+            vanishing || sign == Some(symmetry.negative),
+            "{tag}: {symmetry:?}"
+        );
         generators.push(Permutation::new(images).unwrap());
     }
     let group = StabilizerChain::build(part.legs(), &generators).unwrap();
@@ -100,7 +114,12 @@ fn check_classes(pairs: &[Pair], tag: &str) -> usize {
     let mut classes: Vec<(usize, CanonicalForm)> = Vec::new();
     for (index, pair) in pairs.iter().enumerate() {
         check_group(pair, &mut catalogue, tag);
-        let form = pair.network.clone().analyse(&mut catalogue, BUDGET).unwrap().form();
+        let form = pair
+            .network
+            .clone()
+            .analyse(&mut catalogue, BUDGET)
+            .unwrap()
+            .form();
         let mut known = None;
         for (first, other) in &classes {
             let same = pairs[*first].part.is_equivalent(&pair.part);
@@ -115,11 +134,19 @@ fn check_classes(pairs: &[Pair], tag: &str) -> usize {
         };
         let first = &pairs[first];
         let class = |part: &Part| -> Vec<_> {
-            (0..part.legs()).map(|leg| part.class_leg(leg).unwrap()).collect()
+            (0..part.legs())
+                .map(|leg| part.class_leg(leg).unwrap())
+                .collect()
         };
         let legs = legs_then(&class(&first.part), &inverse(&class(&pair.part)));
         let signs = [&first.part, &pair.part].map(Part::class_sign_is_negative);
-        check_map(&first.network, &pair.network, &legs, signs[0] ^ signs[1], tag);
+        check_map(
+            &first.network,
+            &pair.network,
+            &legs,
+            signs[0] ^ signs[1],
+            tag,
+        );
     }
     classes.len()
 }
@@ -127,8 +154,18 @@ fn check_classes(pairs: &[Pair], tag: &str) -> usize {
 /// Checks that a part written out equals the network built independently.
 fn check_expansion(composer: &Composer, pair: &Pair, tag: &str) {
     let (mut expanded, negative) = composer.expand(&pair.part, 1000).unwrap();
-    assert_eq!(leg_names(&expanded), (0..pair.part.legs()).collect::<Vec<_>>());
-    check_group(&Pair { part: pair.part.clone(), network: expanded.clone() }, &mut Catalogue::new(), tag);
+    assert_eq!(
+        leg_names(&expanded),
+        (0..pair.part.legs()).collect::<Vec<_>>()
+    );
+    check_group(
+        &Pair {
+            part: pair.part.clone(),
+            network: expanded.clone(),
+        },
+        &mut Catalogue::new(),
+        tag,
+    );
     // The two networks name their cuts differently.
     let mut network = pair.network.clone();
     expanded.forget_marks();
@@ -137,7 +174,12 @@ fn check_expansion(composer: &Composer, pair: &Pair, tag: &str) {
     check_map(&expanded, &network, &same, negative, tag);
 }
 
-fn leaves(random: &mut Random, composer: &mut Composer, factors: &[&str], count: usize) -> Vec<Pair> {
+fn leaves(
+    random: &mut Random,
+    composer: &mut Composer,
+    factors: &[&str],
+    count: usize,
+) -> Vec<Pair> {
     let mut pairs = Vec::new();
     for _ in 0..count {
         let joins = random.below(3);
@@ -154,19 +196,29 @@ fn random_join(random: &mut Random, composer: &mut Composer, left: &Pair, right:
     let names = [&left.network, &right.network].map(leg_names);
     let legs = [&left.network, &right.network].map(|network| {
         let kind = |port: Port| network.factor_kind(port.factor).unwrap().slots[port.slot].clone();
-        network.legs().map(|(_, port)| kind(port)).collect::<Vec<_>>()
+        network
+            .legs()
+            .map(|(_, port)| kind(port))
+            .collect::<Vec<_>>()
     });
     let mut free: Vec<_> = (0..legs[1].len()).collect();
     let mut pairs = Vec::new();
     for (leg, port_type) in legs[0].iter().enumerate() {
         random.shuffle(&mut free);
-        let mate = free.iter().position(|&mate| legs[1][mate] == port_type.dual());
+        let mate = free
+            .iter()
+            .position(|&mate| legs[1][mate] == port_type.dual());
         if let Some(mate) = mate.filter(|_| random.below(3) > 0) {
             pairs.push((leg, free.swap_remove(mate)));
         }
     }
-    let part = composer.join(&left.part, &right.part, &pairs, BUDGET).unwrap();
-    let named: Vec<_> = pairs.iter().map(|&(a, b)| (names[0][a], names[1][b])).collect();
+    let part = composer
+        .join(&left.part, &right.part, &pairs, BUDGET)
+        .unwrap();
+    let named: Vec<_> = pairs
+        .iter()
+        .map(|&(a, b)| (names[0][a], names[1][b]))
+        .collect();
     let network = Assembly::glue(&left.network, &right.network, &named).unwrap();
     Pair { part, network }
 }
@@ -174,13 +226,35 @@ fn random_join(random: &mut Random, composer: &mut Composer, left: &Pair, right:
 fn random_factors(random: &mut Random, count: usize) -> Vec<&'static str> {
     // Kinds with a bare sign are rare, since they hide all other signs.
     let names = [
-        "anti", "cyclic", "fermion", "oddpair", "riemann", "spin", "twist", "vector", "vectorodd",
-        "vertex", "named", "ghost", "scalar", "bare",
+        "anti",
+        "cyclic",
+        "fermion",
+        "oddpair",
+        "riemann",
+        "spin",
+        "twist",
+        "vector",
+        "vectorodd",
+        "vertex",
+        "named",
+        "ghost",
+        "scalar",
+        "bare",
     ];
-    let bound = if random.below(5) == 0 { names.len() } else { 11 };
+    let bound = if random.below(5) == 0 {
+        names.len()
+    } else {
+        11
+    };
     let first = names[random.below(bound)];
     (0..count)
-        .map(|_| if random.below(2) == 0 { first } else { names[random.below(bound)] })
+        .map(|_| {
+            if random.below(2) == 0 {
+                first
+            } else {
+                names[random.below(bound)]
+            }
+        })
         .collect()
 }
 
@@ -201,7 +275,9 @@ fn joins_of_parts_agree_with_the_marked_network() {
             equivalent += side.len() - check_classes(side, &tag);
         }
         // Two leaves, then a third one on either side.
-        let [first, second, third] = &sides[..] else { unreachable!() };
+        let [first, second, third] = &sides[..] else {
+            unreachable!()
+        };
         let mut joined = Vec::new();
         let mut nested = [Vec::new(), Vec::new()];
         for index in 0..12 {
@@ -244,7 +320,9 @@ fn hard_leaf(random: &mut Random, vertices: usize, legs: usize) -> Assembly {
     let mut ends: Vec<_> = (0..vertices).collect();
     random.shuffle(&mut ends);
     for pair in ends[legs..].chunks_exact(2) {
-        network.join(Port::new(pair[0], 2), Port::new(pair[1], 2)).unwrap();
+        network
+            .join(Port::new(pair[0], 2), Port::new(pair[1], 2))
+            .unwrap();
     }
     network
 }
@@ -254,7 +332,11 @@ fn changed_joins_never_search_the_parts_again() {
     let mut random = Random(0x5eed_0601);
     let mut composer = Composer::new();
     let parts: Vec<_> = (0..8)
-        .map(|_| composer.leaf(hard_leaf(&mut random, 40, 4), BUDGET).unwrap())
+        .map(|_| {
+            composer
+                .leaf(hard_leaf(&mut random, 40, 4), BUDGET)
+                .unwrap()
+        })
         .collect();
     let searched = composer.catalogue().stats().searched;
 
@@ -265,7 +347,9 @@ fn changed_joins_never_search_the_parts_again() {
             level = level
                 .chunks_exact(2)
                 .map(|pair| {
-                    composer.join(&pair[0], &pair[1], &[(0, 1), (3, 2)], BUDGET).unwrap()
+                    composer
+                        .join(&pair[0], &pair[1], &[(0, 1), (3, 2)], BUDGET)
+                        .unwrap()
                 })
                 .collect();
         }
@@ -279,7 +363,9 @@ fn changed_joins_never_search_the_parts_again() {
 
     // One new leaf changes the three joins above it.
     let mut changed = parts.clone();
-    changed[5] = composer.leaf(hard_leaf(&mut random, 40, 4), BUDGET).unwrap();
+    changed[5] = composer
+        .leaf(hard_leaf(&mut random, 40, 4), BUDGET)
+        .unwrap();
     let after = tree(&mut composer, &changed);
     assert_eq!(composer.stats().searched, 10);
     assert_eq!(composer.catalogue().stats().searched, searched + 1);
@@ -299,7 +385,9 @@ fn repeated_doubling_needs_one_search_for_each_level() {
     let mut part = composer.leaf(leaf, BUDGET).unwrap();
     // Contract the last pair of the left tensor with the first of the right.
     for level in 1..=60 {
-        part = composer.join(&part, &part, &[(2, 0), (3, 1)], BUDGET).unwrap();
+        part = composer
+            .join(&part, &part, &[(2, 0), (3, 1)], BUDGET)
+            .unwrap();
         assert_eq!(composer.stats().searched, level);
         assert_eq!(part.size(), [1 << level, 1 << level, 4 << level]);
         if level <= 8 {
@@ -328,8 +416,15 @@ fn invalid_joins_are_rejected() {
     };
     let pinned = composer.leaf(network("spin", Boundary::Pinned), BUDGET);
     assert!(matches!(pinned, Err(ComponentError::PinnedPart)));
-    let spin = composer.leaf(network("spin", Boundary::Free), BUDGET).unwrap();
-    for pairs in [&[(0, 0)][..], &[(0, 3)], &[(0, 1), (0, 1)], &[(0, 1), (2, 1)]] {
+    let spin = composer
+        .leaf(network("spin", Boundary::Free), BUDGET)
+        .unwrap();
+    for pairs in [
+        &[(0, 0)][..],
+        &[(0, 3)],
+        &[(0, 1), (0, 1)],
+        &[(0, 1), (2, 1)],
+    ] {
         let error = composer.join(&spin, &spin, pairs, BUDGET);
         assert!(matches!(error, Err(ComponentError::Open(_))), "{pairs:?}");
     }
