@@ -41,10 +41,10 @@ import Canon.FusionBudget
 import Canon.FusionGauge
 import Canon.FusionSpace
 import Canon.GaugeDescent
+import Canon.Inertia
 import Canon.InvariantMass
 import Canon.Ising
 import Canon.IsingClass
-import Canon.LineAction
 import Canon.LineProtocol
 import Canon.Linear.Protocol
 import Canon.Network

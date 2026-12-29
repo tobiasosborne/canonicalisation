@@ -120,6 +120,6 @@ equations after decoding. A producer's translation from a higher-level
 problem needs its own justification.
 
 [Mathematical proof](proofs/line-check.md) ·
-[Scalar quotients](proofs/lines.md) ·
+[Scalar quotients](proofs/lines.md) · [Twisted centres](proofs/inertia.md) ·
 [Rust API](../src/lines.rs) ·
 [Independent elimination tests](../tests/line_replay.py)
