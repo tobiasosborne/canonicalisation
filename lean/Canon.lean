@@ -100,6 +100,7 @@ import Canon.SharedSign
 import Canon.Skeleton
 import Canon.Solve
 import Canon.SparseCFI
+import Canon.SparseCoverage.Protocol
 import Canon.SparseIncidence
 import Canon.SparseOrder
 import Canon.SparsePlane
