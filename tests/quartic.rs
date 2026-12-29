@@ -203,3 +203,40 @@ fn ordinary_curvature_contractions() {
         }
     }
 }
+
+#[test]
+fn explicit_atlas_agrees_with_wick_and_class_sum() {
+    use canonicalisation::quartic_counts::{Vertex, count_by_classes, counts};
+    let limit = if cfg!(debug_assertions) { 7 } else { 9 };
+    let scalar = counts(&Vertex::SCALAR, limit).unwrap();
+    let riemann = counts(&Vertex::RIEMANN, limit).unwrap();
+    let weyl = counts(&Vertex::WEYL, limit).unwrap();
+    for n in 0..=limit {
+        let mut totals = [0u128; 3];
+        let mut connected = [0u128; 3];
+        visit(n, |g| {
+            let dimension = g.curvature_basis().dimension() as u128;
+            let traced = g.mates().iter().enumerate().any(|(i, &j)| i / 4 == j / 4);
+            let row = [1, dimension, if traced { 0 } else { dimension }];
+            for (i, x) in row.into_iter().enumerate() {
+                totals[i] += x;
+                if g.components() == 1 {
+                    connected[i] += x;
+                }
+            }
+        })
+        .unwrap();
+        for (i, (v, c)) in [
+            (Vertex::SCALAR, &scalar),
+            (Vertex::RIEMANN, &riemann),
+            (Vertex::WEYL, &weyl),
+        ]
+        .iter()
+        .enumerate()
+        {
+            assert_eq!(c.all()[n].to_u128(), Some(totals[i]));
+            assert_eq!(c.connected()[n].to_u128(), Some(connected[i]));
+            assert_eq!(count_by_classes(v, n), c.all()[n]);
+        }
+    }
+}

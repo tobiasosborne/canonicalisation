@@ -12,6 +12,7 @@ pub mod order;
 pub mod paired;
 pub mod protocol;
 pub mod quartic;
+pub mod quartic_counts;
 
 use std::cmp::Ordering;
 use std::collections::{HashSet, VecDeque};
