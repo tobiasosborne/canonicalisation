@@ -3,16 +3,30 @@
 //! A search node represents a transporter followed by the subgroup fixing
 //! all earlier base points. The search compares unsigned words. The chain
 //! includes two sign points so that it also retains sign-reversing fixers.
+//!
+//! Base points alternate between output positions and the labels that the
+//! least word has there. Symmetries of the input found along the way merge
+//! the branches they exchange, so repeated factors cost one branch each.
+//!
+//! [`canonicalise`] returns the answer. [`certify`] also returns evidence
+//! that can be replayed without trusting the search.
 
-use std::cmp::Ordering;
-use std::collections::{HashMap, HashSet, TryReserveError};
+mod certificate;
+mod chain;
+mod search;
+
+use std::collections::TryReserveError;
 use std::fmt;
-use std::rc::Rc;
-use std::vec::IntoIter;
+use std::sync::OnceLock;
+
+pub use certificate::{Certificate, write_certificate};
 
 use crate::analysis::{AnalysisError, Embedding};
 use crate::group::{Permutation, PermutationError, StabilizerChain};
+use crate::order::Order;
 use crate::{CanonicalisationError, Generator, Sign, validate_action};
+use chain::{Chain, Images};
+use search::Search;
 
 /// Failure to complete a coset search.
 #[derive(Debug)]
@@ -27,6 +41,8 @@ pub enum CosetError {
     /// The embedded action or its chains could not be constructed.
     Analysis(AnalysisError),
     /// The inverse transversal for a known orbit point could not be obtained.
+    ///
+    /// The current search keeps its own transversals and does not return this.
     TransversalUnavailable {
         /// Base point of the stabilizer level.
         base: usize,
@@ -83,7 +99,8 @@ impl From<TryReserveError> for CosetError {
 
 /// Counts from a complete coset search.
 ///
-/// Each visited node contributes to exactly one of the other counts.
+/// A visited node contributes to at most one of the other counts. A node
+/// contributes to none if a symmetry or a better word settles its branch first.
 #[derive(Clone, Copy, Debug, Default, Eq, PartialEq)]
 pub struct SearchStats {
     /// Nodes inspected, including the root, and excluding skipped singleton levels.
@@ -98,39 +115,70 @@ pub struct SearchStats {
     pub leaves: usize,
 }
 
-/// The least word, its signed transport, and the full input stabiliser.
+/// The parts of a result shared by both entry points.
 #[derive(Debug)]
-pub struct CosetCanonicalisation {
+struct Answer {
     word: Vec<usize>,
     sign: Sign,
     transporter: Generator,
     stabiliser_generators: Vec<Generator>,
-    group_chain: StabilizerChain,
-    stabiliser_chain: StabilizerChain,
     stats: SearchStats,
+}
+
+impl Answer {
+    fn new(search: &Search, transporter: Generator, fixers: Vec<Generator>) -> Self {
+        // The sign is a character, so an odd fixer exists exactly if one of
+        // the generators is odd.
+        let sign = if fixers.iter().any(|fixer| fixer.negative) {
+            Sign::Zero
+        } else if transporter.negative {
+            Sign::Negative
+        } else {
+            Sign::Positive
+        };
+        Self {
+            word: search.best.iter().map(|&label| label as usize).collect(),
+            sign,
+            transporter,
+            stabiliser_generators: fixers,
+            stats: search.stats,
+        }
+    }
+}
+
+/// The least word, its signed transport, and the full input stabiliser.
+#[derive(Debug)]
+pub struct CosetCanonicalisation {
+    answer: Answer,
+    degree: usize,
+    group_generators: Vec<Permutation>,
+    group_lengths: Vec<usize>,
+    stabiliser_lengths: Vec<usize>,
+    group_chain: OnceLock<StabilizerChain>,
+    stabiliser_chain: OnceLock<StabilizerChain>,
 }
 
 impl CosetCanonicalisation {
     /// Returns the lexicographically least reachable word.
     pub fn word(&self) -> &[usize] {
-        &self.word
+        &self.answer.word
     }
 
     /// Returns the sign of the least word, with zero when both signs reach it.
     pub fn sign(&self) -> Sign {
-        self.sign
+        self.answer.sign
     }
 
     /// Returns a signed action taking the input to the least word.
     pub fn transporter(&self) -> &Generator {
-        &self.transporter
+        &self.answer.transporter
     }
 
     /// Returns a negative action fixing the unsigned input, if one exists.
     ///
     /// Applying it before the transporter witnesses the other sign.
     pub fn odd_stabiliser(&self) -> Option<&Generator> {
-        self.stabiliser_generators
+        self.stabiliser_generators()
             .iter()
             .find(|fixer| fixer.negative)
     }
@@ -139,31 +187,81 @@ impl CosetCanonicalisation {
     ///
     /// The generators are sorted by their embedded point images.
     pub fn stabiliser_generators(&self) -> &[Generator] {
-        &self.stabiliser_generators
+        &self.answer.stabiliser_generators
+    }
+
+    /// Returns the exact order of the full input group.
+    pub fn group_order(&self) -> Order {
+        self.group_lengths.iter().copied().product()
+    }
+
+    /// Returns the exact order of the subgroup fixing the unsigned input.
+    pub fn stabiliser_order(&self) -> Order {
+        self.stabiliser_lengths.iter().copied().product()
+    }
+
+    /// Returns the exact number of distinct unsigned words in the orbit.
+    pub fn orbit_size(&self) -> Order {
+        quotient(
+            self.group_lengths.iter().copied(),
+            self.stabiliser_lengths.iter().copied(),
+        )
     }
 
     /// Returns the chain for the full input group.
+    ///
+    /// The search uses other base orders. The first call builds this chain on
+    /// the natural base order. [`Self::group_order`] does not need it.
     pub fn group_chain(&self) -> &StabilizerChain {
-        &self.group_chain
+        self.group_chain
+            .get_or_init(|| build_natural(self.degree, &self.group_generators))
     }
 
     /// Returns the chain for the subgroup fixing the unsigned input.
+    ///
+    /// The first call builds it. [`Self::stabiliser_order`] does not need it.
     pub fn stabiliser_chain(&self) -> &StabilizerChain {
-        &self.stabiliser_chain
+        self.stabiliser_chain.get_or_init(|| {
+            let embedding = Embedding::new(self.word().len(), self.transporter().labels.len())
+                .expect("the degree was already accepted");
+            let fixers: Vec<_> = self
+                .stabiliser_generators()
+                .iter()
+                .map(|fixer| {
+                    embedding
+                        .encode(fixer)
+                        .expect("a stored fixer consists of permutations")
+                })
+                .collect();
+            build_natural(self.degree, &fixers)
+        })
     }
 
     /// Returns the search counts.
     pub fn stats(&self) -> SearchStats {
-        self.stats
+        self.answer.stats
     }
+}
+
+fn build_natural(degree: usize, generators: &[Permutation]) -> StabilizerChain {
+    StabilizerChain::build(degree, generators).expect("all generators have the embedding degree")
+}
+
+/// Divides one product of orbit lengths by another that divides it.
+fn quotient(group: impl Iterator<Item = usize>, subgroup: impl Iterator<Item = usize>) -> Order {
+    let mut order: Order = group.product();
+    for factor in subgroup {
+        order.div_exact_assign(factor);
+    }
+    order
 }
 
 /// Canonicalises an arbitrary signed word action by depth-first coset search.
 ///
-/// The chain embeds position points, then label points, then two sign points.
 /// The budget counts visited cosets, including the root, pruned branches and
-/// reused nodes. Singleton levels require no visit. The group chain and
-/// point-orbit bounds are computed independently of the search budget.
+/// reused nodes. Singleton levels require no visit, and neither do branches
+/// that a known symmetry of the input exchanges with a visited one. The
+/// chains and point-orbit bounds are computed independently of the budget.
 ///
 /// # Errors
 ///
@@ -176,375 +274,151 @@ pub fn canonicalise(
     generators: &[Generator],
     node_budget: usize,
 ) -> Result<CosetCanonicalisation, CosetError> {
-    validate_action(input, label_count, generators).map_err(CosetError::InvalidAction)?;
-    if node_budget == 0 {
-        return Err(CosetError::NodeBudgetExceeded { node_budget });
-    }
-
-    let embedding = Embedding::new(input.len(), label_count)?;
-    let mut embedded = Vec::new();
-    embedded.try_reserve_exact(generators.len())?;
-    for generator in generators {
-        embedded.push(embedding.encode(generator)?);
-    }
-    let group_chain = StabilizerChain::build(embedding.degree, &embedded)?;
-    drop(embedded);
-    if group_chain.order_factors().is_empty() {
-        // The trivial chain has no dense tables. Construct just the output
-        // identity action, including its explicitly represented label domain.
+    let action = Embedded::new(input, label_count, generators, node_budget)?;
+    if action.generators.iter().all(is_identity) {
+        // Dense tables are unnecessary for a trivial group. Construct just
+        // the output identity, including its explicit label domain.
         let mut labels = Vec::new();
         labels.try_reserve_exact(label_count)?;
         labels.extend(0..label_count);
         return Ok(CosetCanonicalisation {
-            word: input.to_vec(),
-            sign: Sign::Positive,
-            transporter: Generator {
-                negative: false,
-                positions: (0..input.len()).collect(),
-                labels,
+            answer: Answer {
+                word: input.to_vec(),
+                sign: Sign::Positive,
+                transporter: Generator {
+                    negative: false,
+                    positions: (0..input.len()).collect(),
+                    labels,
+                },
+                stabiliser_generators: Vec::new(),
+                stats: SearchStats {
+                    visited: 1,
+                    leaves: 1,
+                    ..SearchStats::default()
+                },
             },
-            stabiliser_generators: Vec::new(),
-            stabiliser_chain: group_chain.clone(),
-            group_chain,
-            stats: SearchStats {
-                visited: 1,
-                leaves: 1,
-                ..SearchStats::default()
-            },
+            degree: action.embedding.degree,
+            group_generators: Vec::new(),
+            group_lengths: Vec::new(),
+            stabiliser_lengths: Vec::new(),
+            group_chain: OnceLock::new(),
+            stabiliser_chain: OnceLock::new(),
         });
     }
 
-    let mut search = Search::new(input, &group_chain, node_budget);
-    search.run()?;
-    let Search {
-        best,
-        fixers,
-        stats,
-        ..
-    } = search;
-    let mut fixers: Vec<_> = fixers.into_iter().collect();
-    fixers.sort_unstable_by(|a, b| a.images().cmp(b.images()));
-    let stabiliser_chain = StabilizerChain::build(embedding.degree, &fixers)?;
-    let mut stabiliser_generators = Vec::new();
-    stabiliser_generators.try_reserve_exact(fixers.len())?;
-    for fixer in &fixers {
-        stabiliser_generators.push(embedding.decode(fixer)?);
-    }
-    let transporter = embedding.decode(&best.transport)?;
-    let sign = if stabiliser_generators.iter().any(|fixer| fixer.negative) {
-        Sign::Zero
-    } else if transporter.negative {
-        Sign::Negative
-    } else {
-        Sign::Positive
-    };
+    let search = action.search(input, node_budget)?;
+    let mut fixers = search.fixers.clone();
+    fixers.sort_unstable();
+    let fixers = fixers
+        .iter()
+        .map(|fixer| action.decode(fixer))
+        .collect::<Result<_, _>>()?;
     Ok(CosetCanonicalisation {
-        word: best.word.to_vec(),
-        sign,
-        transporter,
-        stabiliser_generators,
-        group_chain,
-        stabiliser_chain,
-        stats,
+        answer: Answer::new(&search, action.decode(search.transport())?, fixers),
+        degree: action.embedding.degree,
+        group_lengths: search.chain.orbit_lengths(),
+        stabiliser_lengths: search.stabiliser_lengths(),
+        group_generators: action.generators,
+        group_chain: OnceLock::new(),
+        stabiliser_chain: OnceLock::new(),
     })
 }
 
-#[derive(Clone)]
-struct State {
-    word: Rc<[usize]>,
-    transport: Rc<Permutation>,
-}
-
-struct Level {
-    base: usize,
-    // The least tagged point in each point's orbit. The terminal level uses
-    // no table because its bound is exactly the current word.
-    orbit_minima: Option<Vec<usize>>,
-    seen: HashMap<Rc<[usize]>, Rc<Permutation>>,
-}
-
-struct Child {
-    point: usize,
-    bound: Vec<usize>,
-}
-
-struct Frame {
-    level: usize,
-    state: State,
-    children: IntoIter<Child>,
-}
-
-struct Search<'a> {
-    group: &'a StabilizerChain,
-    levels: Vec<Level>,
-    best: State,
-    fixers: HashSet<Permutation>,
-    stats: SearchStats,
+/// Canonicalises a signed word action and records replayable evidence.
+///
+/// The certificate determines the least word, its possible signs, a transport,
+/// and the exact group and stabiliser orders. It lists a search over cosets of
+/// a base and strong generating set, all derived from `generators`.
+///
+/// The budget applies to the search for the answer and again to the pass that
+/// records its evidence. The second pass knows the answer and its symmetries.
+///
+/// # Errors
+///
+/// Returns the same errors as [`canonicalise`].
+pub fn certify(
+    input: &[usize],
+    label_count: usize,
+    generators: &[Generator],
     node_budget: usize,
+) -> Result<Certificate, CosetError> {
+    let action = Embedded::new(input, label_count, generators, node_budget)?;
+    let search = action.search(input, node_budget)?;
+    Certificate::new(
+        search,
+        &action.tables(),
+        |images| action.decode(images),
+        node_budget,
+    )
 }
 
-impl<'a> Search<'a> {
-    fn new(input: &[usize], group: &'a StabilizerChain, node_budget: usize) -> Self {
-        Self {
-            group,
-            levels: search_levels(group),
-            best: State {
-                word: Rc::from(input),
-                transport: Rc::new(Permutation::identity(group.degree())),
-            },
-            fixers: HashSet::new(),
-            stats: SearchStats::default(),
-            node_budget,
-        }
-    }
-
-    fn run(&mut self) -> Result<(), CosetError> {
-        self.stats.visited = 1;
-        let mut stack = Vec::new();
-        if let Some(frame) = self.visit(0, self.best.clone())? {
-            stack.push(frame);
-        }
-        while let Some(frame) = stack.last_mut() {
-            let Some(child) = frame.children.next() else {
-                stack.pop();
-                continue;
-            };
-            if self.stats.visited == self.node_budget {
-                return Err(CosetError::NodeBudgetExceeded {
-                    node_budget: self.node_budget,
-                });
-            }
-            self.stats.visited += 1;
-            if child.bound.as_slice() > self.best.word.as_ref() {
-                self.stats.pruned += 1;
-                continue;
-            }
-
-            let base = self.levels[frame.level].base;
-            let step = self.inverse_transversal(base, child.point)?;
-            let next_level = frame.level + 1;
-            let word = if self.levels[next_level].orbit_minima.is_none() {
-                child.bound
-            } else {
-                apply(&frame.state.word, &step)
-            };
-            let state = State {
-                word: Rc::from(word),
-                transport: Rc::new(frame.state.transport.then(&step)?),
-            };
-            if let Some(child_frame) = self.visit(next_level, state)? {
-                stack.push(child_frame);
-            }
-        }
-        Ok(())
-    }
-
-    fn visit(&mut self, depth: usize, state: State) -> Result<Option<Frame>, CosetError> {
-        let level = &mut self.levels[depth];
-        if let Some(previous) = level.seen.get(state.word.as_ref()) {
-            self.stats.reused += 1;
-            // Both transports produce this word. Apply the earlier inverse
-            // after the new transport to obtain a fixer of the input.
-            let fixer = state.transport.then(&previous.inverse())?;
-            self.retain(fixer)?;
-            return Ok(None);
-        }
-        level.seen.try_reserve(1)?;
-        level
-            .seen
-            .insert(state.word.clone(), state.transport.clone());
-
-        let base = level.base;
-        if self
-            .group
-            .stabilizer_generators(base)
-            .all(|generator| fixes(&state.word, generator))
-        {
-            self.stats.leaves += 1;
-            self.observe_leaf(state, base)?;
-            return Ok(None);
-        }
-        self.stats.expanded += 1;
-        let children = self.children(depth, &state.word)?;
-        Ok(Some(Frame {
-            level: depth,
-            state,
-            children: children.into_iter(),
-        }))
-    }
-
-    fn observe_leaf(&mut self, state: State, base: usize) -> Result<(), CosetError> {
-        match state.word.cmp(&self.best.word) {
-            Ordering::Greater => return Ok(()),
-            Ordering::Less => self.best = state.clone(),
-            Ordering::Equal if state.transport != self.best.transport => {
-                self.retain(state.transport.then(&self.best.transport.inverse())?)?;
-            }
-            Ordering::Equal => {}
-        }
-
-        let return_to_input = state.transport.inverse();
-        for generator in self.group.stabilizer_generators(base) {
-            // Every residual generator fixes this leaf's image. Conjugate it
-            // back to the input, where it stays valid if the incumbent changes.
-            let fixer = state.transport.then(generator)?.then(&return_to_input)?;
-            self.retain(fixer)?;
-        }
-        Ok(())
-    }
-
-    fn retain(&mut self, fixer: Permutation) -> Result<(), CosetError> {
-        if fixer.images().iter().copied().eq(0..fixer.degree()) || self.fixers.contains(&fixer) {
-            return Ok(());
-        }
-        self.fixers.try_reserve(1)?;
-        self.fixers.insert(fixer);
-        Ok(())
-    }
-
-    fn children(&self, depth: usize, word: &[usize]) -> Result<Vec<Child>, CosetError> {
-        let base = self.levels[depth].base;
-        let orbit = self
-            .group
-            .stabilizer_orbit(base)
-            .expect("a split occurs at a nontrivial base point");
-        if orbit.len() > self.node_budget - self.stats.visited {
-            return Err(CosetError::NodeBudgetExceeded {
-                node_budget: self.node_budget,
-            });
-        }
-
-        let mut children = Vec::new();
-        children.try_reserve_exact(orbit.len())?;
-        let mut position_minima = vec![usize::MAX; word.len()];
-        let level = &self.levels[depth + 1];
-        // Each coset consists of one inverse transversal followed by the
-        // next residual subgroup. Sort by its lower bound and break ties
-        // by the orbit point to make the transporter deterministic.
-        for &point in orbit.iter() {
-            let step = self.inverse_transversal(base, point)?;
-            let bound = match &level.orbit_minima {
-                Some(orbit_minima) => lower_bound(word, &step, orbit_minima, &mut position_minima),
-                None => apply(word, &step),
-            };
-            children.push(Child { point, bound });
-        }
-        children.sort_unstable_by(|a, b| a.bound.cmp(&b.bound).then(a.point.cmp(&b.point)));
-        Ok(children)
-    }
-
-    fn inverse_transversal(&self, base: usize, point: usize) -> Result<Permutation, CosetError> {
-        self.group
-            .inverse_transversal(base, point)
-            .ok_or(CosetError::TransversalUnavailable { base, point })
-    }
+/// The caller's generators as permutations of position, label and sign points.
+struct Embedded {
+    embedding: Embedding,
+    generators: Vec<Permutation>,
 }
 
-fn fixes(word: &[usize], permutation: &Permutation) -> bool {
-    let images = permutation.images();
-    let offset = word.len();
-    word.iter()
-        .enumerate()
-        .all(|(source, &label)| images[offset + label] == offset + word[images[source]])
-}
-
-fn apply(word: &[usize], permutation: &Permutation) -> Vec<usize> {
-    let images = permutation.images();
-    let offset = word.len();
-    let mut result = vec![0; offset];
-    for (source, &label) in word.iter().enumerate() {
-        result[images[source]] = images[offset + label] - offset;
-    }
-    result
-}
-
-fn lower_bound(
-    word: &[usize],
-    step: &Permutation,
-    orbit_minima: &[usize],
-    position_minima: &mut [usize],
-) -> Vec<usize> {
-    let images = step.images();
-    let offset = word.len();
-    position_minima.fill(usize::MAX);
-    // Bin the labels of the child image by residual position orbit. A bound
-    // may use minima from different residual actions at different positions.
-    for (source, &label) in word.iter().enumerate() {
-        let position_orbit = orbit_minima[images[source]];
-        let label_minimum = orbit_minima[images[offset + label]] - offset;
-        position_minima[position_orbit] = position_minima[position_orbit].min(label_minimum);
-    }
-    orbit_minima[..offset]
-        .iter()
-        .map(|&orbit| position_minima[orbit])
-        .collect()
-}
-
-fn search_levels(group: &StabilizerChain) -> Vec<Level> {
-    let mut levels = vec![Level {
-        base: group.degree(),
-        orbit_minima: None,
-        seen: HashMap::new(),
-    }];
-    let mut generators: Vec<_> = group
-        .strong_generators()
-        .filter_map(|generator| {
-            let pivot = generator
-                .images()
-                .iter()
-                .enumerate()
-                .position(|(point, &image)| point != image)?;
-            Some((pivot, generator))
+impl Embedded {
+    fn new(
+        input: &[usize],
+        label_count: usize,
+        generators: &[Generator],
+        node_budget: usize,
+    ) -> Result<Self, CosetError> {
+        validate_action(input, label_count, generators).map_err(CosetError::InvalidAction)?;
+        if node_budget == 0 {
+            return Err(CosetError::NodeBudgetExceeded { node_budget });
+        }
+        let embedding = Embedding::new(input.len(), label_count)?;
+        let mut embedded = Vec::new();
+        embedded.try_reserve_exact(generators.len())?;
+        for generator in generators {
+            embedded.push(embedding.encode(generator)?);
+        }
+        Ok(Self {
+            embedding,
+            generators: embedded,
         })
-        .collect();
-    generators.sort_unstable_by_key(|&(pivot, _)| pivot);
-    let mut generators = generators.into_iter().rev().peekable();
-    let mut orbits = PointOrbits {
-        roots: (0..group.degree() - 2).collect(),
-    };
-    // From the deepest subgroup upwards, add each strong generator once.
-    // Its edges join points from the same orbit and preserve the point tags.
-    for (base, &factor) in group.order_factors().iter().enumerate().rev() {
-        if factor == 1 {
-            continue;
-        }
-        while let Some((_, generator)) = generators.next_if(|&(pivot, _)| pivot >= base) {
-            for (point, &image) in generator.images()[..orbits.roots.len()].iter().enumerate() {
-                orbits.join(point, image);
+    }
+
+    fn tables(&self) -> Vec<Images> {
+        self.generators
+            .iter()
+            .map(|generator| {
+                let images = generator.images().iter();
+                images.map(|&image| image as u32).collect()
+            })
+            .collect()
+    }
+
+    fn search(&self, input: &[usize], node_budget: usize) -> Result<Search, CosetError> {
+        let degree = self.embedding.degree;
+        // The largest value marks a missing table entry.
+        let Ok(points) = u32::try_from(degree) else {
+            return Err(AnalysisError::UnsupportedDegree {
+                position_count: input.len(),
+                label_count: degree - 2 - input.len(),
             }
-        }
-        levels.push(Level {
-            base,
-            orbit_minima: Some(
-                (0..orbits.roots.len())
-                    .map(|point| orbits.root(point))
-                    .collect(),
-            ),
-            seen: HashMap::new(),
-        });
+            .into());
+        };
+        let chain = Chain::build((0..points).collect(), &self.tables(), None);
+        let mut search = Search::new(input, chain, node_budget);
+        search.run()?;
+        Ok(search)
     }
-    levels.reverse();
-    levels
+
+    fn decode(&self, images: &[u32]) -> Result<Generator, CosetError> {
+        let images = images.iter().map(|&image| image as usize).collect();
+        Ok(self.embedding.decode(&Permutation::new(images)?)?)
+    }
 }
 
-struct PointOrbits {
-    roots: Vec<usize>,
-}
-
-impl PointOrbits {
-    fn root(&mut self, mut point: usize) -> usize {
-        while self.roots[point] != point {
-            self.roots[point] = self.roots[self.roots[point]];
-            point = self.roots[point];
-        }
-        point
-    }
-
-    fn join(&mut self, a: usize, b: usize) {
-        let a = self.root(a);
-        let b = self.root(b);
-        self.roots[a.max(b)] = a.min(b);
-    }
+fn is_identity(permutation: &Permutation) -> bool {
+    permutation
+        .images()
+        .iter()
+        .copied()
+        .eq(0..permutation.degree())
 }
 
 #[cfg(test)]

@@ -76,7 +76,7 @@ fn memoising_equal_unsigned_images_keeps_an_odd_fixer() {
             labels: vec![1, 0],
         },
     ];
-    let result = canonicalise(&input, 2, &generators, 7).unwrap();
+    let result = canonicalise(&input, 2, &generators, 6).unwrap();
     assert_eq!(result.word(), [0, 1]);
     assert_eq!(result.sign(), Sign::Zero);
     assert_eq!(apply(result.transporter(), &input), result.word());
@@ -90,16 +90,16 @@ fn memoising_equal_unsigned_images_keeps_an_odd_fixer() {
     assert_eq!(
         result.stats(),
         SearchStats {
-            visited: 7,
+            visited: 6,
             expanded: 3,
-            pruned: 2,
+            pruned: 1,
             reused: 1,
             leaves: 1,
         }
     );
     assert!(matches!(
-        canonicalise(&input, 2, &generators, 6),
-        Err(CosetError::NodeBudgetExceeded { node_budget: 6 })
+        canonicalise(&input, 2, &generators, 5),
+        Err(CosetError::NodeBudgetExceeded { node_budget: 5 })
     ));
 }
 
