@@ -89,6 +89,7 @@ bases. It also supplies malformed, dependent and altered certificates.
 python3 tests/quartic_basis.py target/release/examples/quartic \
     lean/.lake/build/bin/quartic-basis lean/.lake/build/bin/quartic-check 7
 cargo test --release --locked --test quartic
+cargo test --release --locked --test quartic -- --ignored
 ```
 
 ## Reproduced counts
@@ -129,9 +130,10 @@ labelled count divided by $24^n n!$.
   analytic identifications.
 * `quartic-basis` checks individual rows of a supplied file. It recomputes
   vertex permutations, flag moves, phases and basis descriptors. In
-  ordinary mode it additionally checks an exact rational inverse. A
-  repeated or missing graph requires the separate `quartic-check` test.
-  The combined harness binds the two calculations. No Rust traversal
+  ordinary mode it additionally checks an exact rational inverse.
+  `Certificate.accepted` binds both presentation modes to the same graph
+  verifier as `quartic-check`. Both commands check for missing and repeated
+  topologies before reporting success. No Rust traversal
   order, graph label or pivot choice is required by the row checker.
   The combined harness succeeded through degree 7. Separate compiled
   replays checked topology and dimension exports through degree 10,

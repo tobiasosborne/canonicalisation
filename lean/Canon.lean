@@ -16,6 +16,7 @@ import Canon.Partitions
 import Canon.Protocol
 import Canon.Quartic
 import Canon.QuarticCheck.Atlas
+import Canon.QuarticCounts
 import Canon.Schreier
 import Canon.Solve
 import Canon.Successor

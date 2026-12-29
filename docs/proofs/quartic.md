@@ -360,7 +360,18 @@ $AB=BA=I$ entry by entry (`Ordinary.checkInverse_iff`).
 > supplied by ⟨1⟩1. The proof does not require the witness-producing
 > elimination to succeed. A missing inverse rejects.
 
-**⟨1⟩3. Bounds and QED.** The explicit solver accepts $n\le12$.
+**⟨1⟩3. Bind each presentation to its graph and require coverage.**
+`Certificate.row_iff` requires the matrix to round-trip to the input
+triangle and the length of the selected presentation to equal the
+independently checked dimension. It applies the corresponding
+`verifyBasis` or `Ordinary.verify` to this same matrix and order.
+By induction on streamed rows, `Certificate.stream` obtains both the
+individual checks and the exact list of graph entries. Applying
+`QuarticCheck.complete_sound` to the final coverage test gives
+`Certificate.accepted`. Missing or repeated orbits cannot be covered
+by reporting correct dimensions for only the remaining rows.
+
+**⟨1⟩4. Bounds and QED.** The explicit solver accepts $n\le12$.
 There are at most 48 flags and twelve three-bit entries in a packed
 row. Both $24^{12}12!$ and $47!!$ fit `u128`. The frequency table
 uses at most 4096 words. Each unit has coordinates of magnitude at
