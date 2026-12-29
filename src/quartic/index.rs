@@ -442,11 +442,19 @@ impl<R: Read + Seek> AtlasReader<R> {
         Ok((i < self.length && self.get(i)?.bytes == key.bytes).then_some(i))
     }
 
-    /// Resolve a global basis rank by binary search and one local solve.
+    /// Return the global basis rank of a local position, when it exists.
     ///
     /// # Errors
     /// Reports I/O errors, invalid keys and inconsistent local dimensions.
-    pub fn basis(&mut self, rank: usize) -> io::Result<Option<(Topology, usize, BasisElement)>> {
+    pub fn basis_rank(&mut self, p: Position) -> io::Result<Option<usize>> {
+        let Some(i) = self.rank(p.key)? else {
+            return Ok(None);
+        };
+        let (_, mut range) = self.entry(i)?.ok_or_else(damaged)?;
+        Ok(range.nth(p.local))
+    }
+
+    fn locate(&mut self, rank: usize) -> io::Result<Option<(Topology, usize, usize)>> {
         if rank >= self.dimension {
             return Ok(None);
         }
@@ -456,8 +464,30 @@ impl<R: Read + Seek> AtlasReader<R> {
             return Err(damaged());
         }
         let local = rank - range.start;
+        Ok(Some((g, local, range.len())))
+    }
+
+    /// Find a local basis position without building its expansion table.
+    ///
+    /// # Errors
+    /// Reports I/O errors, invalid keys and inconsistent local dimensions.
+    pub fn position(&mut self, rank: usize) -> io::Result<Option<Position>> {
+        Ok(self.locate(rank)?.map(|(g, local, _)| Position {
+            key: g.key(),
+            local,
+        }))
+    }
+
+    /// Resolve a global basis rank by binary search and one local solve.
+    ///
+    /// # Errors
+    /// Reports I/O errors, invalid keys and inconsistent local dimensions.
+    pub fn basis(&mut self, rank: usize) -> io::Result<Option<(Topology, usize, BasisElement)>> {
+        let Some((g, local, width)) = self.locate(rank)? else {
+            return Ok(None);
+        };
         let basis = g.curvature_basis();
-        if basis.dimension() != range.len() {
+        if basis.dimension() != width {
             return Err(damaged());
         }
         Ok(Some((g, local, basis.elements()[local])))

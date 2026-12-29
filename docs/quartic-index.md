@@ -18,6 +18,7 @@ f=target/degree-2.idx
 "$q" verify "$f"
 lean/.lake/build/bin/quartic-index "$f" 2
 "$q" basis "$f" 2
+"$q" rank "$f" 4 7 5 6 0 2 3 1
 ```
 
 `build` creates a new file and refuses to overwrite an existing one.
@@ -28,7 +29,9 @@ cumulative offset and requires complete coverage. With a rank it
 also reports the descriptor found during this replay. Query commands
 assume the contents remain unchanged after verification.
 
-The third diagram is the graph with four parallel edges. Its symmetry
+The `rank` command accepts a raw mate word and returns its scalar rank,
+basis interval and transport to the representative. The third diagram has
+four parallel edges. Its symmetry
 factor is `1/48`. Both programs give the same selected element.
 
 ```text
@@ -101,7 +104,8 @@ from labelled matchings.
 In Rust, [`Atlas`](../src/quartic/index.rs) builds a sorted directory
 in memory. `entries()` iterates over keys and half-open basis intervals.
 `entry(i)`, `rank(key)`, `position(k)` and `basis_rank(position)` provide
-both inverse pairs. `AtlasReader::open_trusted` performs seeks without
+both inverse pairs. `AtlasReader` supports the same rank operations on
+disk. `AtlasReader::open_trusted` performs seeks without
 loading the directory. Use `Atlas::verify` for untrusted data before
 reusing the same bytes. It regenerates one degree and so can be expensive.
 The unindexed [`visit`](../src/quartic/graph.rs) callback can stream

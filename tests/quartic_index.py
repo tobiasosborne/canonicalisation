@@ -63,6 +63,19 @@ def main(index, producer, checker, maximum=7):
         run(index, "verify", path)
         run(checker, path)
         run(checker, path, 3, expect=False)
+        crossed = [4, 7, 5, 6, 0, 2, 3, 1]
+        assert run(index, "rank", path, *crossed).splitlines()[:4] == (
+            run(index, "diagram", path, 2).splitlines())
+        run(index, "rank", path, 1, 0, 3, 2, expect=False)
+        for word in [0, 1, 2, (1 << 64)-1]:
+            # For three choices the rejection cut is exactly one.
+            for cmd, lookup in [("sample", "basis"), ("sample-diagram", "diagram")]:
+                if word:
+                    assert run(index, cmd, path, word) == run(index, lookup, path, (word-1) % 3)
+                else:
+                    run(index, cmd, path, word, expect=False)
+        assert run(producer, "ordinary-reduce", 4, 5, 6, 7, 0, 1, 2, 3).splitlines()[-1] == (
+            b"-2/1 * [4, 6, 7, 5, 0, 3, 1, 2]")
         assert run(index, "compare", path, data=b"1 4 7 5 6 0 2 3 1\n") == (
             b"separating @2  -1/1 != 0/1\n-1/1 @2\n")
         for bad in [b"", good[:-1], good[:-6], good+b"\x00", good + c + three,

@@ -43,6 +43,8 @@ fn ranked_order_and_all_inverse_laws() {
             for (local, rank) in range.enumerate() {
                 let position = Position { key, local };
                 assert_eq!(atlas.position(rank), Some(position));
+                assert_eq!(reader.position(rank).unwrap(), Some(position));
+                assert_eq!(reader.basis_rank(position).unwrap(), Some(rank));
                 assert_eq!(atlas.basis_rank(position), Some(rank));
                 assert_eq!(position.resolve().unwrap().1, basis.elements()[local]);
                 let (g, j, e) = reader.basis(rank).unwrap().unwrap();
