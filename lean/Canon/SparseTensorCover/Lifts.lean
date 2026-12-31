@@ -41,6 +41,15 @@ theorem Lifts.onto (h : Lifts c fs) (v : Coverage.Verified (incidence g w) c)
 abbrev Fix (gs : List (SignedPerm n m)) (w : CosetBound.Words n m) :=
   Chain.stabiliser (validWordAction n m) (Schreier.Generated (group n m) gs) w
 
+theorem difference {a b : SignedPerm n m} (eq : ∀ i, i < n+m → push a i = push b i) :
+    (group n m).mul a ((group n m).inv b) = (group n m).one ∨
+    (group n m).mul a ((group n m).inv b) = negativeId n m := by
+  apply kernel
+  intro i hi
+  rw [push_mul, Function.comp_apply, eq i hi]
+  exact congrFun ((push_mul b ((group n m).inv b)).symm.trans
+    (by rw [Composition.Group.mul_inv, push_one])) i
+
 /-- All input fixers project to automorphisms. All automorphisms lift,
 and the submitted signed generators span every fibre, including the kernel. -/
 theorem full (v : Coverage.Verified (incidence g w) c) (size : g.n = n+m)
@@ -57,13 +66,8 @@ theorem full (v : Coverage.Verified (incidence g w) c) (size : g.n = n+m)
   have f := incidence_map cg (preserve cg good ha.1) w
   rw [show (validWordAction n m).act w a = w from ha.2] at f
   obtain ⟨b, hb, eq⟩ := lifts.onto v size f
-  have same (i : Nat) (hi : i < n+m) : push (K.mul a (K.inv b)) i = i := by
-    unfold K
-    rw [push_mul, Function.comp_apply, eq i hi]
-    exact congrFun ((push_mul b ((group n m).inv b)).symm.trans
-      (by rw [Composition.Group.mul_inv, push_one])) i
   have diff : Schreier.Generated K fs (K.mul a (K.inv b)) := by
-    rcases kernel same with one | neg
+    rcases difference eq with one | neg
     · rw [one]; exact .one
     · have allowed : Schreier.Generated K gs (K.mul a (K.inv b)) :=
         .mul ha.1 (.inv (sub _ hb).1)

@@ -64,11 +64,11 @@ private def denseGroup (n m : Nat) : Composition.Group (SignedPerm n m) where
   one := (group n m).one
   inv := (group n m).inv
   mul a b := CompactCoset.materialize ((group n m).mul a b)
-  mul_assoc := by simp only [CompactCoset.materialize_eq, Composition.Group.mul_assoc]; intros; trivial
-  one_mul := by simp only [CompactCoset.materialize_eq, Composition.Group.one_mul]; intros; trivial
-  mul_one := by simp only [CompactCoset.materialize_eq, Composition.Group.mul_one]; intros; trivial
-  inv_mul := by simp only [CompactCoset.materialize_eq, Composition.Group.inv_mul]; intros; trivial
-  mul_inv := by simp only [CompactCoset.materialize_eq, Composition.Group.mul_inv]; intros; trivial
+  mul_assoc := by intros; simp only [CompactCoset.materialize_eq, Composition.Group.mul_assoc]
+  one_mul := by intros; simp only [CompactCoset.materialize_eq, Composition.Group.one_mul]
+  mul_one := by intros; simp only [CompactCoset.materialize_eq, Composition.Group.mul_one]
+  inv_mul := by intros; simp only [CompactCoset.materialize_eq, Composition.Group.inv_mul]
+  mul_inv := by intros; simp only [CompactCoset.materialize_eq, Composition.Group.mul_inv]
 
 private theorem denseGroup_eq (n m : Nat) : denseGroup n m = group n m := by
   have eq : (fun a b => CompactCoset.materialize ((group n m).mul a b)) = (group n m).mul :=
@@ -99,15 +99,16 @@ def verify (g : Graph) (w : CosetBound.Words n m) (gs : List (SignedPerm n m))
   g.n == n+m && closed g && gs.all (fun a => checkIso g g (project a)) &&
   Coverage.check (incidence g w) q.cover &&
   q.cover.generators.all (fun t => q.fixers.any fun a => project a == t) &&
-  match chain gs, chain q.fixers with
-  | some ls, some fs =>
+  match chain gs with
+  | some ls =>
     let member := Chain.sift (pointAction n m) ls
     let act := (validWordAction n m).act w
-    q.order == Chain.order fs &&
+    let pureSign := member (negativeId n m)
+    q.order == (if pureSign then q.cover.order + q.cover.order else q.cover.order) &&
     member q.transport && decide (act q.transport = q.word) &&
     q.fixers.all (fun a => member a && decide (act a = w)) &&
-    (!member (negativeId n m) || decide (negativeId n m ∈ q.fixers))
-  | _, _ => false
+    (!pureSign || decide (negativeId n m ∈ q.fixers))
+  | none => false
 
 structure Verified (g : Graph) (w : CosetBound.Words n m)
     (gs : List (SignedPerm n m)) (q : Bundle n m) : Prop where
@@ -119,7 +120,8 @@ structure Verified (g : Graph) (w : CosetBound.Words n m)
   permitted : Schreier.Generated (group n m) gs q.transport
   hit : (validWordAction n m).act w q.transport = q.word
   stabiliser : Schreier.Generated (group n m) q.fixers = Fix gs w
-  order : Chain.HasOrder (Fix gs w) q.order
+  count : ∃ pureSign : Bool, (pureSign = true ↔ Schreier.Generated (group n m) gs (negativeId n m)) ∧
+    q.order = if pureSign then q.cover.order + q.cover.order else q.cover.order
 
 theorem verify_sound (ok : verify g w gs q) : Verified g w gs q := by
   unfold verify at ok
@@ -130,16 +132,15 @@ theorem verify_sound (ok : verify g w gs q) : Verified g w gs q := by
     (checks a ha).2.congr cg (fun _ hi => act_table (size ▸ hi))
   have v := Coverage.sound cov
   split at rest
-  · rename_i ls fs hl hf
-    rw [chain_eq] at hl hf
+  · rename_i ls hl
+    rw [chain_eq] at hl
     have mem := (BuildChain.build_exact hl).1
     simp only [Bool.and_eq_true, beq_iff_eq, decide_eq_true_eq, List.all_eq_true,
       Bool.or_eq_true, Bool.not_eq_true', Bool.eq_false_iff, mem] at rest
     obtain ⟨⟨⟨⟨ord, perm⟩, hit⟩, legal⟩, sign⟩ := rest
-    have exactGroup := full v size cg good legal lifts (fun h => sign.resolve_left (not_not_intro ((mem _).mpr h)))
-    refine ⟨size, cg, good, v, lifts, perm, hit, exactGroup, ?_⟩
-    rw [ord, ← exactGroup]
-    exact (BuildChain.build_exact hf).2
+    have exactGroup := full v size cg good legal lifts
+      (fun h => sign.resolve_left (not_not_intro ((mem _).mpr h)))
+    exact ⟨size, cg, good, v, lifts, perm, hit, exactGroup, _, mem (negativeId n m), ord⟩
   · contradiction
 
 theorem Verified.transports (v : Verified g w gs q) (a : SignedPerm n m) :

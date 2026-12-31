@@ -139,6 +139,13 @@ factors 2
             compare(raw, (a, b, c, d), moves)
 
     solve("tensor-v1 types 0 kinds 0 names 0 factors 0\n")
+    # The unique frame map is positive. Only the graded layout contributes.
+    ordered = ("tensor-v1 types 0 kinds 2 commuting - 0 0 commuting - 0 0 "
+               "names 0 factors 2 1 0\n")
+    raw = solve(ordered)
+    assert raw.startswith("sparse-tensor-cover-v1\nsign -\norder 1\nword\ntransport + 0 1\n")
+    source.write_text(ordered.replace("factors 2 1 0", "factors 2 0 1"))
+    reject(raw)
     for example in ("scalars", "chern_simons", "petersen"):
         solve((ROOT / f"examples/{example}.tensor").read_text())
     raw = solve(NAMES)

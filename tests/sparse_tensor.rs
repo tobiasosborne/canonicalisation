@@ -348,4 +348,12 @@ fn coverage_keeps_hidden_odd_occurrences_and_distinguishes_exhaustion() {
         space.canonicalise_sparse_covered(&m, 1),
         Ok(Outcome::Inconclusive(Exhausted::Nodes { limit: 1 }))
     ));
+    // Even without slots, the dense action includes every occurrence label.
+    m.factors.resize(8193, m.factors[0].clone());
+    assert!(matches!(
+        space.canonicalise_sparse_covered(&m, 1),
+        Err(SparseError::Tensor(
+            canonicalisation::tensor::TensorError::TooLarge
+        ))
+    ));
 }

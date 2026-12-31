@@ -1,4 +1,4 @@
-import Canon.SparseTensorCover.Verify
+import Canon.SparseTensorCover.Order
 
 namespace Canon.Sparse.TensorCover
 open Embedding

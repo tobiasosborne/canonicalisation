@@ -12,6 +12,12 @@ on a caller-supplied graph, use the separate bounded
 labelling order. Compare transported graphs and groups on the input
 when crossing conventions.
 
+The optional [signed coverage mode](sparse-coverage.md#signed-tensor-coverage)
+replays full-slot products against the written input. It checks the full
+signed stabiliser, all transports and whether a negative loop exists.
+It uses a dense chain and has a size guard. The fast commands below
+remain available without that guard.
+
 ```sh
 cargo build --locked --release --bin canon-sparse
 (cd lean && lake build canon-sparse-check)

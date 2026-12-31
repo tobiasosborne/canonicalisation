@@ -166,3 +166,84 @@ and compare symmetry groups in input coordinates. The [existing sparse
 measurements](measurements/sparse.md) cover the fast route.
 The [matched workload instructions](../benches/stability.md) include
 coverage production and replay separately.
+
+## Signed tensor coverage
+
+For full-slot contractions, use the same commands with `--tensor` and
+the **original written** `tensor-v1` file. No separate graph input is
+needed. The [signed proof](proofs/sparse-tensor.md#exact-signed-coverage)
+uses the graph on every slot, label and factor occurrence. This costs
+more than the fast sparse witness. It checks which signed permutations
+are actually allowed by the caller's declarations.
+
+```sh
+target/debug/canon-sparse-cover --tensor examples/zero.tensor 100 > target/zero.cover
+lean/.lake/build/bin/canon-sparse-cover-check --tensor examples/zero.tensor target/zero.cover 100
+```
+
+The [example](../examples/zero.tensor) contracts a rank-two alternating
+factor against two copies of a commuting even vector. Exchanging the
+vectors and the two slots preserves the input with negative sign.
+The checker reports sign zero and signed stabiliser order two.
+The file still gives a word and a route to it. One negative fixer
+precedes that route to give the other sign.
+
+From Rust, `Space::canonicalise_sparse_covered(&monomial, node_limit)`
+returns `Result<Outcome<TensorCoverage>, SparseError>`. The
+[result](../src/sparse_tensor_cover.rs) provides `monomial()`, `word()`,
+`sign()`, `layout()`, `transport()`, `stabiliser()`, `stabiliser_order()`,
+`coverage()` and `write()`. These are producer claims pending replay.
+On acceptance the signed stabiliser and all transports are exact in
+the compiled normal frame. The sign includes the initial layout parity.
+At zero both signs are attainable. A surviving sign rules out an odd
+written loop under these rules. It says nothing about cancellation
+by other equations.
+
+The following header precedes one ordinary `sparse-cover-v1` proof.
+Here W is the slot count and M counts all labels, including one hidden
+label per factor. The checker derives both dimensions from the input.
+
+```text
+sparse-tensor-cover-v1
+sign +|-|0
+order SIGNED_ORDER
+word {LABEL}W
+transport MAP
+fixers F
+{MAP}F
+sparse-cover-v1
+...
+
+MAP = +|- {POSITION}W {LABEL}M
+```
+
+Each map starts with one sign token followed by the position **pullback**
+and label **pushforward**. Both tables start at zero. Map signs refer
+to the normal layout. Positions precede labels in the graph input.
+The graph image may reorder these vertices. The representative word
+reads the canonical graph by owner number and then slot number within
+each owner. Dummy pairs are numbered within type by the smaller
+canonical endpoint, putting it first. Colours enforce fixed polarity.
+Keep the declarations, normal kind list and pair counts when comparing
+terms. For translations from `Graph::tensor` keep its (colour, degree)
+palette too. This convention can differ from either the fast sparse
+order or the lexical minimum.
+
+A legal pure negative identity doubles the signed order relative to
+the embedded graph order. The checker tests for this kernel separately.
+For example two distinct vectors joined by one symmetric dummy have a
+trivial graph group. Declaring the identity on the first vector with
+negative sign gives signed order two and cancellation. Removing the
+negative identity and reporting sign plus and order one still gives a
+valid **graph** proof. The [tensor replay test](../tests/sparse_tensor_coverage.py)
+checks rejection of that edit.
+
+The graph budgets above still apply. The producer rejects restricted
+slot groups. Both programs apply the [dense action size
+guard](../src/tensor.rs) of $2^{26}$ estimated entries. Lean constructs
+the incidence rows by scanning pairs of vertices and builds an exact
+stabiliser chain for the declared group. The graph count and one
+kernel membership test determine the signed order.
+Neither step is bounded by the graph proof length. For large inputs
+needing only witness evidence, keep using
+[`canon-sparse --witness`](sparse.md).

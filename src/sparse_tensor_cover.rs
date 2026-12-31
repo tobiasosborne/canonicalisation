@@ -4,6 +4,23 @@
 //! to produce a proposal and `canon-sparse-cover-check --tensor` to check it
 //! against the original written product. The witness-only sparse API uses
 //! a different graph order and does not require dense signed replay.
+//!
+//! ```
+//! use canonicalisation::{Sign, answer::Outcome, sparse::Graph, tensor::Space};
+//!
+//! let fork = Graph::new(vec![0; 3], &[(0, 1), (0, 2)])?;
+//! let (_palette, doc) = fork.tensor(true);
+//! let space = Space::new(doc.declarations)?;
+//! let Outcome::Answer(proof) = space.canonicalise_sparse_covered(&doc.monomial, 100)? else {
+//!     panic!("expected the fork to fit")
+//! };
+//! assert_eq!(proof.sign(), Sign::Zero);
+//! assert_eq!(proof.stabiliser_order().to_string(), "2");
+//! assert!(proof.stabiliser().iter().any(|g| g.negative));
+//! let mut bytes = Vec::new();
+//! proof.write(&mut bytes)?;
+//! # Ok::<(), Box<dyn std::error::Error>>(())
+//! ```
 
 use crate::order::Order;
 use crate::sparse::Coverage;
