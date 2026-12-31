@@ -383,10 +383,13 @@ public:
             throw std::invalid_argument("unsupported scalar projection");
         if (h < 2 || h > 4 || top < 2 || top > 512)
             throw std::invalid_argument("unsupported scalar dimension or degree");
+        // The H=4 seeds include denominators divisible by 3^7 and 5^4.
+        // Include 27 and 25 even for a request of degree zero.
+        const int span = std::max(top+16, 27);
         extra = 1;
-        for (int i = 2; i <= 2*(top+16); ++i) {
+        for (int i = 2; i <= 2*span; ++i) {
             mpz_lcm_ui(extra.get_mpz_t(), extra.get_mpz_t(), i);
-            if (i == top+16) denominator = extra;
+            if (i == span) denominator = extra;
         }
         mpz_pow_ui(denominator.get_mpz_t(), denominator.get_mpz_t(), 3);
         mpz_pow_ui(extra.get_mpz_t(), extra.get_mpz_t(), 5);
