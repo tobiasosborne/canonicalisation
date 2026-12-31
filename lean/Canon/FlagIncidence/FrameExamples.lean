@@ -38,4 +38,43 @@ theorem standalone :
       ((Local.free (show readPiece 1 beforeWord = some before from (Option.some_get _).symm)).generators
         before_verified.1) = some 4 := by decide +kernel
 
+/-! ## A complete gluing with a loop on each side
+
+Both partial words are the checked example above. Use literal involutions
+for the glued claim so kernel reduction only needs the eight slot entries. -/
+
+private def flipSlots (a : Vector (Slot 2) (4 * 2))
+    (inv : ∀ i : Slot 2, a (a i) = i := by decide +kernel)
+    (block : ∀ i : Slot 2, vertex (a i) = vertex (a (slot (vertex i) 0)) := by decide +kernel) :
+    Move 2 := ⟨a, a, inv, inv, block, block⟩
+
+private def leftLoop := flipSlots #v[0,1,3,2,4,5,6,7]
+private def rightLoop := flipSlots #v[0,1,2,3,4,5,7,6]
+private def swapLegs := flipSlots #v[1,0,2,3,5,4,6,7]
+private def exchange := flipSlots #v[4,5,6,7,0,1,2,3]
+private def leftLegs := flipSlots #v[1,0,2,3,4,5,6,7]
+private def rightLegs := flipSlots #v[0,1,2,3,5,4,6,7]
+
+private def joined : Glued.Claim 2 where
+  input := both
+  rep := (readMatching 2 #[1,0,4,5,2,3,7,6]).get (by decide +kernel)
+  transport := flipSlots #v[2,3,0,1,4,5,6,7]
+  full := ⟨16, [leftLoop, swapLegs, rightLoop, exchange]⟩
+  cut := ⟨8, [leftLoop, swapLegs, rightLoop]⟩
+  left := ⟨⟨4, [leftLegs, leftLoop]⟩, 2, 2⟩
+  right := ⟨⟨4, [rightLegs, rightLoop]⟩, 2, 2⟩
+  orbit := 72
+  placements := 2
+  matchings := 2
+  signs := ⟨.zero, .zero, .zero, .positive, .zero⟩
+  basis := [(3,0)]
+
+private def supplied : Glued.Input := ⟨[4,4,3,2], [4,4,3,2], [0,1]⟩
+
+example : ∃ (l : PieceReplay joined.input (Glued.initial 2 1) free pinned)
+    (r : PieceReplay joined.input rightSide free pinned),
+    l.Agreement joined.left ∧ r.Agreement joined.right := by
+  have ok : Glued.check supplied (Glued.initial 2 1) joined = true := by decide +kernel
+  exact (gluing_agree ok before_ok before_ok).2.2
+
 end Canon.FlagIncidence.Examples.Loop

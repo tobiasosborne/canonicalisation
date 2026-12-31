@@ -14,10 +14,10 @@ sys.path.insert(0, str(ROOT / "benches"))
 from glued_reference import FIXTURES
 
 
-def run(*args, reject=False):
+def run(*args, reject=None):
     p = subprocess.run(list(map(str, args)), text=True, capture_output=True, timeout=30)
     if reject:
-        expected = f"canon-flag-check: invalid {args[1]} mate word or sparse coverage proof"
+        expected = f"canon-flag-check: {reject}"
         if p.returncode != 1 or p.stdout or p.stderr.strip() != expected:
             raise ValueError(f"expected a rejected check for {args}, got {p}")
     elif p.returncode:
@@ -48,7 +48,11 @@ def group(proof, word):
                 assert image[i // 4] == p[i] // 4
                 assert word[p[i]] == (len(word) if j == len(word) else p[j])
             gens.append(p)
-    pending = [tuple(range(4 * n))]
+    return closure(len(word), gens)
+
+
+def closure(width, gens):
+    pending = [tuple(range(width))]
     elements = set(pending)
     while pending:
         p = pending.pop()
@@ -61,10 +65,25 @@ def group(proof, word):
 
 
 def boundary(elements, legs):
-    effects = {tuple(p[i] for i in legs) for p in elements}
+    ranks = {slot: i for i, slot in enumerate(legs)}
+    effects = {tuple(ranks[p[i]] for i in legs) for p in elements}
     kernel = {p for p in elements if all(p[i] == i for i in legs)}
     assert len(effects) * len(kernel) == len(elements)
-    return len(effects), kernel
+    return effects, kernel
+
+
+def glued_image(report, side, local):
+    """Project the glued claim's piece generators before closing on leg ranks."""
+    start = next(i for i, line in enumerate(report) if line.startswith(side + "-generators "))
+    count = int(report[start].split()[1])
+    legs = [j for j, k in enumerate(local) if k == len(local)]
+    rank = {s: i for i, s in enumerate(legs)}
+    gens = []
+    for line in report[start + 1:start + 1 + count]:
+        g = tuple(map(int, line.split()))
+        assert len(g) == len(local)
+        gens.append(tuple(rank[g[s]] for s in rank))
+    return closure(len(rank), gens)
 
 
 class Replay:
@@ -76,6 +95,7 @@ class Replay:
         self.graph_checker = graph_checker
         self.glued_checker = glued_checker
         self.counts = Counter()
+        self.images = {}
 
     def produce(self, graph):
         self.counts["proofs"] += 1
@@ -93,7 +113,9 @@ class Replay:
         n = len(word) // 4
         left = n if full else cut
         result = run(self.checker, "closed", left, proof, *word)
-        assert result == f"verified closed quartic, {n} vertices, order {order}\n", (word, left, result)
+        scope = "full" if left == n else f"cut {left}"
+        assert result == (f"verified closed quartic, {n} vertices, {scope}, "
+                          f"order {order}\n"), (word, left, result)
         actual = group(proof, word)
         assert len(actual) == order
         if expected is not None:
@@ -114,12 +136,13 @@ class Replay:
         legs = [i for i, j in enumerate(local) if j == len(local)]
         effects, fixed = boundary(elements, legs)
         assert fixed == group(pinned, local)
-        assert (len(elements), len(fixed), effects) == expected
+        assert (len(elements), len(fixed), len(effects)) == expected
+        self.images[local] = effects
         self.counts["pieces"] += 1
         return local, free, pinned
 
     def agree(self, word, cut, full, marked, left, right):
-        """Check the frame-chain claim for this word and compare its orders."""
+        """Compare the verified orders and the two sets of boundary permutations."""
         source, claim = (self.directory / f"glued.{s}" for s in ("input", "claim"))
         run(self.glued, "export", source, claim, cut, *word)
         rows = (s.split() for s in run(self.glued_checker, source, claim).splitlines())
@@ -127,10 +150,13 @@ class Replay:
         orders = [int(found["orders"][i]) for i in (0, 2)]
         pieces = [(int(a), int(k), int(b)) for a, b, k in (found["left"], found["right"])]
         assert (*orders, *pieces) == (full, marked, left, right), (word, cut, found)
+        report = claim.read_text().splitlines()
+        for side, local in (("left", part(word, 0, cut)), ("right", part(word, cut, len(word) // 4))):
+            assert glued_image(report, side, local) == self.images[local], (word, cut, side)
         self.counts["claims"] += 1
 
-    def reject(self, *args):
-        run(self.checker, *args, reject=True)
+    def reject(self, *args, reason=None):
+        run(self.checker, *args, reject=reason or f"invalid {args[0]} sparse coverage proof")
         self.counts["rejections"] += 1
 
 
@@ -181,7 +207,7 @@ def fixtures(replay):
         c, group_at_cut = replay.closed(word, cut, marked)
         legs = [i for i in range(4 * cut) if word[i] >= 4 * cut]
         effects, kernel = boundary(group_at_cut, legs)
-        assert effects == image and len(kernel) == marked // image
+        assert len(effects) == image and len(kernel) == marked // image
         left, right = pieces[case.name]
         assert len(kernel) == left[1] * right[1]
         l, a, b = replay.piece(word, cut, "left", left)
@@ -213,6 +239,19 @@ def mutations(replay, proof):
         path = replay.directory / "changed.cover"
         path.write_text("\n".join(changed) + "\n")
         yield path
+
+
+def malformed(replay, found):
+    word, full, _, _, free, pinned = found["parallel-four"]
+    replay.reject("closed", 3, full, *word, reason="left vertex count exceeds total")
+    for args, limit in [(("closed", 1, full), 4), (("piece", free, pinned), 5)]:
+        replay.reject(*args, 1, 0, 3, reason="mate word length must be a multiple of four")
+        for bad, reason in [
+            ((0, 1, 3, 2), "slot 0 mated to itself"),
+            ((1, 0, 1, 2), "slot 1 does not point back to 2"),
+            ((limit, 0, 3, 2), f"slot {limit} out of range"),
+        ]:
+            replay.reject(*args, *bad, reason=f"invalid {args[0]} mate word: {reason}")
 
 
 def substitutions(replay, found):
@@ -279,6 +318,8 @@ def ranks(replay):
     q, g, e = replay.piece(exchanged, 2, "left", (12, 2, 6))
     assert representative(f) == representative(g)
     assert representative(d) != representative(e)
+    # Both images have order six. Their fixed leg has a different rank.
+    assert replay.images[p] != replay.images[q]
     replay.reject("piece", f, e, *p)
     replay.reject("piece", g, d, *q)
 
@@ -309,6 +350,7 @@ def main():
     with TemporaryDirectory(prefix="flag-replay-") as directory:
         replay = Replay(Path(directory), *sys.argv[1:])
         found = fixtures(replay)
+        malformed(replay, found)
         substitutions(replay, found)
         lost_kernel(replay, found)
         ranks(replay)
