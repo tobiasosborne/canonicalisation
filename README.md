@@ -69,11 +69,11 @@ the maps in two graph orders. An answer records the evidence available
 for each claim. Producing a certificate and checking it are separate steps.
 
 The [gluing guide](docs/glued.md) replays your own slots in Lean.
-`make glued-check` does this for all 105 pairings and rejects 114 corrupted
-claims. `make flag-check` recovers the same groups a second way, from
-[graph coverage proofs](docs/sparse-coverage.md). A lost boundary symmetry
-fails both. Rust still solves the curvature equations. Lean checks the
-coordinates it reports.
+`make glued-check` does this for all 105 pairings and rejects every
+corrupted claim in its suite. `make flag-check` recovers the same groups
+a second way, from [graph coverage proofs](docs/sparse-coverage.md).
+A claim that drops a boundary symmetry fails both. Rust still solves the
+curvature equations. Lean checks the coordinates it reports.
 
 ## From 20! wirings to 42 diagrams
 

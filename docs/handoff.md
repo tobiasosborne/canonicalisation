@@ -146,8 +146,9 @@ kernel that the first example cannot detect.
    on the proofs it accepts.
 2. **One reproducible example.** The [glued example](glued.md) agrees
    with the specialised solvers and an independent enumeration of all
-   105 pairings. Replay accepts each correct claim and rejects 114
-   corrupted ones. The answers to the three walkthrough questions are
+   105 pairings. Replay accepts each correct claim and rejects every
+   corrupted one in its suite, including a lost boundary symmetry and
+   each wrong sign. The answers to the three walkthrough questions are
    in the [proof](proofs/glued.md). It follows
    the [Lamport and Lean proof standard](../CONTRIBUTING.md#mathematical-changes).
 3. **One recorded baseline.** The [measurement page](measurements/stabilisation.md)
