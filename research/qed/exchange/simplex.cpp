@@ -83,7 +83,8 @@ Sparse read_poly() {
     Sparse v(count);
     for(auto& a:v)
         if(!(cin>>a.n>>a.i>>a.j>>a.l>>a.c) || a.n<0 || a.n>8 ||
-                a.i<0 || a.j<0 || a.l<0 || a.i+a.j+a.l>16)
+                a.i<0 || a.j<0 || a.l<0 || a.i>16 || a.j>16 || a.l>16 ||
+                a.i+a.j+a.l>16 || a.c < -1000000 || a.c > 1000000)
             throw runtime_error("bad term");
     return v;
 }
@@ -104,6 +105,10 @@ struct Source {
         if(vertex[0]!=scale) throw runtime_error("vertex normalisation");
         for(int t=0;t<2;t++) for(auto a:read_poly())
             flow[{a.n,a.i,a.j,a.l}][t]+=a.c;
+        for(auto& [key,weights]:flow){
+            auto [m,i,j,l]=key;
+            if(m==0 && (i || j || l)) throw runtime_error("nonconstant Euler pivot");
+        }
         if(flow[{0,0,0,0}]!=std::array<int,2>{1,0}) throw runtime_error("bad mass pivot");
         den=read_poly();
         for(int p=0;p<=k;p++) for(int q=p;q<=k;q++) head[p][q]=read_poly();
@@ -236,6 +241,7 @@ Q boundary(const Poly& B,int m) {
     }
     common=common*common*fact[M];
     Z sum=0;
+    Q left=0,right=0;
     // Regroup the two entries in the same photon arc before using beta.
     for(int s=0;s<=B.degree;s++) for(int l=0;l<=s;l++){
         int t=s-l;
@@ -247,6 +253,8 @@ Q boundary(const Poly& B,int m) {
         if(v==0) continue;
         int a=t+2-m,b=l+2-m;
         Q beta=0;
+        if(!a) left+=Q(v)/fact[t+1]/(l+1);
+        if(!b) right+=Q(v)/fact[t+1]/(l+1);
         if(a && b) beta=Q(fact[a-1]*fact[b-1],fact[a+b-1]);
         else if(a+b) beta=-harm[a+b-1];
         beta.canonicalize();
@@ -254,6 +262,7 @@ Q boundary(const Poly& B,int m) {
         if(w.get_den()!=1) throw runtime_error("insufficient beta scale");
         sum+=w.get_num()*v;
     }
+    if(left!=0 || right!=0) throw runtime_error("uncancelled contact endpoint");
     Q result(sum,common);
     result.canonicalize();
     return result;

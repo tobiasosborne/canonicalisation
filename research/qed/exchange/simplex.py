@@ -57,6 +57,8 @@ def kernels(k):
             if s:
                 a = mul(a,*([add(ONE,mul(s//abs(s),R[i]))]*abs(s)))
         heads[p,q].update(a)
+    if any(w and min(i,j,l)==0 for (_,i,j,l),w in heads.get((2,2),{}).items()):
+        raise ArithmeticError("lost two-photon support")
     return den,heads
 
 
