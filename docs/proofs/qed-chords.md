@@ -348,7 +348,55 @@ their fields agree. Apply `QEDBatch.accepts` and its size theorem
 (`Replay.accepts`). Premature termination supplies no completeness
 claim. The checker stores the full set of graph keys.
 
+## F. Exhaustiveness in the general graph replay
+
+**Assume** no external fermions, $P=p+1$ fixed photon names and loop
+rank $L=c+1$. Choose connected or proper and `one` or `one-even`.
+Start the [general replay](qed.md#r-replay) with an empty set. Require
+all transitions to succeed and the final size to equal `oneCount p c b`,
+where $b$ requests even length. This check is in addition to the count
+supplied by the caller.
+
+**Prove** the canonical keys are a permutation of `oneTables p c b`.
+A diagram in any numbering passes the specified cuts exactly when it
+is isomorphic to a submitted input.
+
+**Lean** [Coverage](../../lean/Canon/QEDChords/Coverage.lean),
+`QEDReplay.accepted_one_complete`.
+
+**⟨1⟩1. Embed the classes in C's list.** For any matching diagram,
+`QEDReplay.Rule.one_iff` and the empty incoming list give `Single`.
+Since $L>0$, `QEDCoverage.rank` gives $N+2=2L+P$, hence $N=2c+p+1$.
+By A ⟨1⟩7 its cycle has length $N$ and the diagram is already 1PI.
+For an odd $N$ with $b$ set, there is no such diagram. Otherwise B
+⟨1⟩4 and `mem_tables` put the least graph in `tables (2*c+p) p`.
+Equal keys imply isomorphism by `QEDGraph.least_eq_iff`, so this
+embeds **graph classes into rooted tables**. This direction supplies
+the upper bound even when the submitted inputs use arbitrary names.
+
+**⟨1⟩2. Check the bound.** Take the empty list in the excluded parity
+case and C's list otherwise. By C ⟨1⟩4–5 its length is zero or
+$(2c+p)!/(2^c c!)$ respectively. The checker uses `QEDCounts.photons`
+via `tables_length`, without generating the tables. By ⟨1⟩1 and
+`QEDBatch.sound` the accepted keys form a distinct subset. Equality of
+sizes gives reverse inclusion by `QEDBatch.covers`. Both lists are
+duplicate-free, hence permutations.
+
+**⟨1⟩3. QED.** For any matching diagram find its key by ⟨1⟩1–2 and
+apply `QEDGraph.least_eq_iff`. Conversely, an isomorphism from a row
+preserves the incoming length, photon count and classification by
+`Iso.incoming`, `names_eq` and `QEDGraph.classify_eq`. Thus all request
+conditions transfer from that row. The theorem needs no assumption
+about producer coverage or the accuracy of the caller's estimate.
+
 ### Evidence and limits
+
+At $P=1,c=0$ the unique table of C passes `one` and fails `one-even`.
+[General replay tests](../../tests/qed_replay.py) compare the 630 keys
+with the eight-vertex single-cycle slice of a separate 744-row stream.
+Removing a middle row and supplying 629 as the expected count fails as
+incomplete for both selectors. Without a fixed photon, with external
+fermions or at zero loop rank, F gives no coverage guarantee.
 
 The hand example has successors $[1,2,3,4,5,0]$ and photon table
 $[6,3,4,1,2,7]$. The internal pairs $13,24$ alternate. The kernel
@@ -363,6 +411,6 @@ tip and permutes the other external names. It compares all words and
 skeleton bits, runs the [reader](../../lean/ChordMain.lean) and tests
 mutations of individual rows, lists and dimensions. The full run
 includes all 45,360 six-photon two-chord rows. These tests exercise
-the producer and the cross-language boundary. Theorems B–E concern
+the producer and the cross-language boundary. Theorems B–F concern
 typed Lean values. Parsing, I/O, native execution, resource availability
 and the Rust implementation remain outside the kernel proof.

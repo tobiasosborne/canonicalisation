@@ -1,4 +1,4 @@
-import Canon.QEDReplay
+import Canon.QEDChords.Coverage
 
 open Canon.QEDGraph Canon.QEDBatch Canon.QEDReplay
 
@@ -54,6 +54,10 @@ def main (args : List String) : IO UInt32 := do
       let some next := step (test p) seen row
         | throw (IO.userError s!"invalid or repeated class at record {line}")
       seen := next
+    if let ⟨0, photons+1, chords+1, _, .one even⟩ := p then
+      let total := oneCount photons chords even
+      unless seen.size = total do
+        throw (IO.userError s!"incomplete one-cycle replay: expected {total} classes, got {seen.size}")
     unless seen.size = expected do
       throw (IO.userError s!"expected {expected} classes, got {seen.size}")
     IO.println s!"verified {seen.size} distinct QED classes"

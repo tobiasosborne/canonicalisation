@@ -91,7 +91,7 @@ def main():
     args = parser.parse_args()
     marks(args.producer, args.checker)
 
-    def check(spec, data, valid=True):
+    def check(spec, data, valid=True, reason=None):
         result = subprocess.run(
             [args.checker, *map(str, spec)], input=data, capture_output=True, check=False
         )
@@ -101,6 +101,8 @@ def main():
                 raise RuntimeError((spec, result.returncode, result.stdout, result.stderr))
         elif result.returncode != 1 or not result.stderr.startswith(b"canon-qed-check:"):
             raise RuntimeError(("expected rejection", spec, result))
+        elif reason and result.stderr != f"canon-qed-check: {reason}\n".encode():
+            raise RuntimeError(("wrong rejection", spec, reason, result))
 
     def replay(f, p, loops, kind, cycles, total):
         flags = ["--proper"] if kind == "proper" else []
@@ -154,11 +156,20 @@ def main():
     odd = replay(0, 1, 1, "proper", "one", 1)
     check([0, 1, 1, "proper", "one-even", 1], odd, False)
     check([0, 1, 1, "proper", "none", 1], odd, False)
+    replay(0, 1, 1, "proper", "one-even", 0)
     replay(0, 4, 2, "proper", "one-even", 60)
     replay(0, 4, 3, "proper", "none", 0)
     full = replay(0, 4, 3, "proper", "even", 744).splitlines()
     single = [0, 4, 3, "proper", "one-even", 630]
-    chosen = replay(*single).splitlines()
+    data = replay(*single)
+    chosen = data.splitlines()
+    check([0, 4, 3, "connected", "one", 630], data)
+    # Records have no ordinal field. Close the gap and lower the caller's
+    # count too, so only the independently proved bound detects the omission.
+    shortened = b"\n".join(chosen[:314] + chosen[315:]) + b"\n"
+    for rule in ("one", "one-even"):
+        check([0, 4, 3, "proper", rule, 629], shortened, False,
+              "incomplete one-cycle replay: expected 630 classes, got 629")
 
     def keys_of(rows):
         return sorted(tuple(line.split(b"|")[3:6]) for line in rows)
