@@ -117,15 +117,21 @@ def momenta(label,d):
 
 
 def angular4(label,order):
-    """Degree-four cubature on the sphere of self-dual complex structures."""
-    assert order in (0,2,4)
+    """Degree-six cubature on the sphere of self-dual complex structures."""
+    assert order in (0,2,4,6)
     ks,_ = momenta(label,4)
     axes = [(1,0,0),(0,1,0),(0,0,1)]
     diagonals = [(1,i,j) for i,j in product((-1,1),repeat=2)]
     def f(t):
         return inverse_trace(label,ks,structure(*t),order)
-    return (Fraction(2,15)*sum(map(f,axes))
-            + Fraction(3,20*3**(order//2))*sum(map(f,diagonals)))
+    if order<=4:
+        return (Fraction(2,15)*sum(map(f,axes))
+                + Fraction(3,20*3**(order//2))*sum(map(f,diagonals)))
+    faces = [(1,i,0) for i in (-1,1)] + [(1,0,i) for i in (-1,1)] + [
+        (0,1,i) for i in (-1,1)]
+    return (Fraction(10,105)*sum(map(f,axes))
+            + Fraction(16,210*2**3)*sum(map(f,faces))
+            + Fraction(9,140*3**3)*sum(map(f,diagonals)))
 
 
 def polynomial(coeffs,d):
