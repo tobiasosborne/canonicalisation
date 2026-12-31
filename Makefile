@@ -82,6 +82,7 @@ defect-check: lean
 sparse-check: build
 	python3 tests/sparse_replay.py "$(CARGO_TARGET_DIR)/debug/canon-sparse" lean/.lake/build/bin/canon-sparse-check
 	python3 tests/sparse_coverage.py "$(CARGO_TARGET_DIR)/debug/canon-sparse-cover" lean/.lake/build/bin/canon-sparse-cover-check
+	python3 tests/sparse_tensor_written.py "$(CARGO_TARGET_DIR)/debug/canon-sparse-cover" lean/.lake/build/bin/canon-sparse-cover-check
 
 .PHONY: flag-check
 check: flag-check

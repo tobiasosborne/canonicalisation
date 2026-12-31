@@ -244,6 +244,7 @@ guard](../src/tensor.rs) of $2^{26}$ estimated entries. Lean constructs
 the incidence rows by scanning pairs of vertices and builds an exact
 stabiliser chain for the declared group. The graph count and one
 kernel membership test determine the signed order.
-Neither step is bounded by the graph proof length. For large inputs
-needing only witness evidence, keep using
-[`canon-sparse --witness`](sparse.md).
+Neither step is bounded by the graph proof length. The size guard does
+not bound the time either. Building the chain dominates and can take
+minutes for products far below the guard. For large inputs needing only
+witness evidence, keep using [`canon-sparse --witness`](sparse.md).
