@@ -51,11 +51,29 @@ static void run(int H, int degree) {
     Stream t(H,degree);
     require(t.scale() > 0);
     long long rows = 0;
+    std::vector<Jet> previous[4][4];
     for (int M = 2; M <= degree+2*(H-1); ++M) {
         require(t.next() && t.degree() == M);
         for (int e = 1; e < H; ++e) for (int f = 1; f < H; ++f) {
             int n = M-e-f;
-            if (n > degree) continue;
+            if (n < 0 || n > degree) continue;
+            // Independent scale derivative at two zero indices. Every
+            // raised child still has a zero and is public in this layer.
+            auto& prev = previous[e][f];
+            for (int b = 0; b < n; ++b) {
+                int c = n-1-b;
+                const auto& x = t(1,b,c,0,e,f);
+                const auto& y = t(0,b+1,c,0,e,f);
+                const auto& z = t(0,b,c+1,0,e,f);
+                const auto& w = t(0,b,c,1,e,f);
+                for (int j = 0; j < 4; ++j) {
+                    mpz_class rhs = (M+3-3*H)*prev[b][j];
+                    if (j) rhs += 3*prev[b][j-1];
+                    require(x[j]+y[j]+z[j]+w[j] == rhs);
+                }
+            }
+            prev.clear();
+            for (int b = 0; b <= n; ++b) prev.push_back(t(0,b,n-b,0,e,f));
             for (int b = 0; b <= n; ++b) for (int c = 0; b+c <= n; ++c) {
                 int d = n-b-c;
                 const auto& x = t(0,b,c,d,e,f);
@@ -65,7 +83,8 @@ static void run(int H, int degree) {
                     require(x == t(c,d,0,b,e,f));
                     require(x == t(d,0,b,c,f,e));
                 }
-                if (n <= 6) print_row(t,H,b,c,d,e,f);
+                if (n <= 6 || (n == degree && e == H-1 && f == 1 && d == 0 &&
+                               (c == 0 || c == n/3))) print_row(t,H,b,c,d,e,f);
                 ++rows;
             }
         }
