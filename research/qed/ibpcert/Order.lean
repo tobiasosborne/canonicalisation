@@ -126,21 +126,77 @@ theorem run_order {is : List Node} (ok : run is m = some m')
       · contradiction
     · contradiction
 
-theorem replay_order {scale : P} {steps : List Node} {xs : List Term} {c : Claim}
-    (ok : replay scale steps xs c = true) : Ordered steps := by
-  unfold replay at ok
-  split at ok
-  · contradiction
-  dsimp only at ok
-  split at ok
-  · contradiction
-  split at ok
-  · contradiction
-  split at ok
-  · contradiction
-  split at ok
-  · contradiction
-  rename_i _ flowOk
-  exact (run_order flowOk ok).1
+theorem load_retains {q : Quotients} (sign : Int) (xs : List Term)
+    (ok : load q sign xs m = some m') :
+    Retains m m' ∧ ∀ x ∈ xs, openAt m' (orient x.2) := by
+  induction xs generalizing m with
+  | nil =>
+    cases ok
+    exact ⟨⟨fun _ h => h, fun _ h => h⟩, by simp⟩
+  | cons x xs ih =>
+    obtain ⟨x,i⟩ := x
+    rw [load] at ok
+    split at ok
+    · contradiction
+    split at ok
+    · contradiction
+    split at ok
+    · contradiction
+    rename_i _ cr
+    obtain ⟨k₁,here⟩ := credit_retains cr
+    obtain ⟨k₂,tail⟩ := ih ok
+    refine ⟨⟨fun j h => k₂.openSlot j (k₁.openSlot j h),
+      fun j h => k₂.closedSlot j (k₁.closedSlot j h)⟩,?_⟩
+    intro x hx
+    rcases List.mem_cons.mp hx with rfl | hx
+    · exact k₂.openSlot _ here
+    · exact tail _ hx
+
+/-- Completeness is for a given finite trace of successful operations.
+There is no bound claimed on discovery of such a trace. -/
+def Trace (scale : P) (steps : List Node) (xs : List Term) (c : Claim) : Prop :=
+  let q := prepare scale (c.terms ++ xs)
+  scale.trim ≠ [] ∧ c.count = xs.length ∧
+  q.toList.all (fun x => P.divides scale x.1 x.2) = true ∧
+  ∃ init start finish, load q (-1) c.terms ∅ = some init ∧ load q 1 xs init = some start ∧
+    run steps start = some finish ∧ finish.toList.all (fun x => settled x.1 x.2) = true
+
+variable {scale : P} {steps : List Node} {xs : List Term} {c : Claim}
+
+theorem replay_iff : replay scale steps xs c = true ↔ Trace scale steps xs c := by
+  unfold replay Trace
+  dsimp only
+  constructor
+  · intro ok
+    split at ok
+    · contradiction
+    rename_i h
+    simp only [Bool.or_eq_true, List.isEmpty_iff, bne_iff_ne, not_or, Classical.not_not] at h
+    split at ok
+    · contradiction
+    rename_i checked
+    simp only [Bool.not_eq_true', Bool.not_eq_false] at checked
+    split at ok
+    · contradiction
+    rename_i init cOk
+    split at ok
+    · contradiction
+    rename_i start inputOk
+    split at ok
+    · contradiction
+    rename_i finish flowOk
+    exact ⟨h.1,h.2,checked,init,start,finish,cOk,inputOk,flowOk,ok⟩
+  · rintro ⟨nz,count,checked,init,start,finish,cOk,inputOk,flowOk,done⟩
+    simp [nz, count, checked, cOk, inputOk, flowOk, done]
+
+theorem replay_order (ok : replay scale steps xs c = true) : Ordered steps := by
+  obtain ⟨_,_,_,_,_,_,_,_,flowOk,done⟩ := replay_iff.mp ok
+  exact (run_order flowOk done).1
+
+/-- Coverage includes every occurrence even if its aggregate weight vanishes. -/
+theorem replay_coverage (ok : replay scale steps xs c = true) :
+    ∀ x ∈ xs, master (orient x.2) = true ∨ orient x.2 ∈ steps := by
+  obtain ⟨_,_,_,_,_,_,_,inputOk,flowOk,done⟩ := replay_iff.mp ok
+  exact fun x hx => (run_order flowOk done).2.2 _ ((load_retains _ _ inputOk).2 x hx)
 
 end Cert

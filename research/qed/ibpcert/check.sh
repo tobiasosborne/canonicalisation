@@ -25,6 +25,7 @@ import Examples
 #print axioms Cert.replay_sound
 #print axioms Cert.replay_channels
 #print axioms Cert.replay_order
+#print axioms Cert.replay_coverage
 #print axioms Cert.Examples.accepted
 LEAN
 python3 tests.py
