@@ -137,6 +137,14 @@ theorem check_weaken (run : check p q (.complete budget) ≠ .rejected) :
     obtain ⟨hp, w, _⟩ := check_inconclusive_iff.mp h
     exact check_witnesses_iff.mpr ⟨hp, w⟩
 
+/-- Replay binds the word itself, including when lengths, labels and orbits
+agree. The allowed group can still change, so callers must supply it again. -/
+theorem check_binds_input {y : Word} (ok : check p q .witnesses = .accepted)
+    (other : check { p with input := y } q .witnesses = .accepted) : p.input = y := by
+  obtain ⟨_, w⟩ := check_witnesses_iff.mp ok
+  obtain ⟨_, v⟩ := check_witnesses_iff.mp other
+  exact congrArg Subtype.val (w.input_unique v)
+
 /-- At the weaker scope this is a statement about the submitted word, even
 if it is not the least image. -/
 theorem witness_zero (ok : check p q .witnesses = .accepted) (hz : q.sign = .zero) (b : Bool) :

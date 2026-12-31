@@ -1,13 +1,15 @@
 //! Exhaustive transport queries in small ambient groups. None of the oracles
 //! use stabiliser chains, sifting, the selector or a canonical search.
 
-use canonicalisation::answer::{Check, Outcome, Request, Submission, Word, check_sparse};
+use canonicalisation::answer::{
+    Check, Exhausted, Outcome, Request, Strategy, Submission, Word, check_sparse,
+};
 use canonicalisation::group::Permutation;
 use canonicalisation::network::open::{Boundary, OpenKind, OpenNetwork, PortType};
 use canonicalisation::network::{Exchange, Move, Port, SlotGenerator, Wire};
 use canonicalisation::order::Order;
 use canonicalisation::sparse::{Graph, Labelling};
-use canonicalisation::{Generator, Sign};
+use canonicalisation::{Generator, Sign, coset};
 
 const S3: [[usize; 3]; 6] = [
     [0, 1, 2],
@@ -139,6 +141,98 @@ fn signed_maps_in_the_displayed_and_complete_cosets() {
             }
         }
     }
+}
+
+/// Every one- and two-generator action (up to order) on two positions and three labels.
+/// The guard, the minimum, the sign, the order, the coset and the exact image
+/// budget are all recomputed from a list of the whole group. The general coset
+/// search is run on the same inputs, whichever strategy was selected.
+#[test]
+fn guarded_strategies_agree_with_enumeration_and_the_general_search() {
+    let mut ambient = Vec::new();
+    for positions in [[0, 1], [1, 0]] {
+        for labels in S3 {
+            ambient.extend([false, true].map(|negative| Generator {
+                positions: positions.to_vec(),
+                labels: labels.to_vec(),
+                negative,
+            }));
+        }
+    }
+    let one = ambient[0].clone();
+    let singles = ambient.iter().map(|g| vec![g.clone()]);
+    let pairs = ambient
+        .iter()
+        .enumerate()
+        .flat_map(|(i, g)| ambient[i..].iter().map(|h| vec![g.clone(), h.clone()]));
+    let mut seen = [0; 3];
+    let mut cancelled = [0; 3];
+    for generators in singles.chain(pairs) {
+        let group = closure(one.clone(), &generators, then);
+        for code in 0..9 {
+            let input = [code / 3, code % 3];
+            let mut images: Vec<_> = group.iter().map(|g| image(g, &input)).collect();
+            images.sort_unstable();
+            images.dedup();
+            let reaching: Vec<_> = group
+                .iter()
+                .filter(|g| image(g, &input) == images[0])
+                .collect();
+            let odd = reaching.iter().filter(|g| g.negative).count();
+            let sign = match odd {
+                0 => Sign::Positive,
+                n if n == reaching.len() => Sign::Negative,
+                _ => Sign::Zero,
+            };
+            let fixed = generators.iter().all(|g| image(g, &input) == input);
+            let strategy = if fixed {
+                Strategy::Fixed
+            } else if generators.len() == 1 && then(&generators[0], &generators[0]) == one {
+                Strategy::Involution
+            } else {
+                Strategy::Cosets
+            };
+
+            let word = Word {
+                input: &input,
+                label_count: 3,
+                generators: &generators,
+            };
+            let solve = |image_budget| {
+                word.solve(Request {
+                    node_budget: 1024,
+                    check: Some(Check::Complete { image_budget }),
+                })
+                .unwrap()
+            };
+            let short = images.len() - 1;
+            assert!(matches!(
+                solve(short),
+                Outcome::Inconclusive(Exhausted::Images { limit }) if limit == short
+            ));
+            let Outcome::Answer(answer) = solve(images.len()) else {
+                panic!()
+            };
+            assert_eq!(answer.strategy(), strategy, "{word:?}");
+            seen[strategy as usize] += 1;
+            cancelled[strategy as usize] += usize::from(sign == Sign::Zero);
+            let general = coset::canonicalise(&input, 3, &generators, 1024).unwrap();
+            for view in [answer.canon(), general.canon()] {
+                assert_eq!(view.representative(), images[0]);
+                assert_eq!(view.coefficient().scalar(), Some(sign), "{word:?}");
+                assert_eq!(view.stabiliser_order(), Order::from(reaching.len() as u64));
+                let coset = view.transports().unwrap();
+                for g in &ambient {
+                    assert_eq!(coset.contains(g).unwrap(), reaching.contains(&g));
+                }
+            }
+        }
+    }
+    // Every branch occurs. A surviving involution has no nontrivial fixer,
+    // so it cannot cancel. Both of the other branches can.
+    assert_eq!(seen.iter().sum::<usize>(), 9 * (24 + 24 * 25 / 2));
+    assert!(seen.iter().all(|&n| n > 0), "{seen:?}");
+    assert!(cancelled[0] > 0 && cancelled[1] == 0 && cancelled[2] > 0);
 }
 
 #[test]

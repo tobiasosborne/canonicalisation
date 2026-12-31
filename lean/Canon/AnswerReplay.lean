@@ -95,6 +95,14 @@ theorem Witnessed.zero (w : Witnessed A neg x S q)
   obtain ⟨k, hk, hit⟩ := (w.displayed_signs mul b).mpr (by rw [hz]; rfl)
   exact ⟨_, (w.transports hk).1, (w.transports hk).2, hit⟩
 
+/-- The displayed image and transport determine the input. A claim accepted for
+one object is therefore a false claim about every other object. -/
+theorem Witnessed.input_unique {y : X} {T : List G} (w : Witnessed A neg x S q)
+    (v : Witnessed A neg y T q) : x = y := by
+  have back (z : X) : A.act (A.act z q.transporter) (K.inv q.transporter) = z := by
+    rw [A.act_mul, K.mul_inv, A.act_one]
+  rw [← back x, w.reaches, ← v.reaches, back]
+
 /-- A positive membership answer is safe at the weaker scope. The candidate
 is permitted and reaches the displayed image. -/
 theorem Witnessed.sift_sound [DecidableEq G] [DecidableEq P] (w : Witnessed A neg x S q)
