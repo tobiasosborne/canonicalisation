@@ -6,10 +6,25 @@ a numerator. Here we retain the interval until it has been replaced by its
 local operator. This gives a direct count and a way to skip the expansion
 of entire families of subtraction terms.
 
+**Result.** At four fixed photons and three loops the directed sector has
+630 bare diagrams and 1,296 nonempty proper forests. Under the physical
+hypotheses in §4 the latter reduce to **72 lower-loop derivative requests**.
+A nested subtraction cancels a wavefunction–mass product that survives in
+the disjoint sum. The two-loop on-shell mass constant is an input.
+
+| Question | Derivation | Lean |
+|---|---|---|
+| Which forests, with which multiplicities? | §§1–2 | [Coverage](Coverage.lean), [Slots](Slots.lean) |
+| What cancels before evaluating the core? | §§3–5 | [Slots](Slots.lean), [Ward](Ward.lean), [Mass](Mass.lean) |
+| When can a marked representative be reused? | §6 | [Transport](Transport.lean) |
+| What extends to all orders? | §§7–8 | [Contraction](Contraction.lean), [Ward](Ward.lean) |
+
 Run [check.sh](check.sh) with Bash from any directory. It uses Python 3
-and the repository's pinned Lean 4 toolchain with Std only. No library build
-or network input is needed with that toolchain installed. The code is an
-independent research calculation. There is no master integral evaluation.
+and the repository's pinned Lean 4 toolchain. Each proof imports only
+Std or another proof here. [Audit.lean](Audit.lean) checks all six modules
+for new axioms or dependencies beyond Lean's standard propositional
+extensionality, choice and quotient soundness. No library build or network
+input is needed with the toolchain installed.
 
 ## 1. Which embeddings can occur?
 
@@ -52,7 +67,7 @@ $\omega=4L-I_e-2I_\gamma=4-3E_e/2-E_\gamma$ by trivalence and Euler's
 formula. A proper subgraph with the full circle omits at least one photon
 pair, so $E_\gamma\ge N+2$. Otherwise, the electron edges form $p$ paths
 including isolated vertices, with $E_e=2p$. Thus $p=1$ and
-$E_\gamma\le1$ by §1 ⟨1⟩1 and §1's degree bound (`one_path`).
+$E_\gamma\le1$ by the degree bound (`one_path`).
 An omitted chord with both ends on this path would give two free ports.
 Consequently every internal pair is selected. With $h$ such pairs, the
 width in vertices is $2h$ (self-energy $S_h$) or $2h+1$ (vertex $V_h$).
@@ -445,3 +460,161 @@ after grouping per core. The sample values
 $\delta=-1,w=-4/7,\tau=-33/245$ test the algebra only. Deleting a nested
 term fails replay. Omitting $w\delta$ changes order two by a nonzero
 multiple of the first derivative.
+
+## 6. Which representatives may share work?
+
+**Claim R.** Consider terms built from leaves, ordered joins and local
+subtractions. A label includes all data read by the corresponding rule.
+A relabelling $\rho$ acts forward at every node. Let $E$ evaluate a term
+and $\tau_t$ act on its open result. Evaluation commutes with transport
+at **every subterm** iff the three local operations commute on reachable
+inputs. Complete weighted batches can then be evaluated once per
+representative. See [Transport.lean](Transport.lean).
+
+**⟨1⟩1. Prove the criterion** (`reuse_iff`). Necessity follows by
+applying $E(\rho t)=\tau_t E(t)$ to a leaf, then a join and a subtraction,
+substituting the same equality for each child. Conversely induct on the
+term. Use the leaf equation at the base. Replace the children by their
+transported values, then use the join or subtraction equation at the
+parent. Restricting to reachable inputs is important for necessity.
+
+**⟨1⟩2. Check the inventory** (`weighted_replay`). Give each occurrence
+an ID, including its embedding, and require the concatenated batches to
+be a permutation of the whole input list. Within a batch with representative
+$t$, replay $\rho_i t=t_i$ for each ID. By ⟨1⟩1 and invariance of addition
+under permutation, its contribution is
+$\sum_i c_i\,\tau_{i,t}(E(t))$. If the action is trivial this reduces
+to $(\sum_i c_i)E(t)$ by distributivity (`scalar_fibre`). A sign can
+be included in $c_i$. No averaging or division by a class size occurs.
+This proves R. **QED.**
+
+**Application.** For a local root, cut at its incoming electron leg,
+rename its internal pairs in order and retain the full marked template.
+The unique free photon, if any, becomes a formal port. The template is
+an open operator. Reattach that port to its actual label or chord, keep
+the ordered spinor indices and insert the operator at the routed momentum
+of that occurrence. The projector and scheme must be the same throughout.
+In this sector §4 supplies the form of the operator. Equivariance of
+regularised integration and projection is an input. An arbitrary momentum
+change or numerator rewrite still needs its own witness.
+
+For example, at $N=4,k=2$ the 1,296 nonempty forests request 1,488
+maximal-root attachments since 192 forests have two roots. They use 18
+open templates. The one-loop self and vertex templates have respectively
+576 and 528 occurrences. Each of the 16 remaining templates has 24,
+including a separate template for every possible inner embedding.
+[operators.py](operators.py) replays this partition and rejects both a
+repeated ID and a swap between the two children of `abab`. These numbers
+count uses of local operators, without identifying their outer integrals.
+
+**Failure examples.**
+
+- The rooted words `0123abab` and `0a1b2a3b` have identical chord
+  order. The first has six forests and the second only the empty one.
+  Even on the first word, marking the left or right triple gives different
+  insertion sites with the same original graph denominators.
+- For $G^2=1$ the inverses of $3I\pm G$ have the same scalar denominator
+  $8$ but numerators $3I\mp G$. The upper-left projection in the matrix
+  test distinguishes them. Transporting only denominators is insufficient.
+- A nonzero defect $v-w$ survives already at degree one in T. A residual
+  term from a missing wavefunction–mass product survives at degree two.
+  Matching the number of unweighted signs cannot repair either defect.
+
+## 7. A recurrence for all nested forests
+
+**Claim A.** The same contraction gives an exact all-$k$ count including
+overlaps as alternative choices and nesting of arbitrary depth. Let $t$
+count chords and $y$ selected nodes. Write $S,V$ for the series of open
+self-energy and vertex intervals **with their root selected**.
+Let $c_j$ count pairings of $2j$ ordered sites with every cut crossed,
+and $p_j=(2j-1)!!$, including $p_0=1$. Then
+
+$$
+\begin{aligned}
+c_h &= p_h-\sum_{j=1}^{h-1} c_j p_{h-j},\\
+S &= y\sum_{j\ge1} c_j t^j (1+V)^{2j}(1-S)^{-(2j-1)},\\
+V &= y\sum_{j\ge1} (2j-1)c_j t^j (1+V)^{2j+1}(1-S)^{-2j},\\
+F_N &= \sum_{j\ge0} W_j(N)t^j
+           \left(\frac{1+V}{1-S}\right)^{N+2j}.
+\end{aligned}
+$$
+
+**⟨1⟩1. Count bare open cores.** Split a pairing at its first closed
+nonempty prefix. The prefix has every cut crossed. The suffix is an
+arbitrary pairing. Subtract the possibilities for a proper prefix to
+obtain $c_h$. A single free photon can be inserted in exactly $2h-1$
+internal gaps. Deleting it leaves the cut test unchanged.
+
+**⟨1⟩2. Contract maximal proper children of an open root.** By F they
+are disjoint intervals. Partition the line into these blocks and singleton
+sites. Each block exports zero or one photon. If a pair straddles two
+blocks, both endpoints must be exported by §1 ⟨1⟩2. There are at least
+two blocks since a child cannot occupy the entire line.
+
+> **⟨2⟩1.** A cut inside a block is covered by that block. Across a block
+> boundary, a chord crosses iff a surviving label appears on both sides.
+> Thus flattening the blocks preserves the inter-block test
+> (`flatten_iff` in [Contraction.lean](Contraction.lean)).
+>
+> **⟨2⟩2.** A terminal block with no export would expose an uncovered
+> cut. Conversely, when both ends export, every block boundary gives a
+> nontrivial cut of the exported word and every cut of that word lifts
+> to one between blocks. Hence the core is covered and self insertions
+> occupy only internal gaps, with the converse also true (`contract_path`).
+
+**⟨1⟩3. Rebuild uniquely.** By ⟨1⟩2 the exported core has at least one
+chord and the same number of free photons as the root. Place zero or
+one selected vertex block at each site and a sequence of selected selves
+in each internal gap, retaining their individual forests in order. Rename
+all internal chords freshly and attach the exported ports. This is inverse
+to ⟨1⟩2. A new unselected UV subgraph spanning blocks causes no constraint.
+There are $2j+e$ sites and $2j+e-1$ gaps for $e=0,1$. Counting the selected
+root as $y$ gives both open equations. Every recursive child has strictly
+lower order, establishing uniqueness coefficient by coefficient.
+
+**⟨1⟩4. Close the circle.** Contract all maximal roots, retaining the
+fixed photons. Now the number of gaps equals the number of sites by C,
+which gives $F_N$. This proves A. **QED.**
+
+[counts.py](counts.py) computes these coefficients by integer convolution.
+It compares each open polynomial through $h=4$ with explicit pairings,
+subintervals and compatible families. For $N=4,k=3$ the closed polynomial
+$7560+14400y+11136y^2+3216y^3$ agrees with all 36,312 explicit forests.
+
+**Conditional all-order operator corollary.** Replace the counting
+weights by the *sums of projected open roots* at each site, including
+their descendants. This requires the §4 hypotheses at every order,
+which we verified algebraically only through two. Write $W=Z_2-1$,
+$M=(m_0-m)P$, and let $S,V$ now denote relative operators in this
+slot. The inverse term and the Ward identity give
+$S=-W+(1+W)M$, $V=W$. In the formal series ring, $1-S=(1+V)(1-M)$.
+Consequently $(1-S)^{-1}(1+V)=(1-M)^{-1}$ by associativity
+(`all_orders` in [Ward.lean](Ward.lean)). This is the ordered sequence
+of self insertions followed by the relative scalar vertex correction.
+The full site is the original vertex times the shifted propagator.
+One cannot substitute a polynomial in the mere counts of the open
+shapes for the projected open operators.
+
+## 8. What computation disappears?
+
+For $k=2$ the nonempty column follows from §2. The mass-placement
+column counts the surviving one-loop insertion on each two-loop core,
+one second-order mass shift per gap and one weak composition of two
+first-order mass insertions on each one-loop core. The last column
+counts the three derivative requests of M, one per two-loop core and
+two per one-loop core. Here $U=N!$.
+
+| $N$ | Nonempty forest terms | Mass placements | Core derivatives |
+|---|---:|---:|---:|
+| general | $(N^2+5N+18)U$ | $(N^2+4N+5)U/2$ | $W_1+2W_0$ |
+| 4 | 1,296 | 444 | 72 |
+| 6 | 60,480 | 23,400 | 2,760 |
+| 100, in units of $99!$ | 1,051,800 | 520,250 | 5,052 |
+
+The derivative route therefore replaces 1,296 requests by 72 at four
+photons, avoiding 1,224 explicit subtraction terms. These are counts of
+symbolic requests. They exclude the common $W_2$ bare terms, the work
+to obtain on-shell constants and the cost of evaluating any integral.
+The single-scale specialisation can apply the three scalar factors
+directly to already summed lower-loop coefficients. No timing or
+master-count improvement follows from these numbers alone.

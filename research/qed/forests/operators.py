@@ -148,6 +148,8 @@ def prepare():
     tau = -sigma2.a - delta * (A @ P @ P @ B).a
     assert sum(roots[key][0] for key in sigma) == tau + wave*delta
     assert sum(roots[key][1] for key in sigma) == sum(roots[key][1] for key in vertex)
+    roots["aa", None] = (delta, wave)
+    roots["axa", None] = (None, wave)
     return roots, tau
 
 
@@ -158,29 +160,73 @@ def factors(core):
                  for i, x in enumerate(core))
 
 
+def maximal_marks(family):
+    outer = max(family, key=lambda t: t.width, default=None)
+    return (outer,) if outer and outer.width > 3 else family
+
+
 def local_key(word, outer, family):
+    """External port x includes a chord leaving the interval."""
+    block = [word[i] for i in outer.sites(len(word))]
     names = {}
-    pattern = "".join("x" if word[i] >= 0 else
-                      names.setdefault(word[i], "ab"[min(1, len(names))])
-                      for i in outer.sites(len(word)))
-    child = next(((f.start-outer.start) % len(word) for f in family if f != outer), None)
-    return pattern, child
+    pattern = []
+    for t in block:
+        if block.count(t) == 1:
+            pattern.append("x")
+        else:
+            if t not in names:
+                names[t] = "ab"[len(names)]
+            pattern.append(names[t])
+    child = None
+    if outer.width > 3 and len(family) == 2:
+        inner, = (f for f in family if f != outer)
+        child = (inner.start-outer.start) % len(word)
+    return "".join(pattern), child
+
+
+def classes(roots):
+    """Replay the batch partition against every original occurrence ID."""
+    inventory = [(word, f, t) for word in words(4, 2) for f in forests(word)
+                 for t in maximal_marks(f)]
+    groups = defaultdict(list)
+    for i, (word, family, t) in enumerate(inventory):
+        groups[local_key(word, t, family)].append(i)
+
+    def verify(batches):
+        if set(batches) != set(roots):
+            return False
+        if sorted(i for group in batches.values() for i in group) != list(range(len(inventory))):
+            return False
+        for key, group in batches.items():
+            for i in group:
+                word, family, t = inventory[i]
+                if key != local_key(word, t, family):
+                    return False
+        return True
+
+    assert len(inventory) == 1488 and len(groups) == 18 and verify(groups)
+    assert len(groups["aa", None]) == 576 and len(groups["axa", None]) == 528
+    assert all(len(group) == 24 for (t, _), group in groups.items() if len(t) > 3)
+    # A repeated ID, then a different embedding of the same unmarked parent.
+    wrong = {key: group.copy() for key, group in groups.items()}
+    row = wrong["aa", None]
+    row[1] = row[0]
+    assert not verify(wrong)
+    a, b = groups["abab", 0], groups["abab", 1]
+    a[0], b[0] = b[0], a[0]
+    assert not verify(groups)
+    print("Replayed 1488 attachments in 18 classes, rejected duplicate and swapped child")
 
 
 def evaluate(word, family, roots):
     """Replace maximal intervals by their projected local operators.
     Multiply the actual P L P chains. No use of the transfer polynomial.
     """
-    outer = max(family, key=lambda t: t.width, default=None)
-    maximal = [outer] if outer and outer.width > 3 else family
     erased, wrappers, gaps = set(), {}, {}
-    for mark in maximal:
+    for mark in maximal_marks(family):
         sites = mark.sites(len(word))
         erased.update(sites)
-        if mark.width <= 3:
-            constant, slope = delta, wave
-        else:
-            constant, slope = roots[local_key(word, mark, family)]
+        constant, slope = roots[local_key(word, mark, family)]
         if mark.width % 2:
             centre = sites[1] if mark.width == 3 else next(i for i in sites if word[i] >= 0)
             erased.remove(centre)
@@ -253,6 +299,7 @@ def adversaries(roots, tau):
 if __name__ == "__main__":
     roots, tau = prepare()
     print(f"Toy on-shell data δ={delta}, w={wave}, τ={tau}")
+    classes(roots)
     for k in (1, 2):
         replay(k, roots, tau)
     adversaries(roots, tau)
