@@ -7,4 +7,7 @@ export ELAN_TOOLCHAIN
 lean --version
 lean -DwarningAsError=true Kernel.lean
 lean -DwarningAsError=true Reduction.lean
+lean -DwarningAsError=true Borel.lean
 python3 -B test_kernel.py
+python3 -B test_reduction.py
+python3 -B shell.py

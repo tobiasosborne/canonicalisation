@@ -194,6 +194,36 @@ def cleared(sector, times, mark=None, q=1, phase=1):
     return out
 
 
+def short_u(sector, times):
+    """Sew unmarked segments after selecting a subset of photon chords."""
+    checked(sector, times)
+    r = len(PAIRS[sector])
+    s = times[:2*r]
+
+    def S(x):
+        return {(-1,x):1, (-1,-x):-1}
+
+    def C(x):
+        return {(0,x):1, (0,-x):1}
+
+    total = sum(s)
+    out = {}
+    add(out,S(total),2**(2*r-1)*prod(times[2*r:]))
+    for j,(i,k) in enumerate(PAIRS[sector]):
+        t = sum(s[i:k])
+        a = times[5-j] if r == 2 else 1
+        add(out,mul(S(t),S(total-t)),a*2**(2*r-2))
+    if sector == "A":
+        add(out,mul(mul(S(s[0]),S(s[2])),S(s[1]+s[3])),2)
+    if sector == "X":
+        for i in range(4):
+            q = ONE
+            for j,t in enumerate(s):
+                q = mul(q, C(t) if i == j else S(t))
+            add(out,q)
+    return out
+
+
 def checked(sector, times):
     if sector not in PAIRS or len(times) != 3*len(PAIRS[sector]):
         raise ValueError("unknown sector or wrong number of times")

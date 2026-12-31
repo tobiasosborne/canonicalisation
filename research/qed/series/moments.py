@@ -1,8 +1,7 @@
 """Sparse homogeneous numerator expansion. No symbolic algebra dependencies."""
 from collections import defaultdict
 from functools import cache
-from itertools import product
-from math import comb, factorial, prod
+from math import comb, factorial, prod, isqrt
 
 from kernel import PAIRS, spin_routes, minors, add
 
@@ -38,7 +37,33 @@ def compositions(n, m):
     return [(x,) + tail for x in range(n+1) for tail in compositions(n-x, m-1)]
 
 
-def expand(sector, n):
+def orbit(code, sector):
+    """Permutations preserving U, with photon labels transported."""
+    a,b,c,d,e,f = powers(code,6)
+    if sector == "A":
+        seq = ((a,b,c,d,e,f),(a,d,c,b,e,f),(c,d,a,b,f,e),(c,b,a,d,f,e))
+    else:
+        seq = ((a,b,c,d,e,f),(d,c,b,a,e,f),(b,a,d,c,e,f),(c,d,a,b,e,f),
+               (b,c,d,a,f,e),(c,b,a,d,f,e),(a,d,c,b,f,e),(d,a,b,c,f,e))
+    return {i + (j << BITS) + (k << (2*BITS)) + (l << (3*BITS)) +
+            (u << (4*BITS)) + (v << (5*BITS)) for i,j,k,l,u,v in seq}
+
+
+def fold(p, sector):
+    """Push a polynomial to representatives, summing all coefficients."""
+    out = {}
+    seen = set()
+    for code in p:
+        if code not in seen:
+            indices = orbit(code,sector)
+            seen.update(indices)
+            total = sum(p.get(k,0) for k in indices)
+            if total:
+                out[min(indices)] = total
+    return out
+
+
+def expand(sector, n, integrated=False):
     """Integer-scaled output (scale, rows[(shift, spectator block count)]).
 
     Each encoded monomial in a row is divided by scale * U0^(d/2+shift).
@@ -51,7 +76,9 @@ def expand(sector, n):
     order = 2*n
     if order+(r+n)*(r+1) >= 1 << BITS:
         raise ValueError("increase BITS before expanding this order")
-    scale = factorial(order+1)
+    # For p prime, valuation_p((j+1)!) <= j by the digit sum formula.
+    scale = prod(p for p in range(2,order+2)
+                 if all(p % k for k in range(2,isqrt(p)+1)))
     steps = [1 << (i*BITS) for i in range(3*r)]
 
     @cache
@@ -78,9 +105,11 @@ def expand(sector, n):
     U = series(None, 1)
     assert all(not x for x in U[1::2])
     delta = [{}]+U[1:]
-    delta_powers = [[{0: 1}]]
-    for j in range(n):
-        delta_powers.append(convolution(delta_powers[-1], delta, order))
+    if integrated and r == 2:
+        for row in delta:
+            for index, value in row.items():
+                if any(row.get(i) != value for i in orbit(index,sector)):
+                    raise ArithmeticError("denominator lost its symmetry")
 
     @cache
     def spin_terms(spin):
@@ -108,14 +137,30 @@ def expand(sector, n):
         for row, terms in zip(groups[key], spin):
             add(row, terms)
 
-    out = defaultdict(dict)
-    for (blocks, k, phys), numerator in groups.items():
+    for key, numerator in groups.items():
         assert all(not row for row in numerator[1::2])
-        for j, factor in enumerate(delta_powers):
+        if integrated and r == 2:
+            groups[key] = [fold(p,sector) for p in numerator]
+    out = defaultdict(dict)
+    factor = [{0:1}]
+    for j in range(n+1):
+        combined = {}
+        for (blocks,k,phys), numerator in groups.items():
             a = 2**(r-k)*(-1)**j*comb(1+phys+j, j)
-            for t, row in enumerate(factor):
-                if row:
-                    add(out[k+j, blocks], multiply(row, numerator[order-t]), a)
+            if (blocks,k) not in combined:
+                combined[blocks,k] = [{} for _ in range(order+1-2*j)]
+            for dest, row in zip(combined[blocks,k],numerator):
+                add(dest,row,a)
+        for (blocks,k), numerator in combined.items():
+            row = {}
+            for t, f in enumerate(factor):
+                if f:
+                    add(row, multiply(f,numerator[order-t]))
+            if integrated and r == 2:
+                row = fold(row,sector)
+            add(out[k+j,blocks],row)
+        if j != n:
+            factor = convolution(factor,delta,order)
     return 2**r*scale**order, dict(out)
 
 

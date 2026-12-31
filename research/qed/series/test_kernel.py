@@ -3,7 +3,7 @@ from fractions import Fraction as Q
 from hashlib import sha256
 
 from cartesian import oracle
-from kernel import basis, evaluate, jet, cleared, divide
+from kernel import basis, evaluate, jet, cleared, divide, short_u
 
 
 def run():
@@ -15,6 +15,7 @@ def run():
     for name in unit:
         r = 1 if name == "two" else 2
         times = tuple(range(1, 3*r+1))
+        assert short_u(name, times) == cleared(name, times)
         rows = basis(name, times, 50)
         for extra in range(2*r+1):
             direct = oracle(name, times, 4+extra)
