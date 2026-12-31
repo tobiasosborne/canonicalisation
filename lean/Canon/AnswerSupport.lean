@@ -94,6 +94,77 @@ theorem projected_order {n : Nat}
   · intro v
     simp only [Projected, List.mem_map, mem]
 
+/-! ### Renumbering the active points
+
+A producer can store a permutation of the active points alone. Any faithful
+encoding of the maps still outside will do, in any group. It need not be
+defined sensibly on the maps rejected by the first test. -/
+
+section Compressed
+
+variable {Q : Type} {L : Group Q} {ρ : G → Q}
+
+theorem compressed_generated (one : ρ K.one = L.one)
+    (mul : ∀ {g h}, Outside B keep g → Outside B keep h →
+      ρ (K.mul g h) = L.mul (ρ g) (ρ h))
+    (all : ∀ s ∈ S, Outside B keep s) (b : Q) :
+    Generated L (S.map ρ) b ↔ ∃ g, Generated K S g ∧ ρ g = b := by
+  have inv {g} (hg : Outside B keep g) : ρ (K.inv g) = L.inv (ρ g) := by
+    have cancel : L.mul (ρ g) (ρ (K.inv g)) = L.one := by
+      rw [← mul hg ((subgroup B keep).inv hg), K.mul_inv, one]
+    calc
+      _ = L.mul (L.inv (ρ g)) (L.mul (ρ g) (ρ (K.inv g))) := by
+        rw [← L.mul_assoc, L.inv_mul, L.one_mul]
+      _ = _ := by rw [cancel, L.mul_one]
+  constructor
+  · intro hb
+    induction hb with
+    | one => exact ⟨_, .one, one⟩
+    | gen hm =>
+      obtain ⟨g, hg, rfl⟩ := List.mem_map.mp hm
+      exact ⟨g, .gen hg, rfl⟩
+    | mul _ _ ih ik =>
+      obtain ⟨g, hg, rfl⟩ := ih
+      obtain ⟨h, hh, rfl⟩ := ik
+      exact ⟨_, .mul hg hh, mul (outside all hg) (outside all hh)⟩
+    | inv _ ih =>
+      obtain ⟨g, hg, rfl⟩ := ih
+      exact ⟨_, .inv hg, inv (outside all hg)⟩
+  · rintro ⟨g, hg, rfl⟩
+    induction hg with
+    | one => rw [one]; exact .one
+    | gen hm => exact .gen (List.mem_map_of_mem hm)
+    | mul hg hh ih ik => rw [mul (outside all hg) (outside all hh)]; exact .mul ih ik
+    | inv hg ih => rw [inv (outside all hg)]; exact .inv ih
+
+/-- Reject motion on the omitted points, then test the encoded map. -/
+theorem compressed_iff (one : ρ K.one = L.one)
+    (mul : ∀ {g h}, Outside B keep g → Outside B keep h →
+      ρ (K.mul g h) = L.mul (ρ g) (ρ h))
+    (inj : ∀ {g h}, Outside B keep g → Outside B keep h → ρ g = ρ h → g = h)
+    (all : ∀ s ∈ S, Outside B keep s) :
+    Generated K S g ↔ Outside B keep g ∧ Generated L (S.map ρ) (ρ g) := by
+  rw [compressed_generated one mul all]
+  constructor
+  · exact fun hg => ⟨outside all hg, g, hg, rfl⟩
+  · rintro ⟨fixed, h, hh, eq⟩
+    exact inj (outside all hh) fixed eq ▸ hh
+
+theorem compressed_order {n : Nat} (one : ρ K.one = L.one)
+    (mul : ∀ {g h}, Outside B keep g → Outside B keep h →
+      ρ (K.mul g h) = L.mul (ρ g) (ρ h))
+    (inj : ∀ {g h}, Outside B keep g → Outside B keep h → ρ g = ρ h → g = h)
+    (all : ∀ s ∈ S, Outside B keep s) (size : HasOrder (Generated K S) n) :
+    HasOrder (Generated L (S.map ρ)) n := by
+  obtain ⟨gs, nd, mem, rfl⟩ := size
+  refine ⟨gs.map ρ, ?_, fun b => ?_, List.length_map _⟩
+  · refine List.pairwise_map.mpr (nd.imp_of_mem fun hg hh ne eq => ne ?_)
+    exact inj (outside all ((mem _).mp hg)) (outside all ((mem _).mp hh)) eq
+  · rw [compressed_generated one mul all]
+    simp only [List.mem_map, mem]
+
+end Compressed
+
 /-! ## A smaller executable base for signed permutations -/
 
 variable {n m : Nat}

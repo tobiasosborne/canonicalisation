@@ -95,6 +95,95 @@ theorem Witnessed.zero (w : Witnessed A neg x S q)
   obtain ⟨k, hk, hit⟩ := (w.displayed_signs mul b).mpr (by rw [hz]; rfl)
   exact ⟨_, (w.transports hk).1, (w.transports hk).2, hit⟩
 
+/-- The displayed image and transport determine the input. A claim accepted for
+one object is therefore a false claim about every other object. -/
+theorem Witnessed.input_unique {y : X} {T : List G} (w : Witnessed A neg x S q)
+    (v : Witnessed A neg y T q) : x = y := by
+  have back (z : X) : A.act (A.act z q.transporter) (K.inv q.transporter) = z := by
+    rw [A.act_mul, K.mul_inv, A.act_one]
+  rw [← back x, w.reaches, ← v.reaches, back]
+
+/-- A positive membership answer is safe at the weaker scope. The candidate
+is permitted and reaches the displayed image. -/
+theorem Witnessed.sift_sound [DecidableEq G] [DecidableEq P] (w : Witnessed A neg x S q)
+    (valid : Valid B (Generated K q.fixers) fs) {g : G}
+    (pass : sift B fs (K.mul g (K.inv q.transporter)) = true) :
+    Generated K S g ∧ A.act x g = q.image := by
+  obtain ⟨k, hk, rfl⟩ := (sift_transport_iff valid g).mp pass
+  exact w.transports hk
+
+/-- A negative answer overlooks a real transport exactly when the displayed
+subgroup is proper. -/
+theorem Witnessed.misses_iff [DecidableEq G] [DecidableEq P] (w : Witnessed A neg x S q)
+    (valid : Valid B (Generated K q.fixers) fs) :
+    (∃ g, Generated K S g ∧ A.act x g = q.image ∧
+      sift B fs (K.mul g (K.inv q.transporter)) = false) ↔
+      Generated K q.fixers ≠ stabiliser A (Generated K S) x := by
+  constructor
+  · rintro ⟨g, hg, reach, miss⟩ full
+    refine Bool.false_ne_true (miss.symm.trans ((sift_transport_iff valid g).mpr ?_))
+    refine ⟨K.mul g (K.inv q.transporter), ?_, by rw [K.mul_assoc, K.inv_mul, K.mul_one]⟩
+    rw [full]
+    exact ((Coset.generated_subgroup K S).strip_iff w.permitted
+      (w.reaches.trans reach.symm)).mpr hg
+  · intro proper
+    apply Classical.byContradiction
+    intro none
+    apply proper
+    funext k
+    refine propext ⟨w.inside k, fun hk => ?_⟩
+    apply Classical.byContradiction
+    intro absent
+    refine none ⟨K.mul k q.transporter, .mul hk.1 w.permitted, ?_, ?_⟩
+    · rw [← A.act_mul, show A.act x k = x from hk.2, w.reaches]
+    · rw [K.mul_assoc, K.mul_inv, K.mul_one]
+      exact (valid.reject_iff (Coset.generated_subgroup K q.fixers) k).mpr absent
+
+section Contract
+
+variable [LE X] {r : Proposal G X}
+
+/-- One sift decides membership in the *full* transport set. The conclusion
+has no hypothesis on the sign, so it also covers a cancelling input. -/
+theorem Complete.sift_iff [DecidableEq G] [DecidableEq P] (c : Complete A neg x S q)
+    (valid : Valid B (Generated K q.fixers) fs) (g : G) :
+    sift B fs (K.mul g (K.inv q.transporter)) = true ↔
+      Generated K S g ∧ A.act x g = q.image :=
+  (sift_transport_iff valid g).trans (c.exact.transports g).symm
+
+/-- Exactly the attainable signs of *all* permitted transports. -/
+theorem Complete.signs (c : Complete A neg x S q)
+    (mul : ∀ g h, neg (K.mul g h) = (neg g ^^ neg h)) (b : Bool) :
+    (∃ g, Generated K S g ∧ A.act x g = q.image ∧ neg g = b) ↔ q.sign.allows b = true := by
+  rw [c.sign]
+  exact c.exact.signs mul b
+
+theorem Complete.zero_iff (c : Complete A neg x S q)
+    (mul : ∀ g h, neg (K.mul g h) = (neg g ^^ neg h)) :
+    q.sign = .zero ↔ ∃ k, stabiliser A (Generated K S) x k ∧ neg k = true := by
+  rw [c.sign]
+  exact c.exact.zero_iff mul
+
+/-- Any two complete answers to one problem describe the same mathematics.
+Their displayed transports and generating lists can still differ. -/
+theorem Complete.agree [Std.Antisymm (α := X) (· ≤ ·)] (c : Complete A neg x S q)
+    (d : Complete A neg x S r) (mul : ∀ g h, neg (K.mul g h) = (neg g ^^ neg h)) :
+    q.image = r.image ∧ q.sign = r.sign ∧ q.order = r.order ∧
+      Generated K q.fixers = Generated K r.fixers ∧
+      ∀ g, (∃ k, Generated K q.fixers k ∧ g = K.mul k q.transporter) ↔
+        ∃ k, Generated K r.fixers k ∧ g = K.mul k r.transporter := by
+  have image : q.image = r.image := c.exact.minimum.unique d.exact.minimum
+  have group := c.exact.stabiliser.trans d.exact.stabiliser.symm
+  have signs (b) : q.sign.allows b = true ↔ r.sign.allows b = true := by
+    rw [← c.signs mul b, ← d.signs mul b, image]
+  refine ⟨image, ?_, (group ▸ c.size).unique d.size, group, fun g => ?_⟩
+  · have pos := signs false
+    have neg := signs true
+    cases hq : q.sign <;> cases hr : r.sign <;> simp_all [Sign.allows]
+  · rw [← c.exact.transports, ← d.exact.transports, image]
+
+end Contract
+
 section Counts
 
 variable {H J : G → Prop} {m n : Nat}

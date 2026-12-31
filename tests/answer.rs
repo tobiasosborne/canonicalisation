@@ -1,13 +1,15 @@
 use canonicalisation::answer::{
-    Check, Convention, Exhausted, OrderEvidence, Outcome, Request, SparseAnswer, Strategy, Subject,
-    Submission, Support, Word, WordError, check_sparse, open,
+    Canon, Check, Convention, Exhausted, OrderEvidence, Outcome, QedAnswer, Request, SparseAnswer,
+    Strategy, Subject, Submission, Support, Word, WordError, check_qed, check_sparse, covered,
+    open,
 };
+use canonicalisation::glued::Gluing;
 use canonicalisation::group::Permutation;
 use canonicalisation::network::open::{Boundary, OpenKind, OpenNetwork, PortType};
 use canonicalisation::network::{Exchange, Port, SlotGenerator, Wire};
 use canonicalisation::order::Order;
 use canonicalisation::sparse::{Graph, Labelling};
-use canonicalisation::{Generator, Sign, coset};
+use canonicalisation::{Generator, Sign, coset, qed};
 
 fn g(p: &[usize], q: &[usize], negative: bool) -> Generator {
     Generator {
@@ -199,6 +201,175 @@ fn an_untrusted_subgroup_only_certifies_what_it_exhibits() {
         problem.check(&malformed, complete),
         Err(WordError::Transport)
     ));
+}
+
+/// The rows of the evidence table in docs/answer.md.
+#[test]
+fn each_entry_point_awards_the_documented_evidence() {
+    use Support::{Checked, Claimed, Produced};
+    #[track_caller]
+    fn row<R: ?Sized, T: ?Sized, S: ?Sized, C>(
+        view: &Canon<'_, R, T, S, C>,
+        witnesses: Support,
+        complete: Support,
+        order: OrderEvidence,
+        sign: Support,
+    ) {
+        let e = view.evidence();
+        assert_eq!((e.reachability(), e.fixers()), (witnesses, witnesses));
+        assert_eq!((e.canonicality(), e.completeness()), (complete, complete));
+        assert_eq!((e.order(), e.coefficient()), (order, sign));
+        assert_eq!(e.checked_against().is_some(), witnesses == Checked);
+        assert_eq!(e.complete_replay(), order == OrderEvidence::Exact);
+    }
+    #[track_caller]
+    fn produced<R: ?Sized, T: ?Sized, S: ?Sized, C>(view: &Canon<'_, R, T, S, C>) {
+        row(view, Produced, Produced, OrderEvidence::Produced, Produced);
+    }
+    let bound = OrderEvidence::LowerBound;
+
+    // The same swap survives on distinct labels and cancels on equal ones.
+    let flip = [g(&[1, 0], &[0, 1], true)];
+    for (input, zero) in [([1, 0], false), ([0, 0], true)] {
+        let word = Word {
+            input: &input,
+            label_count: 2,
+            generators: &flip,
+        };
+        produced(&coset::canonicalise(&input, 2, &flip, 16).unwrap().canon());
+        produced(&coset::certify(&input, 2, &flip, 16).unwrap().canon());
+        let solve = |check| {
+            answered(
+                word.solve(Request {
+                    node_budget: 16,
+                    check,
+                })
+                .unwrap(),
+            )
+        };
+        let complete = Check::Complete { image_budget: 2 };
+        let answer = solve(None);
+        produced(&answer.canon());
+        let sign = |origin| if zero { Checked } else { origin };
+        let view = solve(Some(Check::Witnesses));
+        row(&view.canon(), Checked, Produced, bound, sign(Produced));
+        let view = solve(Some(complete));
+        row(
+            &view.canon(),
+            Checked,
+            Checked,
+            OrderEvidence::Exact,
+            Checked,
+        );
+        let claim = answer.canon().submission();
+        let view = answered(word.check(&claim, Check::Witnesses).unwrap());
+        row(&view, Checked, Claimed, bound, sign(Claimed));
+        let view = answered(word.check(&claim, complete).unwrap());
+        row(&view, Checked, Checked, OrderEvidence::Exact, Checked);
+    }
+
+    let scalar = OpenNetwork::new(vec![], &[], 0, &[]).unwrap();
+    produced(&answered(open(&scalar, Boundary::Free, 1).unwrap()).canon());
+
+    let path = Graph::new(vec![0; 3], &[(0, 1), (0, 2)]).unwrap();
+    let solved = SparseAnswer::solve(&path);
+    let proof = answered(covered(&path, 10));
+    produced(&solved.canon());
+    produced(&proof.canon());
+    for view in [solved.check(), proof.check_witnesses(&path)] {
+        row(&view.unwrap(), Checked, Produced, bound, Checked);
+    }
+    let image = solved.canon().representative();
+    let view = check_sparse(&path, image, solved.labelling()).unwrap();
+    row(&view, Checked, Claimed, bound, Checked);
+
+    let gluing = Gluing::new(&[None; 4], &[None; 4], &[0, 1, 2, 3]).unwrap();
+    produced(&gluing.analyse().unwrap().canon());
+
+    let circle = qed::Graph {
+        incoming: vec![],
+        next: vec![1, 2, 3, 0],
+        photon: vec![2, 3, 0, 1],
+    };
+    let solved = QedAnswer::solve(&circle).unwrap();
+    produced(&solved.canon());
+    let checked = solved.check().unwrap();
+    row(&checked, Checked, Checked, OrderEvidence::Exact, Checked);
+    let claimed = check_qed(&circle, solved.canonical()).unwrap();
+    row(
+        &claimed.canon(),
+        Checked,
+        Checked,
+        OrderEvidence::Exact,
+        Checked,
+    );
+    // Checking the diagram does not check a mark placed on it.
+    let photon = qed::Edge::Photon { left: 0, right: 2 };
+    produced(&checked.mark(&[photon]).unwrap().canon());
+}
+
+#[test]
+fn a_claim_is_bound_to_its_word_and_budget() {
+    // The same three mutations are checked by the Lean kernel in
+    // Canon.Answer.Examples.flipped_boundary.
+    let flip = [g(&[1, 0], &[0, 1], true)];
+    let word = |input| Word {
+        input,
+        label_count: 2,
+        generators: &flip,
+    };
+    let claim = Submission {
+        representative: &[0, 1],
+        transporter: &flip[0],
+        generators: &[],
+        order: Order::one(),
+        sign: Sign::Negative,
+    };
+    let complete = |images| Check::Complete {
+        image_budget: images,
+    };
+    let view = answered(word(&[1, 0]).check(&claim, complete(2)).unwrap());
+    assert_eq!(
+        view.evidence().checked_against(),
+        Some(Subject::Word(word(&[1, 0])))
+    );
+    assert!(matches!(
+        word(&[1, 0]).check(&claim, complete(1)),
+        Ok(Outcome::Inconclusive(Exhausted::Images { limit: 1 }))
+    ));
+    // Another word of the same length over the same alphabet, in the same orbit.
+    for scope in [Check::Witnesses, complete(2)] {
+        assert!(matches!(
+            word(&[0, 1]).check(&claim, scope),
+            Err(WordError::Transport)
+        ));
+    }
+    // This map belongs to the allowed group but does not fix the input. The
+    // order and the sign describe the subgroup it generates correctly.
+    let mover = Submission {
+        generators: &flip,
+        order: Order::from(2),
+        sign: Sign::Zero,
+        ..claim.clone()
+    };
+    // This map reaches the image but the allowed group lacks it.
+    let outsider = g(&[1, 0], &[0, 1], false);
+    let outside = Submission {
+        transporter: &outsider,
+        sign: Sign::Positive,
+        ..claim
+    };
+    // Local failures take precedence over an insufficient budget.
+    for scope in [Check::Witnesses, complete(2), complete(0)] {
+        assert!(matches!(
+            word(&[1, 0]).check(&mover, scope),
+            Err(WordError::Fixer { index: 0 })
+        ));
+        assert!(matches!(
+            word(&[1, 0]).check(&outside, scope),
+            Err(WordError::Transport)
+        ));
+    }
 }
 
 #[test]

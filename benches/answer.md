@@ -1,10 +1,12 @@
 # Signed-word benchmark
 
 Choose a CPU from the process affinity list reported by `taskset -pc $$`.
-For example, pin the run to CPU 2 if it is available.
+For example, pin the run to CPU 2 if it is available. Compile first,
+since the pin would also confine the compiler to one CPU.
 
 ```sh
-taskset -c 2 env CARGO_BUILD_JOBS=2 cargo +1.85.0 bench --locked --bench answer > /tmp/answer.csv
+CARGO_BUILD_JOBS=2 cargo +1.85.0 bench --locked --bench answer --no-run
+taskset -c 2 cargo +1.85.0 bench --locked --bench answer > /tmp/answer.csv
 ```
 
 `coset` uses the specialist accessors and `word` uses
@@ -19,9 +21,10 @@ against a prebuilt submission from the common solver. They include action
 validation and fresh chain construction. Complete replay also traverses
 the unsigned orbit with a budget equal to its expected size. The three
 small cases have one or two images. The 24-slot case has six independent
-antisymmetric four-slot blocks with 12 images each, so it only runs the
-witness check. Each repeated label in a block supplies an odd swap that
-fixes the word, giving stabiliser order `2^6` and sign zero.
+antisymmetric four-slot blocks with 12 images each. This exceeds the
+benchmark's limit of 64 images, so it only runs the witness check. Each
+repeated label in a block supplies an odd swap that fixes the word, giving
+stabiliser order `2^6` and sign zero.
 
 The wide-alphabet case fixes a constant 32-slot word over 24,000 labels.
 A transposition and the long cycle generate all slot permutations, so

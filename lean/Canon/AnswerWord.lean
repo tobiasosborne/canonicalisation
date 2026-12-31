@@ -81,6 +81,70 @@ theorem check_inconclusive_iff :
     exact ⟨fun h => ⟨hp, h⟩, fun ⟨_, h⟩ => h⟩
   · simp [invalid hp, hp]
 
+/-- Only a missing witness or a refuted claim leads to rejection. -/
+theorem check_rejected_iff :
+    check p q (.complete budget) = .rejected ↔ ¬ ∃ hp : p.Valid,
+      Witnessed (validWordAction p.n p.m) SignedPerm.negative
+        (CosetCheck.input hp) (encodeAll hp.2) q ∧
+      (Fits (validWordAction p.n p.m) (CosetCheck.input hp) (encodeAll hp.2) budget →
+        Complete (validWordAction p.n p.m) SignedPerm.negative
+          (CosetCheck.input hp) (encodeAll hp.2) q) := by
+  have yes := check_complete_iff (p := p) (q := q) (budget := budget)
+  have short := check_inconclusive_iff (p := p) (q := q) (budget := budget)
+  constructor
+  · rintro no ⟨hp, w, all⟩
+    by_cases fit : Fits (validWordAction p.n p.m) (CosetCheck.input hp) (encodeAll hp.2) budget
+    · exact Verdict.noConfusion (no.symm.trans (yes.mpr ⟨hp, all fit, fit⟩))
+    · exact Verdict.noConfusion (no.symm.trans (short.mpr ⟨hp, w, fit⟩))
+  · intro no
+    cases run : check p q (.complete budget) with
+    | rejected => rfl
+    | accepted =>
+      obtain ⟨hp, c, _⟩ := yes.mp run
+      exact False.elim (no ⟨hp, c.toWitnessed, fun _ => c⟩)
+    | inconclusive =>
+      obtain ⟨hp, w, over⟩ := short.mp run
+      exact False.elim (no ⟨hp, w, fun fit => False.elim (over fit)⟩)
+
+/-- A larger budget settles an inconclusive check. It never revises a verdict. -/
+theorem check_monotone {limit : Nat} (le : budget ≤ limit)
+    (settled : check p q (.complete budget) ≠ .inconclusive) :
+    check p q (.complete limit) = check p q (.complete budget) := by
+  have wider {hp : p.Valid}
+      (fit : Fits (validWordAction p.n p.m) (CosetCheck.input hp) (encodeAll hp.2) budget) :
+      Fits (validWordAction p.n p.m) (CosetCheck.input hp) (encodeAll hp.2) limit := by
+    obtain ⟨n, size, small⟩ := fit
+    exact ⟨n, size, Nat.le_trans small le⟩
+  cases run : check p q (.complete budget) with
+  | inconclusive => exact absurd run settled
+  | accepted =>
+    obtain ⟨hp, c, fit⟩ := check_complete_iff.mp run
+    exact check_complete_iff.mpr ⟨hp, c, wider fit⟩
+  | rejected =>
+    refine check_rejected_iff.mpr fun ⟨hp, w, all⟩ => ?_
+    exact check_rejected_iff.mp run ⟨hp, w, fun fit => all (wider fit)⟩
+
+/-- Acceptance at the stronger scope, or exhaustion there, includes the
+weaker scope. The converse fails for every proper subgroup. -/
+theorem check_weaken (run : check p q (.complete budget) ≠ .rejected) :
+    check p q .witnesses = .accepted := by
+  cases h : check p q (.complete budget) with
+  | rejected => exact absurd h run
+  | accepted =>
+    obtain ⟨hp, c, _⟩ := check_complete_iff.mp h
+    exact check_witnesses_iff.mpr ⟨hp, c.toWitnessed⟩
+  | inconclusive =>
+    obtain ⟨hp, w, _⟩ := check_inconclusive_iff.mp h
+    exact check_witnesses_iff.mpr ⟨hp, w⟩
+
+/-- Replay binds the word itself, including when lengths, labels and orbits
+agree. The allowed group can still change, so callers must supply it again. -/
+theorem check_binds_input {y : Word} (ok : check p q .witnesses = .accepted)
+    (other : check { p with input := y } q .witnesses = .accepted) : p.input = y := by
+  obtain ⟨_, w⟩ := check_witnesses_iff.mp ok
+  obtain ⟨_, v⟩ := check_witnesses_iff.mp other
+  exact congrArg Subtype.val (w.input_unique v)
+
 /-- At the weaker scope this is a statement about the submitted word, even
 if it is not the least image. -/
 theorem witness_zero (ok : check p q .witnesses = .accepted) (hz : q.sign = .zero) (b : Bool) :

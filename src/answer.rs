@@ -6,6 +6,12 @@
 //! [`Canon::evidence`] before relying on completeness. In particular, a
 //! subgroup of the input stabiliser describes only a subset of the transports.
 //!
+//! The [guide](https://github.com/tobiasosborne/canonicalisation/blob/main/docs/answer.md)
+//! has an example for each convention and lists the evidence each entry point
+//! can award. The
+//! [proof](https://github.com/tobiasosborne/canonicalisation/blob/main/docs/proofs/common-answer.md)
+//! names the Lean theorem or the assumption behind each claim.
+//!
 //! ```
 //! use canonicalisation::{Generator, Sign, answer::*, coset};
 //!
@@ -77,11 +83,12 @@ pub enum Support {
 /// What the reported order establishes about the *full* input stabiliser.
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
 pub enum OrderEvidence {
-    /// The producer reports this order, without an independent check.
+    /// The producer reports this order. Nothing has rechecked it.
     Produced,
     /// The checked subgroup has exactly this order. A larger group remains possible.
     LowerBound,
-    /// Independent replay established equality with the full stabiliser order.
+    /// A complete replay established equality with the full stabiliser order.
+    /// See [`Evidence`] for what such a replay can share with the producer.
     Exact,
 }
 
@@ -180,7 +187,8 @@ impl<'a> Evidence<'a> {
         }
     }
 
-    /// Whether an independent replay settled every claim in this view.
+    /// Whether a complete replay settled every claim in this view.
+    /// It need not be independent of the producer. See [`Evidence`].
     pub fn complete_replay(self) -> bool {
         matches!(self.replay, Replay::Complete(_))
     }
@@ -421,3 +429,9 @@ pub fn open(
         Err(error) => Err(error),
     }
 }
+
+// Compile and run every Rust example in docs/answer.md. The link under src
+// keeps this working in the published crate, which leaves out docs.
+#[cfg(doctest)]
+#[doc = include_str!("answer/guide.md")]
+struct Guide;
