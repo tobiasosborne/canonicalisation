@@ -42,6 +42,32 @@ def saved(folder):
     return out
 
 
+def trace(routes):
+    """Polynomial interpolation at five dimensions, degree at most four."""
+    for d in range(4,9):
+        m = d-2
+        expected, actual = {}, {}
+        for internal, external in [((0,1),(2,3)), ((1,2),(0,3)), ((0,2),(1,3))]:
+            crossed = internal == (0,2)
+            v = m*(d*d-10*d+8) if crossed else -m**3
+            both = tuple(sorted((internal, external)))
+            expected[both,1,False] = 4*v
+            for f in (0,2):
+                expected[(internal,),f,False] = -d*(d*d-6*d+4) if crossed else d*m*m
+                expected[both,f,True] = Q((d-4)*v,2)
+        for (blocks, pairs), freq in routes.items():
+            wick = tuple((i,j) for i,j,_ in pairs)
+            if not wick or (len(wick)==1 and wick[0][1]==3):
+                continue
+            count = prod(d-4-j for j in range(blocks))
+            spectator = any(j==3 and q==0 for i,j,q in pairs)
+            for spin, w in freq.items():
+                key = wick, abs(spin[-1]), spectator
+                actual[key] = actual.get(key, 0)+Q(w*count, 2**len(pairs))
+        if actual != expected:
+            raise ArithmeticError(f"incomplete or incorrect long trace at d={d}")
+
+
 class Checks(unittest.TestCase):
     def test_poles(self):
         data = lower(50)
@@ -65,27 +91,19 @@ class Checks(unittest.TestCase):
             regulator(2, u, (0, *v[1:]))
 
     def test_trace(self):
-        # Polynomial interpolation at five dimensions, degree at most four.
-        for d in range(4, 9):
-            m = d-2
-            weights = {}
-            for (blocks, pairs), freq in spin_routes("X").items():
-                wick = tuple((i,j) for i,j,_ in pairs)
-                if not wick or (len(wick)==1 and wick[0][1]==3):
-                    continue
-                count = prod(d-4-j for j in range(blocks))
-                for spin, w in freq.items():
-                    key = wick, abs(spin[-1])
-                    weights[key] = weights.get(key, 0)+Q(w*count, 2**len(pairs))
-            for (wick, f), w in weights.items():
-                crossed = (0,2) in wick
-                if len(wick)==1:
-                    expected = -d*(d*d-6*d+4) if crossed else d*m*m
-                    self.assertIn(f, (0,2))
-                else:
-                    v = m*(d*d-10*d+8) if crossed else -m**3
-                    expected = 4*v if f==1 else Q((d-4)*v,2)
-                self.assertEqual(w, expected)
+        routes = spin_routes("X")
+        trace(routes)
+        # Keep zero-valued keys at d=4. Missing spectator routes or an
+        # entire matching must fail even before fitting the dimension jet.
+        physical = {k:v for k,v in routes.items() if not any(
+            j==3 and q==0 for i,j,q in k[1]) or len(k[1])!=2}
+        self.assertEqual(len(routes)-len(physical), 30)
+        with self.assertRaisesRegex(ArithmeticError, "trace"):
+            trace(physical)
+        no_cross = {k:v for k,v in routes.items()
+                    if tuple((i,j) for i,j,_ in k[1]) != ((0,2),(1,3))}
+        with self.assertRaisesRegex(ArithmeticError, "trace"):
+            trace(no_cross)
 
     def test_faces(self):
         faces = {(0,1,4),(1,2,5),(2,3,4),(0,3,5)}
