@@ -189,13 +189,19 @@ theorem jet_tail (x : Jet) (p q z tail : Rat) :
   dsimp [lin]
   grind
 
-/-- Low layers may have a non-rational pole. In the formal rational
-    projection the unit crossed integral fixes the missing banana slope. -/
-theorem unit_projection (g3 g4 v0 slope finite : Rat)
-    (gamma3 : g3 = 0) (gamma4 : g4 = 0) (banana0 : v0 = 0)
+/-- Low layers may have a non-rational pole. In either projection take
+    z to be the image of ζ(3). The unit integral fixes the banana slope. -/
+theorem unit_projection (g3 g4 v0 slope finite z : Rat)
+    (gamma3 : g3 = 8*z) (gamma4 : g4 = 0) (banana0 : v0 = 7*z)
     (unit : finite = (-1/3)*g4-g3+2*v0+(2/3)*slope)
-    (input : finite = 0) : slope = 0 := by
+    (input : finite = 6*z) : slope = 0 := by
   grind
+
+/-- After multiplying by ε, retain both the pole and the finite
+    ζ(3) multiplier under the checked Q and V valuation bounds. -/
+theorem zeta_projection (q4 q3 qtail v1 v0 vtail e : Rat) :
+    8*(q4+e*q3+e*e*qtail) + 7*(v1+e*v0+e*e*vtail) =
+      8*q4+7*v1+e*(8*q3+7*v0)+e*e*(8*qtail+7*vtail) := by grind
 
 /-- The nonzero electron slots in X(0,b,c,d;e,f). Photon power zero
     denotes a bubble boundary. -/

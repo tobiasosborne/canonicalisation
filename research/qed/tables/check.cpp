@@ -4,6 +4,7 @@
 
 using qed::tables::Jet;
 using qed::tables::Stream;
+using qed::tables::Projection;
 
 static void require(bool test) {
     if (!test) throw std::logic_error("failed scalar check");
@@ -19,6 +20,11 @@ static void reject(Action action) {
 static void invalid() {
     reject<std::invalid_argument>([]{ Stream t(5,1); });
     reject<std::invalid_argument>([]{ Stream t(2,-1); });
+    reject<std::invalid_argument>([]{ Stream t(3,6,static_cast<Projection>(2)); });
+    Stream unit(2,0,Projection::zeta3);
+    require(unit.next());
+    require(unit(0,0,0,0,1,1)[2] == 2*unit.scale());
+    require(unit(0,0,0,0,1,1)[3] == 6*unit.scale());
     Stream t(3,6);
     reject<std::out_of_range>([&]{ t(0,0,0,0,1,1); });
     require(t.next());
@@ -47,8 +53,8 @@ static void print_row(const Stream& t, int H, int b, int c, int d, int e, int f)
     std::cout << '\n';
 }
 
-static void run(int H, int degree) {
-    Stream t(H,degree);
+static void run(int H, int degree, Projection channel) {
+    Stream t(H,degree,channel);
     require(t.scale() > 0);
     long long rows = 0;
     std::vector<Jet> previous[4][4];
@@ -78,25 +84,32 @@ static void run(int H, int degree) {
                 int d = n-b-c;
                 const auto& x = t(0,b,c,d,e,f);
                 require(x == t(0,d,c,b,f,e));
+                if (channel == Projection::zeta3)
+                    require(x[0] == 0 && x[1] == 0 && (M <= 3*H-4 || x[2] == 0));
                 if (!b || !c || !d) {
                     require(x == t(b,c,d,0,f,e));
                     require(x == t(c,d,0,b,e,f));
                     require(x == t(d,0,b,c,f,e));
                 }
                 if (n <= 6 || (n == degree && e == H-1 && f == 1 && d == 0 &&
-                               (c == 0 || c == n/3))) print_row(t,H,b,c,d,e,f);
+                               (c == 0 || c == n/3))) {
+                    std::cout << (channel == Projection::zeta3 ? "z " : "r ");
+                    print_row(t,H,b,c,d,e,f);
+                }
                 ++rows;
             }
         }
     }
     require(!t.next());
     require(rows == 1LL*(H-1)*(H-1)*(degree+1)*(degree+2)*(degree+3)/6);
-    std::cerr << "H=" << H << " degree=" << degree << " rows=" << rows << '\n';
+    std::cerr << (channel == Projection::zeta3 ? "zeta3 " : "rational ") << "H=" << H << " degree=" << degree << " rows=" << rows << '\n';
 }
 
 int main(int argc, char** argv) {
     invalid();
-    if (argc == 3) run(std::stoi(argv[1]), std::stoi(argv[2]));
-    else if (argc == 1) for (int H = 2; H <= 4; ++H) run(H,12);
-    else throw std::invalid_argument("expected [H bound]");
+    for (auto channel : {Projection::rational, Projection::zeta3}) {
+        if (argc == 3) run(std::stoi(argv[1]), std::stoi(argv[2]), channel);
+        else if (argc == 1) for (int H = 2; H <= 4; ++H) run(H,12,channel);
+        else throw std::invalid_argument("expected [H bound]");
+    }
 }

@@ -12,8 +12,8 @@ def check_rows(lines, expected):
     pending = expected.copy()
     for line in lines:
         fields = line.split()
-        idx = tuple(map(int, fields[:7]))
-        value = tuple(map(Fraction, fields[7:]))
+        idx = fields[0], tuple(map(int, fields[1:8]))
+        value = tuple(map(Fraction, fields[8:]))
         if pending.pop(idx, None) != value:
             raise ValueError(f"wrong, duplicate or unsupported row {idx}")
     if pending:
@@ -29,8 +29,10 @@ def main():
             for b, c, d in product(range(7), repeat=3):
                 if b+c+d <= 6:
                     idx = H, 0, b, c, d, e, f
-                    expected[idx] = reference(*idx)
-    lines = [line for line in sys.stdin if sum(map(int, line.split()[2:5])) <= 6]
+                    row = reference(*idx)
+                    expected["r", idx] = row[:4]
+                    expected["z", idx] = (0, 0)+row[4:]
+    lines = [line for line in sys.stdin if sum(map(int, line.split()[3:6])) <= 6]
     check_rows(lines, expected)
     row = lines[-1].split()
     row[-1] = str(Fraction(row[-1])+1)
