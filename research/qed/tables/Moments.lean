@@ -218,7 +218,8 @@ theorem zeta_projection (q4 q3 qtail v1 v0 vtail e : Rat) :
       8*q4+7*v1+e*(8*q3+7*v0)+e*e*(8*qtail+7*vtail) := by grind
 
 /-- The nonzero electron slots in X(0,b,c,d;e,f). Photon power zero
-    denotes a bubble boundary. -/
+    denotes a bubble boundary. Indices with a photon power ≥ H are
+    outside the domain and may be extended by zero as terminal rows. -/
 structure Index where
   b : Nat
   c : Nat
@@ -293,13 +294,13 @@ def reduce (H : Nat) (A : Adjacent) (boundary : Index → Jet) : Nat → Index �
   | 0, i => boundary i
   | k+1, i =>
     let j := orient H i
-    if j.e = 0 ∨ j.f = 0 ∨ pivot H j = 0 then boundary i
+    if j.e = 0 ∨ j.f = 0 ∨ pivot H j = 0 ∨ H ≤ j.e ∨ H ≤ j.f then boundary i
     else solve (pivot H j) (-2) (rhs A (reduce H A boundary k) j)
 
 /-- Analytic input in the original, undivided form. -/
 def Valid (H : Nat) (A : Adjacent) (boundary X : Index → Jet) : Prop :=
   ∀ i, let j := orient H i
-       if j.e = 0 ∨ j.f = 0 ∨ pivot H j = 0 then boundary i = X i
+       if j.e = 0 ∨ j.f = 0 ∨ pivot H j = 0 ∨ H ≤ j.e ∨ H ≤ j.f then boundary i = X i
        else lin (pivot H j) (-2) (X i) = rhs A X j
 
 theorem reduce_exact (H : Nat) (A : Adjacent) (boundary X : Index → Jet)
@@ -316,7 +317,7 @@ theorem reduce_exact (H : Nat) (A : Adjacent) (boundary X : Index → Jet)
     · next h =>
       rw [ite_eq_right h] at localEq
       have hf : (orient H i).f ≠ 0 := fun p => h (.inr (.inl p))
-      have hp : pivot H (orient H i) ≠ 0 := fun p => h (.inr (.inr p))
+      have hp : pivot H (orient H i) ≠ 0 := fun p => h (.inr (.inr (.inl p)))
       rw [rhs_congr A _ X _ hf, ← localEq, solve_exact _ _ _ hp]
       intro j hj
       rw [(orient_preserves H i).2] at hj
@@ -327,5 +328,94 @@ theorem reduce_unique (H : Nat) (A : Adjacent) (boundary X Y : Index → Jet)
   funext i
   exact (reduce_exact H A boundary X hx (rank i+1) i (by omega)).symm.trans
     (reduce_exact H A boundary Y hy (rank i+1) i (by omega))
+
+/-- A channel of a meromorphic coefficient, before truncation. -/
+abbrev Channel := Int → Rat
+def AtLeast (m : Int) (x : Channel) : Prop := ∀ n, n < m → x n = 0
+
+/-- A regular linear pivot cannot manufacture a pole. The existence of
+    some finite lower bound on the solution is essential. -/
+theorem regular_order (x : Channel) (p q : Rat) (m : Int)
+    (tail : ∃ k, AtLeast k x) (unit : p ≠ 0)
+    (eq : ∀ n, n < m → p*x n + q*x (n-1) = 0) : AtLeast m x := by
+  obtain ⟨k, start⟩ := tail
+  have grow (s : Nat) : ∀ n : Int, n < k+s → n < m → x n = 0 := by
+    induction s with
+    | zero =>
+      intro n hn _
+      exact start n (by omega)
+    | succ s ih =>
+      intro n hn low
+      have step := eq n low
+      rw [ih (n-1) (by omega) (by omega)] at step
+      grind
+  intro n hn
+  exact grow (n+1-k).toNat n (by omega) hn
+
+/-- Select the stronger bound off the small layers. For Q use (-3,1),
+    for V use (0,1), and for P+Q use (-3,0). -/
+def cutoff (H : Nat) (base loss : Int) (i : Index) :=
+  if size i + 4 ≤ 3*H then base-loss else base
+
+def channelRhs (X : Index → Channel) (A : Index → Channel)
+    (i : Index) (n : Int) :=
+  X (left i) n + X (right i) n - A i n -
+    (if i.d = 0 then 0 else (i.d : Rat)*X (lower i) n)
+
+/-- A is the complete sum of the adjacent contributions. The seed
+    condition includes both the bubble boundaries and double resonance. -/
+theorem crossed_order (H : Nat) (base loss : Int) (X A : Index → Channel)
+    (tail : ∀ i, ∃ k, AtLeast k (X i))
+    (adj : ∀ i, AtLeast (cutoff H base loss i) (A i))
+    (ibp : ∀ i, let j := orient H i
+      if j.e = 0 ∨ j.f = 0 ∨ pivot H j = 0 ∨ H ≤ j.e ∨ H ≤ j.f then AtLeast (cutoff H base loss i) (X i)
+      else ∀ n, pivot H j * X i n + (-2) * X i (n-1) = channelRhs X A j n)
+    (i : Index) : AtLeast (cutoff H base loss i) (X i) := by
+  suffices ∀ k : Nat, ∀ r, rank r < k → AtLeast (cutoff H base loss r) (X r) from
+    this (rank i+1) i (by omega)
+  intro k
+  induction k with
+  | zero => intro r hr; omega
+  | succ k ih =>
+    intro r hr
+    have eq := ibp r
+    dsimp only at eq
+    split at eq
+    · exact eq
+    · next nonterminal =>
+      let j := orient H r
+      have hf : j.f ≠ 0 := fun h => nonterminal (.inr (.inl h))
+      have hp : pivot H j ≠ 0 := fun h => nonterminal (.inr (.inr (.inl h)))
+      obtain ⟨hs,hk⟩ : size j = size r ∧ rank j = rank r := orient_preserves H r
+      apply regular_order _ _ (-2) _ (tail r) hp
+      intro n hn
+      have low (u : Index) (sz : size u = size j) : n < cutoff H base loss u := by
+        unfold cutoff
+        rw [sz,hs]
+        exact hn
+      have child (u : Index) (less : rank u < rank j) (sz : size u = size j) :
+          X u n = 0 := ih u (by omega) n (low u sz)
+      obtain ⟨l,t⟩ := photon_children j hf
+      rw [eq n]
+      change channelRhs X A j n = 0
+      unfold channelRhs
+      rw [child _ l (by simp only [size,left]; omega),
+          child _ t (by simp only [size,right]; omega), adj j n (low j rfl)]
+      split
+      · grind
+      · next hd =>
+        rw [child _ (same_photon j hd) (by simp only [size,lower]; omega)]
+        grind
+
+/-- Applying the zero of the inverse radial gamma restores the high
+    layer bound. Any remaining regular unit preserves that support. -/
+theorem inverse_scale_zero (H : Nat) (base : Int) (i : Index) (x : Channel)
+    (support : AtLeast (cutoff H base 1 i) x) :
+    AtLeast base (fun n => if size i + 4 ≤ 3*H then x (n-1) else x n) := by
+  intro n hn
+  unfold cutoff at support
+  split
+  · next h => rw [ite_eq_left h] at support; exact support _ (by omega)
+  · next h => rw [ite_eq_right h] at support; exact support _ hn
 
 end ScalarMoments
