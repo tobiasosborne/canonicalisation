@@ -199,8 +199,10 @@ class Run:
         self.pin = ['taskset', '-c', str(cpu)] if cpu is not None else []
 
     def record(self, key, value):
+        value = str(value)
+        separator = ':' if value.startswith('\n') else ': '
         with self.meta.open('a', encoding='utf-8') as stream:
-            print(f'{key}: {value}', file=stream)
+            print(f'{key}{separator}{value}', file=stream)
 
     def command(self, step, command, *, cwd=ROOT, pin=False, output=None, allowed=(0,)):
         command = [*self.pin, *command] if pin else command
