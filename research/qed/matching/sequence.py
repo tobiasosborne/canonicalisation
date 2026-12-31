@@ -20,7 +20,7 @@ def window(values):
 
 def lean(rows):
     a = read_rows(ROOT/"adjacent"/"bare.txt", PROJECTED_TO)
-    x = read_rows(ROOT/"exchange"/"bare.txt", COMPLETE_TO)
+    x = read_rows(ROOT/"matching"/"streamed.csv", COMPLETE_TO, "n,Xd,Xs,Xr")
     cuts = read_rows(ROOT/"crossed"/"coefficients.csv", PROJECTED_TO,
                      "n,G_lead,B_lead,X_zeta3")
     lower = batch(PROJECTED_TO)
@@ -58,7 +58,7 @@ set_option maxRecDepth 8000
     let a : Window Rat := {window(a[n][:3])}
     let b : Window Rat := {window(x[n][:3])}
     b = remaining {n} u v a ({row.x_rational}) ∧
-    xZeta {n} (slope {n} u) ({banana}) = ({x[n][3]}) ∧
+    xZeta {n} (slope {n} u) ({banana}) = ({xz}) ∧
     (combine {n} a b).add (counterterm {n} 0 0 0 u v) =
       ⟨0,0,{row.finite()["1"]}⟩ := by decide +kernel"""
 

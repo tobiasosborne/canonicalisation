@@ -25,9 +25,19 @@ run_part() {
     bash "$part/check.sh" "$@"
 }
 
-for part in forests selfdual twoloop worldline series crossed subtraction matching; do
+for part in forests selfdual twoloop worldline series crossed subtraction matching growth; do
     run_part "$part"
 done
+
+if [[ $mode == --quick ]]; then
+    run_part labelled --quick
+else
+    saved=$(mktemp -d)
+    trap 'rm -rf -- "$saved"' EXIT
+    run_part labelled --emit "$saved/inputs"
+    bash labelled/certify.sh "$saved/inputs"
+    python3 -B masters/replay.py "$saved/inputs/mixed.json" labelled/inputs/mixed.first.json
+fi
 
 case "$mode" in
     --quick)

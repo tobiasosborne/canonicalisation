@@ -58,17 +58,24 @@ of ζ(3). At fourteen and sixteen photons this prediction agreed with
 the blind fixed-dimension calculation. The [local subtraction](subtraction/README.md)
 also predicts both poles of X before any finite integration.
 
-The [combined sequence](matching/sequence.csv) extends through 100 photons.
-Above sixteen photons it is **partial**. Each missing entry requires
-[one rational number](matching/periods.md) from X. The other three
-coefficients are available for every row, subject to the analytic
-hypotheses of the projections.
+The [combined sequence](matching/sequence.csv) currently contains complete
+candidate results through 68 photons. The [scaled simplex method](exchange/simplex.md)
+supplies the [rational crossed input](matching/streamed.csv). Higher rows
+are partial, with [one rational number](matching/periods.md) still required
+per order. The [loop ratios](growth/README.md) include rational bounds
+for the numerical error in evaluating the periods.
+
+At four photons, a [sum over the 630 ordinary labelled diagrams](labelled/README.md)
+recovers both all-plus master triples before expanding the regulator.
+Switching two helicities gives a separate mixed projection. Together they
+determine both quartic operators in this sector. The mixed numerator has
+one calculation so far.
 
 The [labelled vertex rule](selfdual/README.md)
 restores the polarisation tensor and Fourier phase. It includes a
 quadratic algorithm for the sum over perfect matchings of spinors.
-Additional electron loops, other helicities, reducible propagation and
-finite-energy corrections lie outside this observable.
+Additional electron loops, reducible propagation and finite-energy
+corrections lie outside this observable.
 
 ## Reproduce the calculation
 
@@ -87,7 +94,7 @@ bash research/qed/check.sh --extended
 ```
 
 The first command matches four photons using stored bare inputs.
-Use any pair count from 2 through 8 for a complete row. The second
+Use any pair count from 2 through 34 for a complete row. The second
 command prints the 100-photon expression with the missing term named.
 Choose one verification level.
 
@@ -95,10 +102,12 @@ Choose one verification level.
   49 lower-loop and period projections and the mass algebra.
 - `--quick` runs the focused checks for the individual methods as well,
   including the [compiled Lean reduction checker](ibpcert/README.md)
-  at four photons.
+  at four photons and the [ratio enclosures](growth/README.md).
 - `--full` also regenerates the four- and six-photon momentum inputs
   and both reductions, position-space moments through eight photons,
   fixed-dimension exchange through twelve and adjacent through 100.
+  It regenerates and checks the four-photon labelled inputs for both
+  helicity projections.
 - `--extended` adds eight-photon momentum regeneration and both
   reductions plus direct position-space moments through twelve photons,
   fixed-dimension exchange through sixteen and the scalar tables through

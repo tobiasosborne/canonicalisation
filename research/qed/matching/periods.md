@@ -23,6 +23,12 @@ The entries are exact fractions. The separation into these four terms
 uses the basis produced by the integral calculation. It needs no
 conjecture about linear independence of real numbers.
 
+[streamed.csv](streamed.csv) stores the two ABAB poles and the rational
+finite term obtained by [scaled integration](../exchange/simplex.md).
+The ζ(3) column is calculated separately from the cuts. At orders 2
+through 8 [the direct computation](../exchange/bare.txt) also supplies
+all four entries. The loader requires equality wherever both apply.
+
 ## The cancellation
 
 Put $p=4-4n$, $g=pU_0=B_{2n}/n$, $w=(128\,4^n)^{-1}$.

@@ -132,9 +132,9 @@ class Matching(TestCase):
         cuts = read_rows(ROOT/'crossed'/'coefficients.csv', PROJECTED_TO,
                          "n,G_lead,B_lead,X_zeta3")
         adjacent = read_rows(ROOT/'adjacent'/'bare.txt', PROJECTED_TO)
-        crossed = read_rows(ROOT/'exchange'/'bare.txt', COMPLETE_TO)
+        crossed = read_rows(ROOT/'matching'/'streamed.csv', COMPLETE_TO, "n,Xd,Xs,Xr")
         for n in (2, COMPLETE_TO, PROJECTED_TO):
-            values = [adjacent[n], cuts[n], crossed.get(n)]
+            values = [adjacent[n], cuts[n], (*crossed[n], cuts[n][2]) if n in crossed else None]
             for k, row in enumerate(values):
                 if row is None:
                     continue

@@ -19,7 +19,8 @@ from predictions import BLIND
 # These degrees must have BOTH calculations. A missing file is a failed
 # check, never an implicit downgrade to one method.
 MOMENTUM = (2, 3, 4)
-COMPLETE_TO = 8
+MOMENT_TO = 8
+COMPLETE_TO = 34
 PROJECTED_TO = 50
 
 # u = ε z_1 / R, v = ε² z_2 / R². See OnShell.lean.
@@ -222,13 +223,20 @@ def assemble(n, lower, adjacent, projections, crossed):
 
 
 def coefficients():
-    """Rebuild the reduced sequence from four independent input files."""
+    """Rebuild the sequence and cross-check every overlapping input."""
     a = read_rows(ROOT/'adjacent'/'bare.txt', PROJECTED_TO)
-    x = read_rows(ROOT/'exchange'/'bare.txt', COMPLETE_TO)
+    x = read_rows(ROOT/'exchange'/'bare.txt', MOMENT_TO)
+    stream = read_rows(ROOT/'matching'/'streamed.csv', COMPLETE_TO, "n,Xd,Xs,Xr")
     cuts = read_rows(ROOT/'crossed'/'coefficients.csv', PROJECTED_TO,
                      "n,G_lead,B_lead,X_zeta3")
-    if not set(MOMENTUM) <= BLIND.keys() <= x.keys() <= a.keys():
+    if not set(MOMENTUM) <= BLIND.keys() <= x.keys() <= stream.keys() <= a.keys():
         raise ValueError("inconsistent coverage of the lower orders")
+    for n, raw in stream.items():
+        if n in x and raw != x[n][:3]:
+            raise ArithmeticError(f"stream and direct moments disagree at n={n}")
+        if n not in x:
+            # The rational stream deliberately leaves the period to the cuts.
+            x[n] = (*raw, cuts[n][2])
     return {n: assemble(n, lower, a[n], cuts[n], x.get(n))
             for n, lower in batch(PROJECTED_TO).items()}
 
@@ -256,6 +264,10 @@ def main():
         print("Input from momentum space, direct moments and fixed dimensions")
     elif n in BLIND:
         print("Input from direct moments and fixed dimensions")
+    elif n <= MOMENT_TO:
+        print("Input from fixed dimensions and the crossed projection")
+    elif n <= COMPLETE_TO:
+        print("Input from the scaled scalar stream and the crossed projection")
     else:
         print("Input from the adjacent trace and the crossed projection")
     print(f"n={n}  multiply by −a²/(8π²) for [z^{n}] L³/m⁴")
