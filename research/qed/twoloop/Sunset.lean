@@ -440,4 +440,61 @@ theorem external_ward (b : Form → Form → Rat)
   rcases longitudinal with h | h | h | h <;>
     simp [channel, h, left, right, Rat.add_zero]
 
+
+/-! Equal-plane specialization. H = q coth q, D = H²−q², s = v H_u + u H_v,
+    t = uv q², l = log(s)/(s−1), g = (s*l−1)/(s−1). -/
+
+/-- Algebra behind the addition formula, including both vector factors. -/
+theorem coth_addition (a b u v q : Rat) (hu : u+v=1) (hab : a+b ≠ 0) :
+    let s := v*(u*q*a) + u*(v*q*b)
+    let h := q*((a*b+1)/(a+b))
+    let d := h^2-q^2
+    (u*q*a)*(v*q*b)+u*v*q^2 = h*s ∧
+    ((u*q*a)^2-(u*q)^2)*((v*q*b)^2-(v*q)^2) = d*s^2 ∧
+    u*q+v*q = q := by
+  have inv := Rat.inv_mul_cancel _ hab
+  simp only [Rat.div_def]
+  grind
+
+/-- At equal fields, group both spin factors before integrating w.
+    j denotes 1/J, so no nonzero hypothesis is needed here. -/
+theorem diagonal_kernel (p w e h d s t j : Rat) :
+    let a : Plane := ⟨(h*s-t)*j,t*j,d*s^2*j^2⟩
+    let dim := 4-2*e
+    kernel p w e a a =
+      (p+2*e)*(dim*h^2*s-8*h*t)*(s*j^2)
+      - e*((dim-2)*h^2*s-8*h*t)*(s*w*j^2)
+      + d*((dim-2)*h*s-4*t)*(2*s^2*w*j^3) := by
+  simp only [kernel]
+  grind
+
+/-- Regular w moments through order ε, represented by their first two
+    coefficients. The third entry of each input is arbitrary. -/
+def diagonalJet (p h d s t l g a b c x : Rat) : Jet :=
+  let dim : Jet := ⟨4,-2,0⟩
+  let dim2 : Jet := ⟨2,-2,0⟩
+  let pair := fun m => add (scale (h^2*s) m) (const (-8*h*t))
+  add (mul (mul ⟨p,2,0⟩ (pair dim)) ⟨1,l,a⟩)
+    (add (mul (mul ⟨0,-1,0⟩ (pair dim2)) ⟨g,b,c⟩)
+      (mul (scale d (add (scale (h*s) dim2) (const (-4*t)))) ⟨1,l+g,x⟩))
+
+theorem diagonal_first_order (p h d s t l g a b c x : Rat) :
+    let res := diagonalJet p h d s t l g a b c x
+    let f := (4*p*h^2+2*d*h)*s - (8*p*h+4*d)*t
+    res.a = f ∧ res.b = ((8-2*p)*h^2-2*d*h)*s - 16*h*t + f*l +
+      ((2*d*h-2*h^2)*s+(8*h-4*d)*t)*g := by
+  simp only [diagonalJet, mul, add, scale, const]
+  grind
+
+theorem diagonal_averages (s l g logS : Rat)
+    (hl : (s-1)*l = logS) (hg : (s-1)*g = s*l-1) :
+    s*l = l+logS ∧ s*g = g+s*l-1 ∧ s*g = g+l+logS-1 := by grind
+
+/-- Endpoint w integral before multiplying by 2h/ε, through ε². -/
+theorem integrated_endpoint (p : Rat) :
+    add (ratio (massEnd p 1) ⟨1,-1,0⟩) (ratio (vecEnd p 1) ⟨2,-3,1⟩) =
+    ⟨3*p,7+3*p/2,7/2+7*p/4⟩ := by
+  simp only [massEnd, vecEnd, add, scale, ratio]
+  congr 1 <;> grind
+
 end TwoLoop

@@ -1,0 +1,10 @@
+First blind Laurent replay, input b81b9ac6aa76f2e691837e7296cfc2df805f3611.
+The coefficients include the trace but exclude global weights.
+The two rows are divided by Γ(1+ε)^3, in powers of the field b^6.
+
+        terms   ε^-3   ε^-2      ε^-1          ε^0
+AABB     5181      0   -1664/21  -70688/315   -4169804/1575 + 2048 ζ(3)
+ABAB    17193      0     256/21     256/45    65203087/12600 - 1451399/336 ζ(3)
+
+Independent Cartesian replay computed through ε^8 for the three reduced
+coefficient series, visiting 30,818 states with 109,036 cache hits.

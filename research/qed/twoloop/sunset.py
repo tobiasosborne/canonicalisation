@@ -37,8 +37,9 @@ class Poly(dict):
 
     def __mul__(self, other):
         out = Poly()
+        rhs = Poly.lift(other)
         for (r, j, l), value in self.items():
-            for (s, i, m), v in Poly.lift(other).items():
+            for (s, i, m), v in rhs.items():
                 key = r+s, j+i, l+m
                 out[key] = out.get(key, 0) + value*v
         return Poly((key, v) for key, v in out.items() if v)
@@ -85,7 +86,7 @@ def den(n):
 
 @cache
 def plane(n):
-    """P, Q, R of step 4, dividing a series by unit J twice for R."""
+    """P, Q, intermediate numerator/J and U of (6), dividing by J twice for U."""
     p, q, first, second = pair(n), K if n == 1 else Poly(), pair(n, True), Poly()
     for i in range(1, n+1):
         a, b, c, f = plane(n-i)

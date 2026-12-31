@@ -9,7 +9,7 @@ from math import factorial, prod
 
 from coefficients import coefficients, csv_rows
 from cutoff import cutoff
-from helicity import labelled, pairing_sum
+from helicity import binary_sum, labelled, pairing_sum
 
 
 def reference(last):
@@ -148,12 +148,28 @@ class Replay(unittest.TestCase):
             else:
                 self.assertNotEqual(labelled(right, a), raw * a)
 
+    def test_hundred_photons(self):
+        # Distinct projective spinors. Momentum conservation is possible by
+        # solving the two independent linear constraints on each undotted row.
+        legs = [(1, i) for i in range(1, 101)]
+        cubic = pairing_sum(legs)
+        self.assertGreater(cubic, 0)
+        self.assertEqual(binary_sum(legs), cubic)
+        # SL(2) shear followed by a rescaling of the first spinor only.
+        moved = [(u+3*v, v) for u, v in legs]
+        moved[0] = tuple(Q(z, 7) for z in moved[0])
+        self.assertEqual(binary_sum(moved), Q(cubic, 49))
+        _, a, b = list(coefficients(50))[-1]
+        for c in a, b:
+            self.assertEqual(labelled(legs, c), 2**50 * factorial(50) * cubic * c)
+
     def test_weighted_matchings(self):
         for n in range(1, 6):
             legs = [(i-1, i*i+2) for i in range(2*n)]
             weights = list(matchings(legs))
             self.assertEqual(len(weights), factorial(2*n) // (2**n * factorial(n)))
             self.assertEqual(pairing_sum(legs), sum(weights))
+            self.assertEqual(binary_sum(legs), sum(weights))
             self.assertEqual(pairing_sum(reversed(legs)), sum(weights))
         self.assertEqual(pairing_sum([(1, 0), (0, 1)] * 50), factorial(50))
         self.assertEqual(pairing_sum([(1, 1)] * 100), 0)
