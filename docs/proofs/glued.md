@@ -331,7 +331,10 @@ two-leg joinings with a loop on each side and 9 pairs of closed children
 with the empty joining. The tests also compare the small marked Wick
 classes, seeded cuts, double rings, repeated components and reordered
 leg ranks. They corrupt the fields, delete and repeat generators, and
-swap same-size certificates. Distinct valid witnesses can certify the
+swap same-size certificates. The well-formed false claims and the
+renumbered legs must fail in the typed check with that reason. For the
+other corruptions the test requires a clean failure only, and some of
+them stop in the parser. Distinct valid witnesses can certify the
 same result. Acceptance does not specify the producer's discovery order.
 
 The theorem starts at Lean strings and the given token parsers. It does

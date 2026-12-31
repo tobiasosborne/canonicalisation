@@ -69,3 +69,23 @@ python3 benches/baseline.py --report target/stabilisation-full \
 ```
 
 [Measurement page](../docs/measurements/stabilisation.md)
+
+## Signed coverage sample
+
+Signed tensor coverage is experimental and outside the driver above.
+A [separate script](signed_cover.py) times the producer and the Lean
+replay on one family: circular ladders of antisymmetric cubic factors.
+Each process has a wall limit. The script writes one CSV row per
+process, smallest size first, and ends the run at the first failure or
+timeout.
+
+```sh
+cargo +1.85.0 build --locked --release --bin canon-sparse-cover
+(cd lean && lake build canon-sparse-cover-check)
+python3 benches/signed_cover.py target/release/canon-sparse-cover \
+  lean/.lake/build/bin/canon-sparse-cover-check --rungs 3 5 7 9 --repeat 3 \
+  --timeout 120 --cpu 8 --artifacts target/signed-cover > target/signed-cover.csv
+python3 benches/signed_cover.py --report target/signed-cover.csv
+```
+
+[Signed coverage page](../docs/measurements/signed-coverage.md)
