@@ -4,6 +4,55 @@
 
 use canonicalisation::{Sign, glued::Gluing};
 use std::error::Error;
+use std::str::SplitWhitespace;
+
+fn number(tokens: &mut SplitWhitespace<'_>) -> Result<usize, Box<dyn Error>> {
+    let token = tokens.next().ok_or("missing integer")?;
+    if !token.bytes().all(|b| b.is_ascii_digit()) {
+        return Err("expected unsigned decimal integer".into());
+    }
+    Ok(token.parse()?)
+}
+
+fn expect(tokens: &mut SplitWhitespace<'_>, label: &str) -> Result<(), Box<dyn Error>> {
+    if tokens.next() != Some(label) {
+        return Err(format!("expected {label}").into());
+    }
+    Ok(())
+}
+
+fn from_slots(text: &str) -> Result<Gluing, Box<dyn Error>> {
+    let mut tokens = text.split_whitespace();
+    expect(&mut tokens, "quartic-gluing-v1")?;
+    let l = number(&mut tokens)?;
+    let r = number(&mut tokens)?;
+    if l.saturating_add(r) > canonicalisation::quartic::MAX_DEGREE {
+        return Err("too many vertices".into());
+    }
+    let mut piece = |label, width| -> Result<_, Box<dyn Error>> {
+        expect(&mut tokens, label)?;
+        (0..width)
+            .map(|_| {
+                let j = number(&mut tokens)?;
+                Ok((j != width).then_some(j))
+            })
+            .collect::<Result<Vec<_>, _>>()
+    };
+    let left = piece("left", 4 * l)?;
+    let right = piece("right", 4 * r)?;
+    expect(&mut tokens, "joining")?;
+    let k = number(&mut tokens)?;
+    if k > 4 * l.min(r) {
+        return Err("more legs than slots".into());
+    }
+    let joining = (0..k)
+        .map(|_| number(&mut tokens))
+        .collect::<Result<Vec<_>, _>>()?;
+    if tokens.next().is_some() {
+        return Err("unexpected trailing tokens".into());
+    }
+    Ok(Gluing::new(&left, &right, &joining)?)
+}
 
 fn from_word(cut: &str, word: &[String]) -> Result<Gluing, Box<dyn Error>> {
     let mates = word
@@ -23,6 +72,15 @@ fn signed(sign: Sign) -> &'static str {
 
 fn main() -> Result<(), Box<dyn Error>> {
     let args: Vec<_> = std::env::args().skip(1).collect();
+    if let [command, input, proof] = &args[..] {
+        if command == "certify" {
+            let gluing = from_slots(&std::fs::read_to_string(input)?)?;
+            let mut claim = Vec::new();
+            gluing.analyse()?.write_certificate(&mut claim)?;
+            std::fs::write(proof, claim)?;
+            return Ok(());
+        }
+    }
     if let [command, input, proof, cut, word @ ..] = &args[..] {
         if command == "export" {
             let gluing = from_word(cut, word)?;
@@ -56,7 +114,7 @@ fn main() -> Result<(), Box<dyn Error>> {
         }
     }
     if !args.is_empty() {
-        return Err("usage: glued [export INPUT CLAIM | graph PART] LEFT_VERTICES MATE ...".into());
+        return Err("usage: glued certify INPUT CLAIM | (export INPUT CLAIM | graph PART) LEFT_VERTICES MATE ...".into());
     }
     let g = Gluing::new(&[None; 4], &[None; 4], &[0, 1, 2, 3])?;
     let a = g.analyse()?;
