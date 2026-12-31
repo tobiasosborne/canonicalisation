@@ -16,7 +16,7 @@ import time
 
 from frontier import Graph
 from frontier_reference import traces_generators
-from glued_reference import FIXTURES, FlagGraph, flag_image, group_order
+from glued_reference import FIXTURES, FlagGraph, flag_image, group_order, log_command
 
 ROOT = Path(__file__).resolve().parents[1]
 OPERATIONS = ('graph', 'cover', 'cover-check', 'glued', 'glued-check')
@@ -28,6 +28,7 @@ FIELDS = (
     'generators', 'refinement_nodes', 'claimed_proof_nodes', 'emitted_proof_nodes',
     'copied_branches', 'detail',
 )
+WORK_FIELDS = ('traces_nodes', 'full_generators', 'marked_generators')
 
 
 def require(condition, message):
@@ -53,15 +54,17 @@ def reap(process, seconds):
         signal.setitimer(signal.ITIMER_REAL, 0)
 
 
-def measure(command, output, timeout, source=None):
-    """Measure one process invocation, with GNU time for its post-exec RSS."""
+def measure(command, output, timeout, source=None, *, timed=True, log=None):
+    """Run one child, using GNU time for post-exec RSS when measuring."""
     error = output.with_suffix('.stderr')
     rss = output.with_suffix('.rss')
-    wrapped = ['/usr/bin/time', '-q', '-f', '%M', '-o', rss, *command]
+    wrapped = ['/usr/bin/time', '-q', '-f', '%M', '-o', rss, *command] if timed else command
     result = {}
+    log_command(log, wrapped, source=source, output=output)
     input_file = source.open('rb') if source else nullcontext(subprocess.DEVNULL)
     with input_file as stdin, output.open('wb') as stdout, error.open('wb') as stderr:
-        start = time.perf_counter_ns()
+        if timed:
+            start = time.perf_counter_ns()
         process = subprocess.Popen(wrapped, stdin=stdin, stdout=stdout,
                                    stderr=stderr, start_new_session=True)
         try:
@@ -81,9 +84,10 @@ def measure(command, output, timeout, source=None):
                 os.killpg(process.pid, signal.SIGKILL)
                 reap(process, 0)
             raise
-        result['wall_ms'] = f'{(time.perf_counter_ns() - start) / 1e6:.3f}'
+        if timed:
+            result['wall_ms'] = f'{(time.perf_counter_ns() - start) / 1e6:.3f}'
     result['exit_code'] = process.returncode
-    if usage is not None:
+    if timed and usage is not None:
         result['cpu_ms'] = f'{(usage.ru_utime + usage.ru_stime) * 1e3:.3f}'
     if rss.exists():
         peak = rss.read_text(encoding='ascii').strip()
@@ -161,8 +165,10 @@ def check_traces(flag, path, row):
     labels = list(map(int, lines[-n - 1].split()))
     require(sorted(labels) == list(range(n)), 'invalid Traces labelling')
     colours = flag.colours
-    require([colours[i] for i in labels] == sorted(colours), 'unexpected Traces colour order')
+    canon_colours = tuple(colours[i] for i in labels)
+    require(canon_colours == tuple(sorted(colours)), 'unexpected Traces colour order')
     adjacency = flag.adjacency()
+    canon_adjacency = []
     for i, line in enumerate(lines[-n:]):
         v, _, neighbours = line.partition(':')
         require(int(v) == i and neighbours.endswith(';'), 'malformed Traces row')
@@ -170,7 +176,27 @@ def check_traces(flag, path, row):
         require(all(0 <= j < n for j in images)
                 and sorted(labels[j] for j in images) == sorted(adjacency[labels[i]]),
                 f'Traces transport does not give representative row {i}')
+        canon_adjacency.append(tuple(sorted(images)))
     row.update(order=order, generators=len(generators))
+    counts = re.search(r'grpsize=[^;]+; \d+ gens?; (\d+) nodes?\b', data)
+    if counts:
+        row['traces_nodes'] = int(counts[1])
+    return inverse(labels), canon_colours, tuple(canon_adjacency)
+
+
+def inverse(image):
+    return tuple(sorted(range(len(image)), key=image.__getitem__))
+
+
+def check_same_graph(first, second):
+    """Compare representatives using the transport through the shared input."""
+    push, colours, adjacency = first
+    other_push, other_colours, other_adjacency = second
+    between = tuple(other_push[i] for i in inverse(push))
+    for v, w in enumerate(between):
+        require(colours[v] == other_colours[w]
+                and tuple(sorted(between[u] for u in adjacency[v])) == other_adjacency[w],
+                f'relative transport does not preserve representative row {v}')
 
 
 def check_graph(flag, path, covered, row):
@@ -219,6 +245,7 @@ def check_graph(flag, path, covered, row):
                    emitted_proof_nodes=emitted, copied_branches=copies)
     else:
         require(end == len(lines), 'extra records after generators')
+    return tuple(image), tuple(colours), tuple(pushed)
 
 
 def check_glued(case, source, claim, row):
@@ -257,8 +284,22 @@ def check_glued(case, source, claim, row):
                 require(all((i < cut) == (j < cut) for i, j in enumerate(g)),
                         'marked generator moves a flag across the cut')
         check_group_order(generators, degree, order)
+        row[label.replace('-', '_')] = count
         offset = end
     row.update(full_order=full, marked_order=marked, matchings=matchings)
+
+
+def check_replay(case, operation, output, proof, row):
+    actual = output.read_text(encoding='ascii').splitlines()
+    if operation == 'cover-check':
+        expected = [f'verified canonical sparse graph, {5 * case.vertices} vertices, '
+                    f'{row["generators"]} generators, order {row["order"]}, '
+                    f'{row["emitted_proof_nodes"]} proof nodes']
+    else:
+        lines = proof.read_text(encoding='ascii').splitlines()
+        basis = next(i for i, line in enumerate(lines) if line.startswith('basis '))
+        expected = [f'verified {case.vertices} vertices', *lines[4:8], *lines[basis:]]
+    require(actual == expected, f'{operation} summary disagrees with the claim')
 
 
 def check_matching_map(image, mates, target):
@@ -300,13 +341,14 @@ def run_sample(args, case, sample, directory, writer):
             row.update(status='missing', detail=str(command[0]))
         else:
             row.update(measure(command, output, args.timeout,
-                               instance if operation == 'traces' else None))
+                               instance if operation == 'traces' else None,
+                               timed=not args.validate_only, log=args.command_log))
             if row['status'] == 'ok' and validate:
                 try:
                     validate(output, row)
                 except ValidationLimit as exc:
                     row.update(status='validation-limit', detail=str(exc))
-                except (ValueError, IndexError, OSError) as exc:
+                except (ValueError, IndexError, OSError, StopIteration) as exc:
                     row.update(status='invalid', detail=str(exc))
         row['instance_file_bytes'] = size(instance)
         if certificate is not None:
@@ -319,7 +361,8 @@ def run_sample(args, case, sample, directory, writer):
     def replay(operation, colouring, checker, source, proof, produced, fields):
         if produced['status'] == 'ok':
             run(operation, colouring, [checker, source, proof], source, proof,
-                inherited={key: produced[key] for key in fields})
+                inherited={key: produced[key] for key in fields},
+                validate=lambda out, row: check_replay(case, operation, out, proof, row))
         else:
             record(operation, colouring, status='blocked', detail=produced['status'])
 
@@ -329,6 +372,13 @@ def run_sample(args, case, sample, directory, writer):
         graph_dir = directory / colouring
         graph_dir.mkdir(parents=True)
         flag = FlagGraph(case, colouring == 'cut')
+        representatives = []
+
+        def compare(representative):
+            for other in representatives:
+                check_same_graph(other, representative)
+            representatives.append(representative)
+
         edges = tuple((u, v) for u, adj in enumerate(flag.adjacency()) for v in adj if u < v)
         source = graph_dir / 'input.dimacs'
         source.write_text(Graph(flag.name, flag.colours, edges).dimacs(), encoding='ascii')
@@ -336,15 +386,16 @@ def run_sample(args, case, sample, directory, writer):
             request = graph_dir / 'input.dre'
             request.write_bytes(flag.request(canonical=True))
             run('traces', colouring, [args.dreadnaut], request,
-                validate=lambda out, row: check_traces(flag, out, row))
+                validate=lambda out, row: compare(check_traces(flag, out, row)))
         if 'graph' in args.operation:
             run('graph', colouring, [args.rust_bin_dir / 'canon-sparse', '--graph', source], source,
-                validate=lambda out, row: check_graph(flag, out, False, row))
+                validate=lambda out, row: compare(check_graph(flag, out, False, row)))
         if 'cover' in args.operation:
             proof = graph_dir / 'cover.proof'
             produced = run('cover', colouring,
                            [args.rust_bin_dir / 'canon-sparse-cover', source, str(args.max_nodes)],
-                           source, proof, validate=lambda out, row: check_graph(flag, out, True, row))
+                           source, proof,
+                           validate=lambda out, row: compare(check_graph(flag, out, True, row)))
             if 'cover-check' in args.operation:
                 replay('cover-check', colouring, args.cover_checker, source, proof, produced,
                        ('order', 'generators', 'refinement_nodes', 'claimed_proof_nodes',
@@ -385,6 +436,10 @@ def main():
     parser.add_argument('--cover-checker', type=Path, default=lean_bin / 'canon-sparse-cover-check')
     parser.add_argument('--glued-checker', type=Path, default=lean_bin / 'canon-glued-check')
     parser.add_argument('--artifacts', type=Path, help='new directory for inputs, outputs and diagnostics')
+    parser.add_argument('--validate-only', action='store_true', help='validate without measuring')
+    parser.add_argument('--command-log', type=Path, help='append subprocess commands to this file')
+    parser.add_argument('--work-counts', action='store_true',
+                        help='append Traces search nodes and glued generator counts to CSV')
     args = parser.parse_args()
     if args.repeat < 1 or args.max_nodes < 0 or not isfinite(args.timeout) or args.timeout <= 0:
         parser.error('expected a positive repeat and finite positive timeout, and nonnegative max-nodes')
@@ -408,7 +463,8 @@ def main():
     if args.artifacts:
         args.artifacts.mkdir(parents=True)
     signal.signal(signal.SIGALRM, deadline)
-    writer = csv.DictWriter(sys.stdout, FIELDS, lineterminator='\n')
+    writer = csv.DictWriter(sys.stdout, FIELDS + (WORK_FIELDS if args.work_counts else ()),
+                            lineterminator='\n', extrasaction='ignore')
     writer.writeheader()
     ok = True
     with tempfile.TemporaryDirectory(prefix='stability-') as scratch:

@@ -8,6 +8,7 @@ import json
 from math import factorial, isfinite
 import os
 from pathlib import Path
+import shlex
 import signal
 import subprocess
 import sys
@@ -122,13 +123,25 @@ def alarm(*_):
     raise TimeoutError("Traces child process exceeded its wall limit")
 
 
-def run(command, request, timeout):
+def log_command(log, command, *, source=None, output=None):
+    if log is None:
+        return
+    line = shlex.join(map(str, command))
+    for symbol, path in (("<", source), (">", output)):
+        if path is not None:
+            line += f" {symbol} {shlex.quote(str(path))}"
+    with log.open("a", encoding="utf-8") as stream:
+        print(f"command: {line}", file=stream)
+
+
+def run(command, request, timeout, *, timed=True):
     """Measure launch through wait with regular files and Linux per-child CPU."""
     with tempfile.TemporaryFile() as source, tempfile.TemporaryFile() as out, \
             tempfile.TemporaryFile() as err:
         source.write(request)
         source.seek(0)
-        start = time.perf_counter_ns()
+        if timed:
+            start = time.perf_counter_ns()
         process = subprocess.Popen(command, stdin=source, stdout=out, stderr=err,
                                    start_new_session=True)
         try:
@@ -144,23 +157,27 @@ def run(command, request, timeout):
             raise
         finally:
             signal.setitimer(signal.ITIMER_REAL, 0)
-        wall_ms = (time.perf_counter_ns() - start) / 1e6
-        cpu_ms = (usage.ru_utime + usage.ru_stime) * 1e3
+        wall_ms = f"{(time.perf_counter_ns() - start) / 1e6:.3f}" if timed else ""
+        cpu_ms = f"{(usage.ru_utime + usage.ru_stime) * 1e3:.3f}" if timed else ""
         err.seek(0)
         diagnostic = err.read(400).decode("ascii", errors="replace")
         if process.returncode or diagnostic:
             raise RuntimeError(f"{command[0]} exited {process.returncode} {diagnostic.strip()}")
         out.seek(0)
-        return out.read(), f"{wall_ms:.3f}", f"{cpu_ms:.3f}"
+        return out.read(), wall_ms, cpu_ms
 
 
-def measure_rss(command, request, timeout):
+def measure_rss(command, request, timeout, *, report=None, log=None, source=None):
     # GNU time starts from a small process image. A direct wait4 sample
     # can pick up Python's pre-exec high-water mark on Linux.
-    with tempfile.TemporaryDirectory() as directory:
-        report = Path(directory) / "rss"
-        run(["/usr/bin/time", "-f", "%M", "-o", str(report), *command], request, timeout)
-        return int(report.read_text(encoding="ascii"))
+    if report is None:
+        with tempfile.TemporaryDirectory() as directory:
+            return measure_rss(command, request, timeout, report=Path(directory) / "rss",
+                               log=log, source=source)
+    wrapped = ["/usr/bin/time", "-f", "%M", "-o", str(report), *command]
+    log_command(log, wrapped, source=source)
+    run(wrapped, request, timeout)
+    return int(report.read_text(encoding="ascii"))
 
 
 def mate_word(text):
@@ -188,6 +205,8 @@ def main():
     parser.add_argument("--timeout", type=float, default=30, help="seconds per child process")
     parser.add_argument("--dreadnaut", default="dreadnaut")
     parser.add_argument("--artifacts", type=Path, help="new directory for inputs and raw traces")
+    parser.add_argument("--validate-only", action="store_true", help="validate without measuring")
+    parser.add_argument("--command-log", type=Path, help="append subprocess commands to this file")
     args = parser.parse_args()
     if args.repeat < 1:
         parser.error("--repeat must be positive")
@@ -225,7 +244,12 @@ def main():
         for sample in range(1, args.repeat + 1):
             full_order = None
             for graph, request in jobs:
-                data, wall_ms, cpu_ms = run(command, request, args.timeout)
+                stem = f"{graph.name}-{sample}"
+                source = args.artifacts / f"{graph.name}.dre" if args.artifacts else None
+                output = args.artifacts / f"{stem}.traces" if args.artifacts else None
+                log_command(args.command_log, command, source=source, output=output)
+                data, wall_ms, cpu_ms = run(command, request, args.timeout,
+                                           timed=not args.validate_only)
                 result = evaluate(graph, boundary, data)
                 order = result[1]
                 if graph.marked:
@@ -233,9 +257,13 @@ def main():
                         raise ValueError(f"{graph.name} order does not divide the full order")
                 else:
                     full_order = order
-                peak = measure_rss(command, request, args.timeout)
-                if args.artifacts:
-                    (args.artifacts / f"{graph.name}-{sample}.traces").write_bytes(data)
+                peak = ""
+                if not args.validate_only:
+                    report = args.artifacts / f"{stem}.rss" if args.artifacts and args.command_log else None
+                    peak = measure_rss(command, request, args.timeout, report=report,
+                                       log=args.command_log, source=source)
+                if output:
+                    output.write_bytes(data)
                 operation = "CUT" if graph.marked else "FULL"
                 writer.writerow([case.name, operation, sample, case.vertices, len(case.mate),
                                  case.cut, len(boundary), mate, *result, wall_ms, cpu_ms,

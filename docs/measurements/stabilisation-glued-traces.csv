@@ -1,0 +1,5 @@
+case,operation,sample,vertices,flags,cut_after,cut_edges,mate,generators,order,boundary_image_order,boundary_kernel_order,wall_ms,cpu_ms,separate_maxrss_kib,input_bytes,output_bytes
+parallel-four,FULL,1,2,8,1,4,"[4,5,6,7,0,1,2,3]",3,48,,,5.168,3.388,2280,116,252
+parallel-four,CUT,1,2,8,1,4,"[4,5,6,7,0,1,2,3]",2,24,24,1,2.800,2.387,2280,118,126
+loops-and-parallels,FULL,1,2,8,1,2,"[1,0,6,7,5,4,2,3]",4,16,,,3.112,2.574,2280,116,252
+loops-and-parallels,CUT,1,2,8,1,2,"[1,0,6,7,5,4,2,3]",3,8,2,4,2.759,2.342,2280,118,126
