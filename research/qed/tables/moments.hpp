@@ -85,7 +85,23 @@ inline constexpr Seed seeds[] = {
 
 class Layers {
     int H, top;
-    mpz_class denominator;
+    mpz_class denominator, extra;
+
+    Jet enlarge(Jet src) const {
+        for (auto& x : src)
+            if (x != 0) x *= extra;
+        return src;
+    }
+
+    Jet shrink(Jet src) const {
+        for (auto& x : src) {
+            if (x == 0) continue;
+            if (!mpz_divisible_p(x.get_mpz_t(), extra.get_mpz_t()))
+                throw std::overflow_error("insufficient public scalar denominator");
+            mpz_divexact(x.get_mpz_t(), x.get_mpz_t(), extra.get_mpz_t());
+        }
+        return src;
+    }
     // At total M, ts(j,k,e) = T_(M-j-k-e) S_(j,k;e).
     std::array<Plane, 4> tsLow;
     Plane tsHigh;
@@ -126,7 +142,7 @@ class Layers {
         // Start new tadpole-times-sunset rows on j+k+e=M. All older
         // rows simply increment the tadpole power.
         if (M == 1) {
-            sunset00.t[0] = denominator;
+            sunset00.t[0] = denominator*extra;
             sunset00.gamma(1-H, 1);
             sunset00.gamma(H-1, -1);
             sunset00.gamma(H, -1, true);
@@ -156,7 +172,7 @@ class Layers {
                     row[k].factor(j+e-H, 1);
                     row[k].factor(M+1+e-2*H, 2, true);
                 }
-                ts(j,k,e) = row[k].project();
+                ts(j,k,e) = e < H ? shrink(row[k].project()) : row[k].project();
             }
         }
 
@@ -167,7 +183,7 @@ class Layers {
             for (int k = s/2; s >= 0 && k >= 0; --k) {
                 auto& g = row[k];
                 if (!s) {
-                    g.t[0] = denominator;
+                    g.t[0] = denominator*extra;
                     g.gamma(H-e, -1);
                     g.gamma(H-f, -1);
                     g.gamma(u-H, 1);
@@ -237,14 +253,15 @@ class Layers {
         for (int r = 0; r <= M; ++r) for (int m = 0; m+r <= M; ++m) {
             int e = M-m-r, i = slot(m,r);
             auto& value = P[i];
-            if (!e) value = U[0][slot(m,0)];
+            if (!e) value = enlarge(U[0][slot(m,0)]);
             else if (!m) {
                 if (r) value = P[slot(r,0)];
-                else if (e == H-1) value = seed(0,0,0,0,e,0);
+                else if (e == H-1) value = enlarge(seed(0,0,0,0,e,0));
                 else {
                     value = oldP[0];
                     multiply(value, e+3-3*H, 3);
-                    add(value, ts(0,0,e), -4*(1-H), -4);
+                    if (e < H) add(value, enlarge(ts(0,0,e)), -4*(1-H), -4);
+                    else add(value, ts(0,0,e), -4*(1-H), -4);
                     solve(value, 4*(H-e-1), -4);
                 }
             } else {
@@ -252,14 +269,15 @@ class Layers {
                 auto& delta = diff[i];
                 if (m == 1) delta = {};
                 else {
-                    delta = ts(r,0,e+1);
+                    delta = e+1 < H ? enlarge(ts(r,0,e+1)) : ts(r,0,e+1);
                     multiply(delta, m-H, 1);
                     add(delta, P[j], -2*(m-1));
                     add(delta, diff[j], m-1);
                 }
                 value = oldP[j];
                 multiply(value, m+2-2*H, 2);
-                add(value, ts(r,0,e));
+                if (e < H) add(value, enlarge(ts(r,0,e)));
+                else add(value, ts(r,0,e));
                 add(value, oldP[i], -1);
                 add(value, delta, 2);
                 solve(value, 4);
@@ -272,7 +290,7 @@ class Layers {
         for (int e = 1; e < H && e <= M; ++e) {
             for (int s = 0; s <= M-e; ++s) {
                 int r = M-e-s;
-                U[e][slot(s,0)] = P[slot(s,r)];
+                U[e][slot(s,0)] = shrink(P[slot(s,r)]);
                 for (int n = 1; n <= s; ++n) {
                     int m = s-n;
                     auto& dst = U[e][slot(m,n)];
@@ -313,7 +331,7 @@ class Layers {
                 multiply(dst, a+1-H, 1);
             } else dst = adjacent[u-1][v][slot(a+1,c)];
             if (j) add(dst, table[p ? slot(i+1,k) : slot(i,k+1)], -j);
-            else add(dst, central[u][v][std::min(a+1,c)].project(), -1);
+            else add(dst, shrink(central[u][v][std::min(a+1,c)].project()), -1);
             solve(dst, 2*(H-u)-1-a, -2);
         }
     }
@@ -349,9 +367,14 @@ public:
     Layers(int h, int max_degree) : H(h), top(max_degree), denominator(1) {
         if (h < 2 || h > 4 || top < 2 || top > 512)
             throw std::invalid_argument("unsupported scalar dimension or degree");
-        for (int i = 2; i <= 2*(top+16); ++i)
-            mpz_lcm_ui(denominator.get_mpz_t(), denominator.get_mpz_t(), i);
-        mpz_pow_ui(denominator.get_mpz_t(), denominator.get_mpz_t(), 5);
+        extra = 1;
+        for (int i = 2; i <= 2*(top+16); ++i) {
+            mpz_lcm_ui(extra.get_mpz_t(), extra.get_mpz_t(), i);
+            if (i == top+16) denominator = extra;
+        }
+        mpz_pow_ui(denominator.get_mpz_t(), denominator.get_mpz_t(), 3);
+        mpz_pow_ui(extra.get_mpz_t(), extra.get_mpz_t(), 5);
+        extra /= denominator;
         denominator <<= 2*top+32;
         int n = capacity(top);
         P.resize(n);
