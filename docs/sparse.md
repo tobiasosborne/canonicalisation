@@ -5,9 +5,12 @@ are wanted, and the particular ordering of the canonical word is free.
 For a lexical minimum continue to use [the tensor API](tensor.md). The
 two representatives can differ by a negative transport.
 
-For a proof of **global canonicality, all automorphisms and exact
-order** on a caller-supplied graph, use the separate bounded
-[coverage search](sparse-coverage.md). It has its own labelling order.
+The commands below use the fast witness path. To independently check
+**global canonicality, every transport and the exact automorphism order**
+on a caller-supplied graph, use the separate bounded
+[coverage search and checker](sparse-coverage.md). It has its own
+labelling order. Compare transported graphs and groups on the input
+when crossing conventions.
 
 ```sh
 cargo build --locked --release --bin canon-sparse
@@ -55,9 +58,10 @@ retains the *written* slot order, even after arbitrary dummy renamings.
 
 - [Graph](../src/sparse.rs) accepts every simple undirected graph.
   Colours are named integers. `image[v]` is the canonical number of
-  input vertex `v`. Generators act on the input. All maps to the
-  representative have the form `v ↦ image[h[v]]` for generated `h`.
-  `check_witnesses` is an optional independent subgroup check.
+  input vertex `v`. Generators act on the input. For each generated
+  `h`, the map `v ↦ image[h[v]]` goes to the representative.
+  `check_witnesses` checks the displayed subgroup. These maps exhaust
+  the transports only if the subgroup is the full input group.
 - [Space::canonicalise_sparse](../src/tensor/sparse.rs) checks the
   ordinary declarations and product. Every used kind must have the full
   slot group. A proper subgroup such as Riemann symmetry gives an error.
@@ -145,7 +149,7 @@ to the common lexical word, and verify idempotence in graph order.
 ## Evidence and limits
 
 Read the [graph proof](proofs/sparse.md) and [signed lift and Lean
-replay proof](proofs/sparse-tensor.md). The Lean checker uses the caller's
+replay proof](proofs/sparse-tensor.md). The fast tensor checker uses the caller's
 input to prove actual written transports and negative loops. It proves
 that the displayed transport preserves all factor kinds and paired-label
 adjacencies. It also proves a lower bound on the number of distinct
@@ -157,8 +161,11 @@ proposal mechanism targets the simple graph fragment with commuting
 even kinds and a symmetric dummy type. It supports adjacent transpositions
 in order or the first transposition and a left rotation. It may
 refuse other valid inputs. It does not prove minimality, fullness of the
-stabiliser, or nonvanishing. The Rust production proofs cover those
-claims. The public exact group orders give independent comparisons.
+stabiliser, or absence of an odd loop. For this path those conclusions
+use the paper arguments about production. The public exact group
+orders give independent comparisons. On graphs, the [coverage
+proof](proofs/sparse-coverage.md) discharges minimality and full
+generation for its own tree on successful replay.
 
 The direct graph stores adjacency, with four vertex arrays per live
 search depth and a vertex permutation per reported generator. A general
