@@ -142,4 +142,31 @@ theorem gluing_agree {input : Input} {r : Glued.Claim n} {k : Nat} {e f : Covera
     (congrArg (fun i => i.right.toArray) h.supplied)
   exact ⟨a, b, l, s, l.agree h.left, s.agree h.right⟩
 
+/-- The full and marked groups of an accepted claim are those of the two
+sparse checks on the closed word. The claim is tied to that word only
+through its split at the same prefix, which determines the matching. -/
+theorem closed_agree {left : Nat} {input : Input} {r : Glued.Claim n} {w : Array Nat}
+    (checked : Glued.check input (initial n left) r) (word : mateWord M = w)
+    (same : split M (initial n left) = input)
+    (full : checkQuartic n n w c) (cut : checkQuartic n left w d) :
+    r.input = M ∧ c.order = r.full.order ∧ d.order = r.cut.order ∧
+    ∃ (v : Coverage.Verified (quartic M).graph c) (u : Coverage.Verified (quartic M left).graph d),
+      (∀ g, Generated (moves n) ((checkedGenerators v).map toMove) g ↔
+        Generated (moves n) r.full.generators g) ∧
+      (∀ g, Generated (moves n) ((checkedGenerators u).map toMove) g ↔
+        Generated (moves n) r.cut.generators g) := by
+  have h := Glued.check_sound checked
+  have e : r.input = M := h.uniqueInput same
+  subst e
+  subst w
+  obtain ⟨N, eq, v, a⟩ := whole_result full
+  obtain ⟨_, P, eq', u, b⟩ := prefix_result cut
+  cases Option.some.inj ((readMatching_iff.mpr eq).symm.trans (readMatching_iff.mpr rfl))
+  cases Option.some.inj ((readMatching_iff.mpr eq').symm.trans (readMatching_iff.mpr rfl))
+  exact ⟨rfl, a.group.size.unique h.full.size, b.group.size.unique h.cut.size, v, u,
+    fun g => (a.group.iff (Glued.whole _).subgroup g).trans
+      (h.full.iff (Glued.whole _).subgroup g).symm,
+    fun g => (b.group.iff (Glued.marked _ _).subgroup g).trans
+      (h.cut.iff (Glued.marked _ _).subgroup g).symm⟩
+
 end Canon.FlagIncidence
