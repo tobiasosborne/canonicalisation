@@ -1,15 +1,20 @@
 """Exact checks for the weak-field vacuum family. Run with python3 -B."""
 
-from collections import defaultdict
+from collections import Counter, defaultdict
+import argparse
+from hashlib import sha256
+from itertools import combinations, combinations_with_replacement, permutations
 from fractions import Fraction as Q
 import json
-from math import comb, factorial
+from math import comb, factorial, prod
 from pathlib import Path
 
 import angular
+import cycles
 import generate
 import integrand
 import oracle
+import rotations
 
 
 def in_epsilon(poly):
@@ -70,33 +75,113 @@ def two_loop(n, frozen=False):
     return (bare[-1],bare[0]), (bare[-1]+pole,bare[0]+finite)
 
 
-def verify():
+def labelled(count):
+    """Pin external label zero. Quotient two identical endpoint pairs directly."""
+    slots = range(1,count+4)
+    words = set()
+    for a,b,c,d in combinations(slots,4):
+        for external in permutations(range(1,count)):
+            for partner in (b,c,d):
+                labels = iter(external)
+                word = tuple(-1 if i in (a,partner) else
+                             -2 if i in (b,c,d) else next(labels) for i in slots)
+                words.add(word)
+    classes = Counter(tuple(i for i in w if i<0) for w in words)
+    return (classes[-1,-1,-2,-2]+classes[-1,-2,-2,-1],classes[-1,-2,-1,-2])
+
+
+def verify_moments():
+    # The first route uses a full Gram matrix, the second two partial contractions.
+    for n in (2,4,6):
+        den,terms = angular.orbit(n)
+        other,weights = cycles.system(n)
+        assert den==other
+        for mate,poly in terms:
+            shape,sign = angular.classify(mate)
+            assert poly==angular.scale(weights[shape],sign)
+
+    # A third route solves the rotational stationarity equations for P and
+    # then polarises the self-dual sphere. The Gram matrix has rank three.
+    gram = {(0,0):5,(0,1):-1,(0,2):2,(1,1):7,(1,2):3,(2,2):8}
+    edges = tuple((a,b,h) for a,b in gram for h in (1,2) if h==2 or a!=b)
+    for d in (7,9):
+        rotation = rotations.Rotations(d,gram)
+        count = 0
+        for n in (2,4,6,8):
+            den = oracle.polynomial(cycles.denominator(n),d)
+            for k in range(n//2,n+1):
+                for key in combinations_with_replacement(edges,k):
+                    if sum(h for _,_,h in key)!=n:
+                        continue
+                    count += 1
+                    expansion = cycles.average(key,n)
+                    actual = Q(sum(oracle.polynomial(p,d)*prod(gram[e] for e in dots)
+                                   for dots,p in expansion.items()),den)
+                    assert actual==rotation.evaluate(key), (key,d)
+                    if n<=4:
+                        assert expansion==angular.average(key,n)
+        assert count==1374
+        print(f'd={d}: {count} mixed J and P moments match the rotation equations',flush=True)
+
+
+def checksums(n):
+    return {2:'de3bb97c42503c5b3fa5899499f5c9fe92a99ebe04c578bd295ccc81a35c20a0',
+            3:'632c2f62d552a4e871afb5598b8a7e1f448f563fe21e05437e2e455c46758fb1'}[n]
+
+
+def verify_data(n, replay):
+    path = Path(__file__).with_name(f'z{n}.json')
+    payload = path.read_bytes()
+    assert sha256(payload).hexdigest()==checksums(n)
+    data = json.loads(payload)
+    assert tuple(data)==('AABB','ABAB')
+    assert generate.encode(data).encode()==payload
+    for label,terms in data.items():
+        assert not any(t['powers'][3]>0 for t in terms if label=='AABB')
+        if not replay:
+            continue
+        table = integrand.dressed(label,2*n)
+        assert terms == list(generate.project(table,label,2*n))
+        _,ds = oracle.momenta(label,4)
+        total = oracle.evaluate(terms,4,ds)*ds[4]*ds[5]
+        assert total == oracle.angular4(label,2*n)
+        # One corrupted rational function must be visible to the numeric probe.
+        first = terms[0]
+        mutation = dict(first,num=[first['num'][0]+1]+first['num'][1:])
+        assert oracle.evaluate([first],4,ds) != oracle.evaluate([mutation],4,ds)
+        # Exact second sample with spectator momenta and photon indices.
+        ks,_ = oracle.momenta(label,6)
+        J = oracle.structure(1,0,0)
+        checked = oracle.inverse_trace(label,ks,J,2*n)
+        assert checked == oracle.unaveraged(table,ks,J)
+        if n==2:
+            no_phase = integrand.dressed(label,4,pairs=())
+            assert checked != oracle.unaveraged(no_phase,ks,J)
+        print(f'{label} b^{2*n}: {len(table)} trace terms, {len(terms)} integrals; '
+              f'd=4 {total}, d=6 {checked}', flush=True)
+        del table
+    if not replay:
+        print(f'z{n}.json digest and encoding OK. Use --full for regeneration.')
+
+
+def verify(full):
+    if not __debug__:
+        raise RuntimeError('checks require Python assertions, unset PYTHONOPTIMIZE')
+    verify_moments()
+    assert labelled(4)==(420,210)
+    assert labelled(6)==(30240,15120)
     for n,expected in ((2,Q(5,12)),(3,-Q(7,15))):
         bare, matched = two_loop(n)
         print(f'two-loop b^{2*n}: bare {bare}, after mass insertion {matched}', flush=True)
         assert matched==(0,expected)
-    assert two_loop(2,True)[1] != (0,Q(5,12))
-    path = Path(__file__).with_name('z2.json')
-    data = json.loads(path.read_text())
-    assert tuple(data)==('AABB','ABAB')
-    for label,terms in data.items():
-        table = integrand.dressed(label,4)
-        assert terms == list(generate.project(table,label,4))
-        ks,ds = oracle.momenta(label,4)
-        total = oracle.evaluate(terms,4,ds)*ds[4]*ds[5]
-        assert total == oracle.angular4(label,4)
-        # Exact second sample with spectator momenta and photon indices.
-        ks,_ = oracle.momenta(label,6)
-        J = oracle.structure(1,0,0)
-        checked = oracle.inverse_trace(label,ks,J,4)
-        assert checked == oracle.unaveraged(table,ks,J)
-        no_phase = integrand.dressed(label,4,pairs=())
-        assert checked != oracle.unaveraged(no_phase,ks,J)
-        assert not any(t['powers'][3]>0 for t in terms if label=='AABB')
-        print(f'{label}: {len(table)} trace terms, {len(terms)} integrals; '
-              f'd=4 {total}, d=6 {checked}', flush=True)
-    assert generate.encode(data)==path.read_text()
+    assert two_loop(2,True)[1] == (0,Q(47,60))
+    assert integrand.phase_step({(0,(0,0),((0,1,1),)):1},((0,1),)) == {
+        (0,(0,0),()):4}
+    for n in (2,3):
+        verify_data(n,full or n==2)
 
 
 if __name__ == '__main__':
-    verify()
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument('--full',action='store_true',help='also regenerate z3.json in memory')
+    verify(parser.parse_args().full)
