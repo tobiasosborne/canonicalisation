@@ -66,6 +66,22 @@ theorem choose_involution_iff :
 
 end Select
 
+/-- Test a square on the two tables of a generator, the position pullback
+and the label pushforward. The sign bit of a square is always positive. -/
+theorem square_iff {n m : Nat} (a : SignedPerm n m) :
+    (group n m).mul a a = (group n m).one ↔
+      (∀ i, a.position.pull (a.position.pull i) = i) ∧
+      ∀ j, a.label.push (a.label.push j) = j := by
+  constructor
+  · intro eq
+    exact ⟨fun i => congrArg (fun b : SignedPerm n m => b.position.pull i) eq,
+      fun j => congrArg (fun b : SignedPerm n m => b.label.push j) eq⟩
+  · rintro ⟨positions, labels⟩
+    refine SignedPerm.ext (fun i => ?_) labels (Bool.xor_self _)
+    change a.position.push (a.position.push i) = i
+    have := positions (a.position.push (a.position.push i))
+    rwa [a.position.pull_push, a.position.pull_push, eq_comm] at this
+
 /-- All factors fix the input, including invisible elements and their inverses. -/
 theorem fixed_group (fix : ∀ s ∈ S, A.act x s = x) :
     Generated K S = stabiliser A (Generated K S) x := by
@@ -246,6 +262,18 @@ theorem produce_complete (hp : p.Valid) (run : produce hp nodes = some a) :
   obtain ⟨ls, built⟩ := Support.build_complete (encodeAll hp.2)
   rw [built, Option.getD_some]
   exact (BuildChain.build_exact built).2
+
+/-- The guarded result is the general one. The other answer can come from
+any engine whose claim is complete, whatever route or budget it used. Only
+the choice of transport and of generators is free. -/
+theorem produce_agree (hp : p.Valid) (run : produce hp nodes = some a) {b : WordProposal p.n p.m}
+    (other : Complete (validWordAction p.n p.m) SignedPerm.negative (CosetCheck.input hp)
+      (encodeAll hp.2) b) :
+    a.image = b.image ∧ a.sign = b.sign ∧ a.order = b.order ∧
+      Generated (group p.n p.m) a.fixers = Generated (group p.n p.m) b.fixers ∧
+      ∀ g, (∃ k, Generated (group p.n p.m) a.fixers k ∧ g = (group p.n p.m).mul k a.transporter) ↔
+        ∃ k, Generated (group p.n p.m) b.fixers k ∧ g = (group p.n p.m).mul k b.transporter :=
+  (produce_complete hp run).agree other negative_mul
 
 theorem produce_exists (hp : p.Valid) :
     ∃ limit, ∀ n ≥ limit, (produce hp n).isSome := by
