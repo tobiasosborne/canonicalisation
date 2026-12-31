@@ -137,9 +137,16 @@ def check_claim(path, mates, children, representative, actions, mask, coefficien
     claim.tag("right")
     equal(claim.integers(3), right_orders, "right orders")
 
-    # For these two singleton sides the marked orbit also reaches the scalar
-    # representative. Compute a side-preserving transport for its characters.
-    marked_transport = min(p for p, image in images.items() if p[0] < 4 and image == representative)
+    # Compare boundary effects in common coordinates, retaining both kernels.
+    free = [i for i in SLOTS if mates[i] >= 4]
+    image_left = {tuple(p[i] for i in free) for p in left}
+    image_right = {tuple(mates[4 + p[mates[i] - 4]] for i in free) for p in right}
+    equal(len(marked), left_orders[2] * right_orders[2] * len(image_left & image_right),
+          "boundary intersection")
+
+    # A marked transport must reach the same placement of the cut.
+    marked_transport = min(p for p, image in images.items()
+                           if p[0] // 4 == transport[0] // 4 and image == representative)
 
     def sign(group, move_to_rep, character):
         if any(actions[p][character] for p in group):
@@ -181,33 +188,43 @@ def check_specialised(binary, mates, representative, actions, mask, coefficient)
     equal(lines[2], expected, "ordinary-reduce result")
 
 
-def compare(directory, glued, quartic):
-    actions = characters()
-    count = 0
-    zero_count = 0
+def reference_cases():
     for words in topology_words().values():
         representative = min(words)
         _, _, coordinates = literal_curvature(words)
         mask = ordinary_mask(representative, coordinates)
         unit = coordinates[mask_word(representative, mask)]
         for mates in sorted(words):
-            coefficient = coordinates[mates] / unit
-            try:
-                if glued is not None:
-                    source = directory / f"input-{count}.txt"
-                    claim = directory / f"claim-{count}.txt"
-                    subprocess.run([glued, "export", source, claim, "1", *map(str, mates)],
-                                   check=True, stdout=subprocess.PIPE, timeout=10)
-                    children = check_input(source, mates)
-                    check_claim(claim, mates, children, representative, actions, mask, coefficient)
-                if quartic is not None:
-                    check_specialised(quartic, mates, representative, actions, mask, coefficient)
-            except (OSError, ValueError, subprocess.SubprocessError) as error:
-                raise SystemExit(f"mates {mates}: {error}") from error
-            count += 1
-            zero_count += coefficient == 0
+            yield mates, representative, mask, coordinates[mates] / unit
+
+
+def compare(directory, glued, quartic):
+    actions = characters()
+    count = 0
+    zero_count = 0
+    for mates, representative, mask, coefficient in reference_cases():
+        try:
+            if glued is not None:
+                source = directory / f"input-{count}.txt"
+                claim = directory / f"claim-{count}.txt"
+                subprocess.run([glued, "export", source, claim, "1", *map(str, mates)],
+                               check=True, stdout=subprocess.PIPE, timeout=10)
+                children = check_input(source, mates)
+                check_claim(claim, mates, children, representative, actions, mask, coefficient)
+            if quartic is not None:
+                check_specialised(quartic, mates, representative, actions, mask, coefficient)
+        except (OSError, ValueError, subprocess.SubprocessError) as error:
+            raise SystemExit(f"mates {mates}: {error}") from error
+        count += 1
+        zero_count += coefficient == 0
     equal(count, 105, "reference count")
     return count, zero_count
+
+
+def check_pinned():
+    pinned = Path(__file__).with_name("data") / "quartic_reference.json"
+    if (json.dumps(reference(), indent=2) + "\n").encode("ascii") != pinned.read_bytes():
+        raise SystemExit(f"regenerated fixture differs from {pinned}")
 
 
 def main():
@@ -215,9 +232,7 @@ def main():
     parser.add_argument("--glued", type=Path, help="built glued example")
     parser.add_argument("--quartic", type=Path, help="built specialised quartic example")
     args = parser.parse_args()
-    pinned = Path(__file__).with_name("data") / "quartic_reference.json"
-    if (json.dumps(reference(), indent=2) + "\n").encode("ascii") != pinned.read_bytes():
-        raise SystemExit(f"regenerated fixture differs from {pinned}")
+    check_pinned()
     with TemporaryDirectory(prefix="glued-reference-") as directory:
         count, zeros = compare(Path(directory),
                                args.glued and args.glued.resolve(),

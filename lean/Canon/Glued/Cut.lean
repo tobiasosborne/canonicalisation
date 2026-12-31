@@ -149,10 +149,10 @@ variable {G X : Type} {K : Group G} {H J : G → Prop} {k m r : Nat}
 
 /-- A checked order quotient counts distinct images, with no freeness
 assumption. The fibre over any image is a translate of the stabiliser. -/
-theorem images (A : RightAction K X) (x : X) (sub : IsSubgroup K H)
+theorem image_index (A : RightAction K X) (x : X) (sub : IsSubgroup K H)
     (card : Size {g // H g} k) (fixed : Size {g // J g} m)
-    (fix : ∀ g, J g ↔ H g ∧ A.act x g = x) (eq : r * m = k) :
-    Size {y // ∃ g, H g ∧ A.act x g = y} r := by
+    (fix : ∀ g, J g ↔ H g ∧ A.act x g = x) :
+    ∃ r, Size {y // ∃ g, H g ∧ A.act x g = y} r ∧ r * m = k := by
   let f (g : {g // H g}) := A.act x g.val
   have fibre (a : {g // H g}) : Size {b // f b = f a} m := by
     refine CycleSymmetry.Size.via ?_ fixed
@@ -170,15 +170,23 @@ theorem images (A : RightAction K X) (x : X) (sub : IsSubgroup K H)
     · change K.mul (K.mul j.val a.val) (K.inv a.val) = j.val
       rw [K.mul_assoc, K.mul_inv, K.mul_one]
   obtain ⟨p, hp, mass⟩ := Size.image f card fibre
+  refine ⟨p, ?_, mass⟩
+  exact CycleSymmetry.Size.via
+    ⟨fun y => ⟨y.val, let ⟨g, hg, p⟩ := y.property; ⟨⟨g, hg⟩, p⟩⟩,
+      fun y => ⟨y.val, let ⟨g, p⟩ := y.property; ⟨_, g.property, p⟩⟩,
+      fun _ => rfl, fun _ => rfl⟩ hp
+
+theorem images (A : RightAction K X) (x : X) (sub : IsSubgroup K H)
+    (card : Size {g // H g} k) (fixed : Size {g // J g} m)
+    (fix : ∀ g, J g ↔ H g ∧ A.act x g = x) (eq : r * m = k) :
+    Size {y // ∃ g, H g ∧ A.act x g = y} r := by
+  obtain ⟨p, hp, mass⟩ := image_index A x sub card fixed fix
   have pos : 0 < m := by
     obtain ⟨e⟩ := fixed
     exact Nat.zero_lt_of_lt (e ⟨_, (fix _).mpr ⟨sub.one, A.act_one x⟩⟩).isLt
   have er := Nat.eq_of_mul_eq_mul_right pos (eq.trans mass.symm)
   rw [er]
-  exact CycleSymmetry.Size.via
-    ⟨fun y => ⟨y.val, let ⟨g, hg, p⟩ := y.property; ⟨⟨g, hg⟩, p⟩⟩,
-      fun y => ⟨y.val, let ⟨g, p⟩ := y.property; ⟨_, g.property, p⟩⟩,
-      fun _ => rfl, fun _ => rfl⟩ hp
+  exact hp
 
 end Orbit
 

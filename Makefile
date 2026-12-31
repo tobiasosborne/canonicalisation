@@ -129,6 +129,14 @@ primitive-check: lean
 	cargo build --locked --example primitive
 	python3 tests/primitive_replay.py "$(CARGO_TARGET_DIR)/debug/examples/primitive" lean/.lake/build/bin/canon-primitive-check
 
+.PHONY: glued-check
+check: glued-check
+glued-check:
+	cargo build --locked --example glued --example quartic
+	cd lean && lake build canon-glued-check
+	python3 tests/glued_replay.py "$(CARGO_TARGET_DIR)/debug/examples/glued" \
+		"$(CARGO_TARGET_DIR)/debug/examples/quartic" lean/.lake/build/bin/canon-glued-check
+
 quartic-check:
 	cargo build --locked --example quartic_counts --example glued --example quartic
 	python3 tests/quartic_counts.py "$(CARGO_TARGET_DIR)/debug/examples/quartic_counts"
