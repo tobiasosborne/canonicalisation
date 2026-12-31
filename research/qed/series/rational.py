@@ -105,6 +105,34 @@ class F:
             d[k] = d.get(k, 0)+v
         return F(p, self.scale*other.scale, d)
 
+    def arrays(self):
+        """Reduced integer numerator and denominator, in ascending degree.
+
+        The first nonzero denominator coefficient is positive. Each linear
+        divisor in poles is primitive, so division over Z suffices by Gauss.
+        """
+        if not self:
+            return [0], [1]
+        p = self.num[:]
+        q = [self.scale]
+        for (a,b), count in sorted(self.poles.items()):
+            for _ in range(count):
+                trial = p[:]
+                for i in range(len(p)-1,0,-1):
+                    trial[i], rem = divmod(trial[i], b)
+                    if rem:
+                        break
+                    trial[i-1] -= trial[i]*a
+                else:
+                    if not trial[0]:
+                        p = trial[1:]
+                        continue
+                q = linear(q,a,b)
+        g = gcd(self.scale,*p)
+        if next(x for x in q if x) < 0:
+            g = -g
+        return [x//g for x in p], [x//g for x in q]
+
     def series(self, last=0):
         if not self:
             return {}
