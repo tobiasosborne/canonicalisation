@@ -6,3 +6,4 @@ export ELAN_TOOLCHAIN="$(cat ../../../lean/lean-toolchain)"
 export PYTHONDONTWRITEBYTECODE=1
 python3 oracle.py
 lean -DwarningAsError=true Masters.lean
+python3 finite.py | lean -DwarningAsError=true --stdin
