@@ -1,6 +1,6 @@
 #pragma once
 
-// Rational Laurent coefficients of the single crossed circuit. See README.md.
+// Laurent projections of the single crossed circuit. See README.md.
 #include <gmpxx.h>
 #include <algorithm>
 #include <array>
@@ -9,6 +9,7 @@
 #include <vector>
 
 namespace qed::tables {
+enum class Projection { rational, zeta3 };
 using Jet = std::array<mpz_class, 4>;  // epsilon^-3, epsilon^-2, epsilon^-1, 1
 
 namespace detail {
@@ -77,7 +78,7 @@ using Grid = std::array<std::array<Plane, 4>, 4>;
 
 struct Seed {
     int H,a,b,c,d,e,f;
-    const char* values[4];
+    const char* values[6];
 };
 inline constexpr Seed seeds[] = {
 #include "seeds.inc"
@@ -85,6 +86,7 @@ inline constexpr Seed seeds[] = {
 
 class Layers {
     int H, top;
+    Projection projection;
     mpz_class denominator, extra;
 
     Jet enlarge(Jet src) const {
@@ -118,8 +120,9 @@ class Layers {
             if (s.H != H || s.a != a || s.b != b || s.c != c || s.d != d ||
                 s.e != e || s.f != f) continue;
             Jet out;
-            for (int i = 0; i < 4; ++i) {
-                mpq_class w(s.values[i]);
+            bool zeta = projection == Projection::zeta3;
+            for (int i = zeta ? 2 : 0; i < 4; ++i) {
+                mpq_class w(s.values[zeta ? i+2 : i]);
                 w *= denominator;
                 if (w.get_den() != 1) throw std::overflow_error("seed denominator");
                 out[i] = w.get_num();
@@ -138,7 +141,7 @@ class Layers {
         return tsLow[e][slot(j,k)];
     }
 
-    void gamma_layer(int M) {
+    void sunset_layer(int M) {
         // Start new tadpole-times-sunset rows on j+k+e=M. All older
         // rows simply increment the tadpole power.
         if (M == 1) {
@@ -175,7 +178,10 @@ class Layers {
                 ts(j,k,e) = e < H ? shrink(row[k].project()) : row[k].project();
             }
         }
+    }
 
+    void gamma_layer(int M) {
+        if (projection == Projection::rational) sunset_layer(M);
         // Two massive lines after pinching the centre of an adjacent graph.
         for (int e = 1; e < H; ++e) for (int f = 1; f < H; ++f) {
             int u = e+f, s = M+2-u;
@@ -331,7 +337,14 @@ class Layers {
                 multiply(dst, a+1-H, 1);
             } else dst = adjacent[u-1][v][slot(a+1,c)];
             if (j) add(dst, table[p ? slot(i+1,k) : slot(i,k+1)], -j);
-            else add(dst, shrink(central[u][v][std::min(a+1,c)].project()), -1);
+            else {
+                const auto& g = central[u][v][std::min(a+1,c)];
+                auto pinch = shrink(g.project());
+                if (projection == Projection::zeta3) {
+                    // This boundary carries G = 1 + 8 ζ(3) ε³ + O(ε⁴).
+                    accumulate(dst[3], pinch[0], -8);
+                } else add(dst, pinch, -1);
+            }
             solve(dst, 2*(H-u)-1-a, -2);
         }
     }
@@ -364,7 +377,10 @@ class Layers {
     }
 
 public:
-    Layers(int h, int max_degree) : H(h), top(max_degree), denominator(1) {
+    Layers(int h, int max_degree, Projection which)
+        : H(h), top(max_degree), projection(which), denominator(1) {
+        if (which != Projection::rational && which != Projection::zeta3)
+            throw std::invalid_argument("unsupported scalar projection");
         if (h < 2 || h > 4 || top < 2 || top > 512)
             throw std::invalid_argument("unsupported scalar dimension or degree");
         extra = 1;
@@ -421,9 +437,10 @@ class Stream {
     int H, limit, current = -1;
     detail::Layers layers;
 public:
-    Stream(int h, int bound) : H(h), limit(bound),
-        layers(h, h >= 2 && h <= 4 && bound >= 0 && bound <= 506
-                  ? bound+2*(h-1) : 0) {}
+    Stream(int h, int bound, Projection which = Projection::rational)
+        : H(h), limit(bound),
+          layers(h, h >= 2 && h <= 4 && bound >= 0 && bound <= 506
+                    ? bound+2*(h-1) : 0, which) {}
 
     bool next() {
         int last = limit+2*(H-1);

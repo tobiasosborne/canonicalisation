@@ -87,6 +87,7 @@ ZERO = Jet(0, None)
 ONE = Jet(0, [1]+[0]*10)
 
 
+@cache
 def modular(H, a, b, c, d, e, f):
     adj, bub = reduce.Table(), reduce.Table()
     result = defaultdict(lambda: ZERO)
@@ -95,7 +96,11 @@ def modular(H, a, b, c, d, e, f):
     reduce.x_to_ab(H, [(key, w)], adj, bub)
     reduce.finish_a(H, adj, result)
     mixed.reduce_mixed(H, bub, result)
-    return (result["1"]+result["G"]).row()
+    rational = (result["1"]+result["G"]).row()
+    q, v = result["G"].row(), result["B"].row()
+    if any(v[:3]):
+        raise ArithmeticError("singular banana coefficient")
+    return {"r": rational, "z": (0, 0, 0, (8*q[0]+7*v[3]) % P)}
 
 
 def main():
@@ -104,21 +109,21 @@ def main():
     reduce.ONE, reduce.ZERO = ONE, ZERO
     mixed.ZERO = ZERO
     n = int(sys.argv[1])
-    pending = {(H, 0, n-c, c, 0, H-1, 1)
-               for H in range(2, 5) for c in (0, n//3)}
+    pending = {(tag, (H, 0, n-c, c, 0, H-1, 1))
+               for H in range(2, 5) for c in (0, n//3) for tag in "rz"}
     for line in sys.stdin:
         data = line.split()
-        idx = tuple(map(int, data[:7]))
+        tag, idx = data[0], tuple(map(int, data[1:8]))
         if sum(idx[2:5]) <= 6:
             continue
-        found = tuple(Fraction(x) for x in data[7:])
+        found = tuple(Fraction(x) for x in data[8:])
         got = tuple(x.numerator*inverse(x.denominator % P) % P for x in found)
-        if idx not in pending or got != modular(*idx):
+        if (tag, idx) not in pending or got != modular(*idx)[tag]:
             raise ArithmeticError(idx)
-        pending.remove(idx)
+        pending.remove((tag, idx))
     if pending:
         raise ValueError("missing modular samples")
-    print(f"Mixed-dimension replay agreed on six degree-{n} rows modulo {P}.")
+    print(f"Mixed-dimension replay agreed in both projections on six degree-{n} rows modulo {P}.")
 
 
 if __name__ == "__main__":
