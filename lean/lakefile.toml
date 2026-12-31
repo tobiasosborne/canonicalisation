@@ -74,6 +74,10 @@ name = "canon-qed-check"
 root = "QEDMain"
 
 [[lean_exe]]
+name = "canon-qed-chords-check"
+root = "ChordMain"
+
+[[lean_exe]]
 name = "canon-sparse-check"
 root = "SparseMain"
 

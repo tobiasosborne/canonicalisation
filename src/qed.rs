@@ -19,6 +19,7 @@
 //! ```
 
 mod census;
+pub mod chords;
 mod generate;
 mod graph;
 mod labels;

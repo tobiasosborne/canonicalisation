@@ -25,9 +25,9 @@ def rotations(word):
         yield tuple(names.setdefault(chord, -1-len(names)) for chord in word[i:] + word[:i])
 
 
-def expected_words(p, k):
+def expected_words(p, k, *, furry=True):
     n = p + 2*k
-    if not n or n % 2:
+    if not n or (furry and n % 2):
         return {}  # The empty graph is excluded and Furry requires even length.
     if p == 0:
         # Count the distinct rooted matchings in each rotation orbit. The
@@ -237,12 +237,88 @@ def check_case(exe, p, loops, total, split=None):
     print(f"p={p}, L={loops}: {total:,} single-cycle words matched{detail}", flush=True)
 
 
+def replay(checker, n, p, lines, error=None):
+    """The dimensions exclude the distinguished vertex and photon."""
+    run = subprocess.run(
+        [checker, str(n), str(p)], input="".join(lines), capture_output=True, encoding="ascii",
+    )
+    if error is None:
+        if run.returncode or run.stdout.strip() != f"verified all {len(lines)} rooted circles":
+            raise ValueError(f"rooted replay failed: {run.stdout} {run.stderr}")
+    elif run.returncode != 1 or error not in run.stderr:
+        raise ValueError(f"expected rejection containing {error!r}, got {run.stdout} {run.stderr}")
+
+
+def replay_mutations(checker, lines):
+    # Hold the count and dimensions fixed. In particular the unrooted
+    # substitute is a rotation of the very same labelled diagram.
+    row = "|1 2 3 4 5 0|6 3 4 1 2 7|1\n"
+    i = lines.index(row)
+    for replacement in [
+        "|1 0 3 4 5 2|6 3 4 1 2 7|1\n",  # Two cycles, joined by one chord.
+        "|1 2 3 4 5 0|6 1 4 3 2 7|1\n",  # Self-paired tips.
+        "|1 2 3 4 5 0|6 3 4 1 2 6|1\n",  # Repeated photon name.
+        "|1 2 3 4 5 0|7 6 4 5 2 3|1\n",  # Correct circle, wrong root.
+        "|1 2 3 4 5 0|6 3 4 1 2 7|0\n",  # False skeleton bit.
+        lines[i-1],                        # Repeated class at unchanged count.
+    ]:
+        replay(checker, 5, 1, lines[:i] + [replacement] + lines[i+1:], "invalid or repeated")
+    replay(checker, 5, 1, lines[:-1], "expected 15 circles")
+    replay(checker, 5, 1, lines + ["|bad|row|\n"], "malformed")
+    replay(checker, 5, 3, lines, "invalid or repeated")
+    replay(checker, 7, 1, lines, "invalid or repeated")
+    replay(checker, 5, 1, list(reversed(lines)))
+    print("Lean accepted reordered circles and rejected 10 record, list and request mutations")
+
+
+def check_direct(exe, checker, p, k):
+    """Choose subsets, pair the first free tip, and permute the names independently."""
+    n = p + 2*k
+    expected = expected_words(p, k, furry=False)
+    output = subprocess.check_output([exe, str(p), str(k)], encoding="ascii")
+    lines = output.splitlines(keepends=True)
+    seen = set()
+    for i, line in enumerate(lines, 1):
+        incoming, successors, photon, bit = line.rstrip("\n").split("|")
+        if incoming or numbers(successors) != (*range(1, n), 0):
+            raise ValueError(f"row {i}: not a circle in arrow order")
+        mates = numbers(photon)
+        if not mates or mates[0] != n:
+            raise ValueError(f"row {i}: missing root")
+        word = photon_word(list(range(n)), mates, p)
+        if word in seen or word not in expected:
+            raise ValueError(f"row {i}: repeated or unexpected word {word}")
+        seen.add(word)
+        wanted = str(int(skeleton(word) == "alternating")) if k == 2 else ""
+        if bit != wanted:
+            raise ValueError(f"row {i}: wrong skeleton for {word}")
+    if seen != expected.keys():
+        raise ValueError(f"p={p}, k={k}: missing {len(expected)-len(seen)} rooted circles")
+    if checker:
+        replay(checker, n-1, p-1, lines)
+        if (p, k) == (2, 2):
+            replay_mutations(checker, lines)
+    detail = " and replayed" if checker else ""
+    print(f"p={p}, k={k}: {len(lines):,} direct circles matched{detail}", flush=True)
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("qed", type=Path, help="path to the release qed example executable")
     parser.add_argument("--full", action="store_true", help="also compare 45,360 six-photon words")
+    parser.add_argument("--direct", type=Path, help="path to the qed_chords example")
+    parser.add_argument("--checker", type=Path, help="also replay with canon-qed-chords-check")
     args = parser.parse_args()
     exe = args.qed.resolve()
+
+    # Preserve the original invocation on a standalone qed executable.
+    direct = args.direct or exe.with_name("qed_chords")
+    if args.direct or args.checker or direct.is_file():
+        for p, k in [(1, 0), (2, 0), (1, 2), (2, 2), (3, 1), (3, 2),
+                     (4, 0), (4, 1), (4, 2), (2, 3)]:
+            check_direct(direct.resolve(), args.checker, p, k)
+        if args.full:
+            check_direct(direct.resolve(), args.checker, 6, 2)
 
     check_case(exe, 0, 3, 2, (1, 1))
     check_case(exe, 2, 3, 15, (10, 5))

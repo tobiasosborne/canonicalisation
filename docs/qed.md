@@ -229,6 +229,35 @@ values from the unmarked orbit, and `multiplicity 1` (positive move
 sign). The negative bit in the graph summary remains the Wick sign.
 See the [proof and hand calculation](proofs/qed-mark.md).
 
+## Generate one electron circle directly
+
+Use [`qed::chords::Circles::new(P, c)`](../src/qed/chords.rs) for $P>0$
+fixed photon names, $c$ internal photon chords and no external fermions.
+Its `visit` and `try_visit` callbacks receive canonical `Graph` tables.
+Vertex zero carries photon zero. The other vertices follow the arrows.
+There is one closed electron loop, with no quotient by reversal. Odd
+circles are included. Use `skeleton` to distinguish alternating from
+cyclically adjacent endpoints when $c=2$.
+
+For example, generate the four-photon two-chord family and check it in Lean.
+
+```sh
+cargo build --locked --release --example qed_chords
+(cd lean && lake build canon-qed-chords-check)
+target/release/examples/qed_chords 4 2 >target/circles.txt
+lean/.lake/build/bin/canon-qed-chords-check 7 3 <target/circles.txt
+```
+
+The checker takes the counts **after removing the root and its name**,
+$n=2c+P-1$ and $p=P-1$. Each row has four pipe-separated fields
+`incoming|next|photon|bit` using space-separated natural numbers.
+The incoming list is empty. The bit is 1 for alternating, 0 for
+adjacent and empty for other chord counts. Lean checks the original
+rooted tables, every bit, distinctness and the exact count
+$n!/(2^c c!)$. Here 210 of 630 classes alternate. At six photons
+15,120 of 45,360 alternate. The [proof and replay](proofs/qed-chords.md)
+cover labelled diagrams. These counts do not compare or evaluate integrals.
+
 ## How generation scales
 
 Start with the block of fermion flow carrying source zero, or photon zero

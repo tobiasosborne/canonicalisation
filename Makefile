@@ -101,17 +101,20 @@ lines-check: build
 		"$(CARGO_TARGET_DIR)/debug/examples/coefficients"
 
 qed-check: lean
-	cargo build --locked --example qed --example qed_counts
+	cargo build --locked --example qed --example qed_counts --example qed_chords
+	cd lean && lake build canon-qed-chords-check
 	python3 tests/qed_replay.py "$(CARGO_TARGET_DIR)/debug/examples/qed" lean/.lake/build/bin/canon-qed-check
-	python3 tests/qed_chord_oracle.py "$(CARGO_TARGET_DIR)/debug/examples/qed"
+	python3 tests/qed_chord_oracle.py "$(CARGO_TARGET_DIR)/debug/examples/qed" \
+		--direct "$(CARGO_TARGET_DIR)/debug/examples/qed_chords" --checker lean/.lake/build/bin/canon-qed-chords-check
 	python3 tests/qed_series.py "$(CARGO_TARGET_DIR)/debug/examples/qed_counts"
 
 # Replay every four-loop diagram for electron-positron annihilation into two photons.
 qed-full-check:
-	cargo build --locked --release --example qed
-	cd lean && lake build canon-qed-check
+	cargo build --locked --release --example qed --example qed_chords
+	cd lean && lake build canon-qed-check canon-qed-chords-check
 	python3 tests/qed_replay.py "$(CARGO_TARGET_DIR)/release/examples/qed" lean/.lake/build/bin/canon-qed-check --coverage
-	python3 tests/qed_chord_oracle.py "$(CARGO_TARGET_DIR)/release/examples/qed" --full
+	python3 tests/qed_chord_oracle.py "$(CARGO_TARGET_DIR)/release/examples/qed" \
+		--direct "$(CARGO_TARGET_DIR)/release/examples/qed_chords" --checker lean/.lake/build/bin/canon-qed-chords-check --full
 
 primitive-check: lean
 	cargo build --locked --example primitive
