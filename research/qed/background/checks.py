@@ -66,7 +66,7 @@ def two_loop(n, frozen=False):
             bare[i] -= v/16
     assert all(not v for i,v in bare.items() if i < -1)
     # (x coth x)^2 at b^(2n), for the one-loop insertion.
-    spin = {2:Q(1,15),3:-Q(2,189)}[n]
+    spin = {2:Q(1,15),3:-Q(2,189),4:Q(1,675)}[n]
     degree = 2*n-3
     scale = spin*factorial(degree)
     harmonic = sum(Q(1,j) for j in range(1,degree+1))
@@ -126,7 +126,8 @@ def verify_moments():
 
 def checksums(n):
     return {2:'de3bb97c42503c5b3fa5899499f5c9fe92a99ebe04c578bd295ccc81a35c20a0',
-            3:'632c2f62d552a4e871afb5598b8a7e1f448f563fe21e05437e2e455c46758fb1'}[n]
+            3:'632c2f62d552a4e871afb5598b8a7e1f448f563fe21e05437e2e455c46758fb1',
+            4:'082086324d46e307326d8178b3a220812cc0fb861112cffe196c86e6593cc19e'}[n]
 
 
 def verify_data(n, replay):
@@ -161,27 +162,35 @@ def verify_data(n, replay):
               f'd=4 {total}, d=6 {checked}', flush=True)
         del table
     if not replay:
-        print(f'z{n}.json digest and encoding OK. Use --full for regeneration.')
+        mode = '--extended' if n==4 else '--full'
+        print(f'z{n}.json digest and encoding OK. Use {mode} for regeneration.')
 
 
-def verify(full):
+def verify(full,extended):
     if not __debug__:
         raise RuntimeError('checks require Python assertions, unset PYTHONOPTIMIZE')
     verify_moments()
+    direct = generate.route(integrand.dressed('AABB',2),'AABB')
+    rotated = integrand.dressed('ABBA',2,((3,0),(1,2)))
+    assert generate.route(rotated,'ABBA')==direct
+    wrong = integrand.dressed('ABBA',2,((0,3),(1,2)))
+    assert generate.route(wrong,'ABBA')!=direct
     assert labelled(4)==(420,210)
     assert labelled(6)==(30240,15120)
-    for n,expected in ((2,Q(5,12)),(3,-Q(7,15))):
+    for n,expected in ((2,Q(5,12)),(3,-Q(7,15)),(4,Q(2221,1575))):
         bare, matched = two_loop(n)
         print(f'two-loop b^{2*n}: bare {bare}, after mass insertion {matched}', flush=True)
         assert matched==(0,expected)
     assert two_loop(2,True)[1] == (0,Q(47,60))
     assert integrand.phase_step({(0,(0,0),((0,1,1),)):1},((0,1),)) == {
         (0,(0,0),()):4}
-    for n in (2,3):
-        verify_data(n,full or n==2)
+    for n,replay in ((2,True),(3,full),(4,extended)):
+        verify_data(n,replay)
 
 
 if __name__ == '__main__':
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('--full',action='store_true',help='also regenerate z3.json in memory')
-    verify(parser.parse_args().full)
+    parser.add_argument('--extended',action='store_true',help='also regenerate z4.json in memory')
+    args = parser.parse_args()
+    verify(args.full,args.extended)

@@ -125,9 +125,6 @@ theorem fourth_weights :
     (List.range 5).map weight = [1,-1/2,1/8,-1/48,1/384] := by decide +kernel
 
 end Phase
-end Background
-
-namespace Background
 
 /-! The two skeletons and the three possible rooted Wick pairings.
 A root at vertex 0 leaves exactly three choices of its partner. -/
@@ -266,9 +263,6 @@ theorem four_plane_variance (d : Rat) (ok : d*(d-1) ≠ 0) :
     d*(d-1)*(4/(d*(d-1))) = 4 := by
   rw [Rat.mul_comm, Rat.div_mul_cancel ok]
 
-end Background
-
-namespace Background
 section Ward
 open Lean.Grind.Semiring
 variable {R : Type} [Lean.Grind.Ring R]
@@ -333,9 +327,6 @@ theorem projection6_polynomial (d : Rat) :
   simp only [num222, num24, num6, denom6, denom4]
   grind
 
-end Background
-
-namespace Background
 
 /-! A coefficient of tan is determined by lower coefficients through t'=1+t².
     This proof only uses the formal Riccati equation. -/
@@ -414,9 +405,6 @@ theorem clifford_trace (T : R → Rat) (linear : ∀ a b, T (a+b) = T a + T b)
   grind
 
 end Boundary
-end Background
-
-namespace Background
 
 /-! Partial-contraction recurrence at eight J nodes. Each equation uses only
     the two deleted delta edges. The right side is the six-node numerator
@@ -495,4 +483,29 @@ theorem horner_exact (Q : X → X) (v : Nat → X)
   | succ k ih => rw [horner, ih, step]
 
 end Horner
+
+/-- The first adjacent JSON numerator has a simple zero at d = 4.
+    A Laurent residue can turn it into a finite term. -/
+theorem first_row_evanescent (ε : Rat) :
+    let d := 4-2*ε
+    (-512 + 384*d - 64*d^2) = 256*ε*(1-ε) ∧
+    -2*d + d^2 + d^3 = d*(d-1)*(d+2) := by
+  simp only
+  grind
+
+/-- Finite part of an evanescent coefficient times a simple pole, in the
+    truncated formal product. The analytic input is supplied by the caller. -/
+theorem shifted_finite (c₀ c₁ pole finite : Rat) :
+    c₀*finite + c₁*pole = c₀*finite ↔ c₁ = 0 ∨ pole = 0 := by
+  rw [← Rat.mul_eq_zero]
+  grind
+
+/-- Polynomial identity in the scalar heat equation. h is the active width,
+    u and v are the spectator and physical squared momenta respectively.
+    The left side is minus the proposed kernel's logarithmic derivative. -/
+theorem scalar_heat (w h u v : Rat) :
+    u + (1+w^2*h^2)*v - 2*w^2*h =
+      (u+v) + w^2/4 * (-8*h + 4*h^2*v) := by
+  grind
+
 end Background
