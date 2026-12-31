@@ -8,7 +8,9 @@ lean --version
 lean -DwarningAsError=true Adjacent.lean
 lean -DwarningAsError=true Radial.lean
 lean -DwarningAsError=true Periods.lean
+lean -DwarningAsError=true Replay.lean
 python3 -B checks.py
 if [[ ${1:-} == --full ]]; then
     python3 -B adjacent.py 50 | diff -u bare.txt -
+    python3 -B replay.py
 fi
