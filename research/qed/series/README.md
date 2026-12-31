@@ -13,7 +13,11 @@ order to three meromorphic functions with rational coefficients in the
 regulator. Section 7 checks on-shell matching under explicit inputs and
 explains the obstruction to a linear recurrence at one and two loops.
 Section 8 gives the cost and a lower bound for this implementation.
-The $N=100$ calculation here is at a parameter point only.
+[The adjacent threshold proof](adjacent.md) further gives **one
+integrated component at all orders**. The finite bare $\zeta(3)$
+multiplier of the two adjacent pairings, including loop weights,
+is $z^2/(2(1-z))$. Its hundred-photon coefficient is $1/2$.
+The full $N=100$ kernel is computed at a parameter point only.
 
 Run `bash research/qed/series/check.sh` from the repository root or pass its
 absolute path from anywhere. It uses Python 3 standard library and the
@@ -268,10 +272,11 @@ weights $(2A+X)/128$. They **still need on-shell mass counterterms**.
 | 3 | $-1/56$ | $-727/13440$ | $-1513777/103219200$ | $-75143/2752512$ |
 | 4 | $9/320$ | $9677/89600$ | $5621299481/45298483200$ | $5457191/134217728$ |
 | 5 | $-3/44$ | $-44003/147840$ | $-60383042548259/125567395430400$ | $-562055715/5905580032$ |
+| 6 | $691/2912$ | $30301891/26906880$ | $430960425447689651/198625916564275200$ | $4322182941539/13400297963520$ |
 
-Reproduce with `python3 -B predictions.py 2 3 4 5` from this directory.
+Reproduce with `python3 -B predictions.py 2 3 4 5 6` from this directory.
 The initial rows were recorded in commits `1526d2b` (two and three),
-`abcd6c2` (four) and `6b9824f` (five). The two individual sector
+`abcd6c2` (four), `6b9824f` (five) and `ae4dca2` (six). The two individual sector
 rows in [predictions.py](predictions.py) are raw integrated $b^{2n}$
 coefficients with only $\Gamma(1+\epsilon)^{-3}$ applied.
 
@@ -706,7 +711,10 @@ On a Core i7-1365U, Linux x86-64, CPython 3.12.3, both raw sectors and
 their combination at $n=4$ took a single observed 221.61 user CPU seconds
 and 201,864 KiB maximum RSS before orbit folding, mixed reduction and
 balanced summation (code at `abcd6c2`). The optimized run took 69.85 user
-CPU seconds and 53,432 KiB maximum RSS. These are exploratory observations
+CPU seconds and 53,432 KiB maximum RSS. The same optimized algorithm
+at $n=6$ used 519.78 user CPU seconds and 282,848 KiB maximum RSS
+for both sectors (`python3 -B predictions.py 6` reproduces the work).
+These are exploratory observations
 on a shared host, excluding Lean, with no speedup estimate for other
 inputs. The local script is the separate proof and regression check.
 
