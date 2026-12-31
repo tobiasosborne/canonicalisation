@@ -1,3 +1,4 @@
+import Canon.Answer
 import Canon.Combinatorics
 import Canon.QEDGraphBridge
 
@@ -457,5 +458,203 @@ theorem multiplicity_exact (ok : canonicalise g = some p) (a : Marking g m) :
       omega
     · omega
   exact ⟨pos, mass, by rw [multiplicity, ← mass, Nat.mul_div_cancel _ pos]⟩
+
+/-! ## The ordered scan and the input stabiliser -/
+
+/-- The declaration order of the variants, then the fields in declaration order. -/
+theorem Edge.code_lt (e f : Edge) : e.code < f.code ↔
+    match e, f with
+    | .fermion a b, .fermion c d | .photon a b, .photon c d => a < c ∨ (a = c ∧ b < d)
+    | .fermion .., .photon .. => True
+    | .photon .., .fermion .. => False := by
+  cases e <;> cases f <;> simp [Edge.code, List.cons_lt_cons_iff]
+
+/-- Initial sorting and the renormalisation of photon ends do not change
+the comparison made at a representative symmetry. -/
+theorem scan_label (ok : canonicalise g = some p) (a : Iso s p.graph p.graph) :
+    label (sorted (move m p.image)) s = label m (compose p.image s) := by
+  rw [label_eq, move_compose (transport ok) a]
+  exact (sorted_perm _).map _
+
+private theorem identity_port (n x : Nat) : port (List.range n) x = x := by
+  by_cases hx : x < n
+  · rw [port, List.getElem?_range hx]; rfl
+  · exact port_of_le (.refl _) (Nat.le_of_not_lt hx)
+
+/-- On a representative the least tied root is zero. Consequently the
+representative symmetries really are enumerated by increasing image of zero. -/
+theorem roots_ordered (ok : canonicalise g = some p) :
+    (inputGroup p).map (root p.image) = p.orbit := by
+  have d := (canonicalise_eq ok).1
+  have f := transport ok
+  have b := f.diagram d
+  obtain ⟨q, eq, _, id, _, _⟩ := idempotent ok
+  obtain ⟨_, rfl⟩ := canonicalise_eq eq
+  have zero := image_root b
+  rw [id, identity_port] at zero
+  have ties_eq : (inputGroup p).map (root p.image) = ties p.graph := by
+    rw [inputGroup, transports, symmetries, List.map_map, List.map_map, List.map_map]
+    refine (List.map_congr_left (g := fun w => w) fun w hw => ?_).trans (List.map_id _)
+    have a := symmetry_iso b hw
+    obtain ⟨i, _, back⟩ := port_inverse f.perm d.connected.1
+    simp only [Function.comp_apply, root]
+    rw [← at_compose ((f.trans a).trans f.symm) f, undo_right f (f.trans a),
+      at_compose f a, i, back, ← zero, symmetry_root b hw]
+  have ordered : ((inputGroup p).map (root p.image)).Pairwise (· < ·) := by
+    rw [ties_eq]
+    exact (roots_sorted _).filter _
+  exact (roots_exact ok).eq_of_pairwise (fun _ _ _ _ lt gt => absurd lt (Nat.lt_asymm gt))
+    ordered (orbit_exact ok).1
+
+theorem input_first (ok : canonicalise g = some p) :
+    ∃ rest, inputGroup p = List.range g.size :: rest := by
+  have id := ((input_exact ok).1.mem _).mpr (Iso.refl g)
+  have sorted := (orbit_exact ok).1
+  rw [← roots_ordered ok, List.pairwise_map] at sorted
+  have f := transport ok
+  obtain ⟨i, _, back⟩ := port_inverse f.perm (canonicalise_eq ok).1.connected.1
+  have zero : root p.image (List.range g.size) = 0 := by
+    rw [root, identity_port, i, back]
+  cases h : inputGroup p with
+  | nil => rw [h] at id; contradiction
+  | cons s rest =>
+    rw [h] at sorted id
+    rcases List.mem_cons.mp id with eq | mem
+    · exact ⟨rest, by rw [eq]⟩
+    · have lt := List.rel_of_pairwise_cons sorted mem
+      exact False.elim (Nat.not_lt_zero _ (zero ▸ lt))
+
+/-- The scan starts with the displayed graph transport and replaces it
+only at a strict improvement, even when several transports give the same set. -/
+theorem witness_scan (ok : canonicalise g = some p) (m : List Edge) :
+    ∃ rest, transports p = p.image :: rest ∧
+      witness p m = rest.foldl (fun best s =>
+        if label m s < label m best then s else best) p.image := by
+  obtain ⟨_, first⟩ := input_first ok
+  unfold inputGroup at first
+  cases h : transports p with
+  | nil => rw [h] at first; contradiction
+  | cons s rest =>
+    rw [h, List.map_cons] at first
+    have e := (List.cons.inj first).1
+    have mem : s ∈ transports p := h ▸ List.mem_cons_self
+    have eq := undo_right (transport ok) ((transports_exact ok).mem _ |>.mp mem)
+    rw [e, compose, map_port (transport ok).length] at eq
+    subst s
+    refine ⟨rest, rfl, ?_⟩
+    rw [witness, h, List.minOn?, Option.getD_some]
+    congr 1
+    funext a b
+    simp only [minOn, ← List.not_lt, ite_not]
+
+/-- The retained root values in canonical coordinates, in scan order. -/
+def retained (p : Canonical) (m : List Edge) := (stabiliser p m).map (root p.image)
+
+/-- Compare each image with the initial set, even after improving the
+incumbent. The indices kept in the representative scan expand to these
+exact input permutations and their corresponding root values. -/
+theorem scan_members (ok : canonicalise g = some p) (a : Marking g m) :
+    let kept := (symmetries p.graph).filter fun s =>
+      decide (label (sorted (move m p.image)) s = label m p.image)
+    stabiliser p m = kept.map (fun s => compose (compose p.image s) (inverse p.image)) ∧
+    retained p m = kept.map (fun s => port s 0) := by
+  intro kept
+  have f := transport ok
+  have d := (canonicalise_eq ok).1
+  have b := f.diagram d
+  have members : stabiliser p m =
+      kept.map (fun s => compose (compose p.image s) (inverse p.image)) := by
+    rw [stabiliser_pullback ok a, transports, List.filter_map, List.map_map]
+    apply congrArg (List.map _)
+    refine List.filter_congr fun s hs => ?_
+    simp only [Function.comp_apply, scan_label ok ((mem_symmetries b).mp hs)]
+  refine ⟨members, ?_⟩
+  rw [retained, members, List.map_map]
+  refine List.map_congr_left fun s hs => ?_
+  have sym := (mem_symmetries b).mp (List.mem_filter.mp hs).1
+  obtain ⟨i, _, back⟩ := port_inverse f.perm d.connected.1
+  simp only [Function.comp_apply, root]
+  rw [← at_compose ((f.trans sym).trans f.symm) f, undo_right f (f.trans sym),
+    at_compose f sym, i, back]
+
+theorem retained_spec (ok : canonicalise g = some p) (m : List Edge) :
+    (retained p m).Pairwise (· < ·) ∧ (retained p m).length = (stabiliser p m).length ∧
+    ∀ s, Iso s g g → (root p.image s ∈ retained p m ↔ Carries s g m g m) := by
+  refine ⟨?_, List.length_map _, fun s hs =>
+    (root_iff ok (List.filter_sublist.subset) hs).trans ((stabiliser_exact ok m).2 s)⟩
+  have sorted := (orbit_exact ok).1
+  rw [← roots_ordered ok, List.pairwise_map] at sorted
+  exact List.pairwise_map.mpr (sorted.filter _)
+
+theorem Carries.trans (f : Carries s g m h n) (a : Carries t h n k l) :
+    Carries (compose s t) g m k l := by
+  refine ⟨f.1.trans a.1, ?_⟩
+  rw [move_compose f.1 a.1]
+  exact (f.2.map _).trans a.2
+
+theorem Carries.symm (f : Carries s g m h n) (a : Marking g m) :
+    Carries (inverse s) h n g m := by
+  have e : (move n (inverse s)).Perm (move (move m s) (inverse s)) := f.2.symm.map _
+  rw [move_back f.1 a] at e
+  exact ⟨f.1.symm, e⟩
+
+theorem Carries.refl (a : Marking g m) : Carries (List.range g.size) g m g m := by
+  refine ⟨Iso.refl g, List.Perm.of_eq ?_⟩
+  refine (List.map_congr_left (g := id) fun e he => ?_).trans (List.map_id _)
+  have h := a.2 _ he
+  cases e with
+  | fermion => simp [push, identity_port]
+  | photon x y =>
+    obtain ⟨lt, _, _⟩ := h
+    simp [push, identity_port, Nat.min_eq_left (Nat.le_of_lt lt), Nat.max_eq_right (Nat.le_of_lt lt)]
+
+theorem stabiliser_group (ok : canonicalise g = some p) (a : Marking g m) :
+    List.range g.size ∈ stabiliser p m ∧
+    (∀ s ∈ stabiliser p m, inverse s ∈ stabiliser p m) ∧
+    ∀ s ∈ stabiliser p m, ∀ t ∈ stabiliser p m, compose s t ∈ stabiliser p m := by
+  simp only [(stabiliser_exact ok m).2]
+  exact ⟨.refl a, fun _ hs => hs.symm a, fun _ hs _ ht => hs.trans ht⟩
+
+/-- No permutation hypothesis on the candidate. A non-vertex is left
+unchanged by the totalised port function and fails the automorphism test. -/
+theorem contains_transport (ok : canonicalise g = some p) (a : Marking g m)
+    (f : Carries t g m h n) (s : List Nat) :
+    compose s (inverse t) ∈ stabiliser p m ↔ Carries s g m h n := by
+  rw [(stabiliser_exact ok m).2]
+  refine ⟨fun b => ?_, fun b => b.trans (f.symm a)⟩
+  have eq : compose (compose s (inverse t)) t = s := by
+    rw [compose, compose, List.map_map]
+    refine (List.map_congr_left (g := id) fun x _ => ?_).trans (List.map_id _)
+    by_cases hx : x < g.size
+    · obtain ⟨i, _, back⟩ := port_inverse f.1.perm hx
+      simp only [Function.comp_apply, i, back, id]
+    · have le := Nat.le_of_not_lt hx
+      simp only [Function.comp_apply, port_of_le (inverse_perm f.1.perm) le, port_of_le f.1.perm le, id]
+  exact eq ▸ b.trans f
+
+theorem transport_coset (ok : canonicalise g = some p) (a : Marking g m)
+    (f : Carries t g m h n) (s : List Nat) :
+    Carries s g m h n ↔ ∃ u ∈ stabiliser p m, compose u t = s := by
+  constructor
+  · intro b
+    exact ⟨_, (contains_transport ok a f s).mpr b, undo_right f.1 b.1⟩
+  · rintro ⟨u, hu, rfl⟩
+    exact (((stabiliser_exact ok m).2 _).mp hu).trans f
+
+/-! ## The physical sign and the character of a move -/
+
+theorem Carries.classification (f : Carries s g m h n) (d : Diagram g) :
+    classify h = classify g ∧ (classify h).negative = (classify g).negative := by
+  have eq := classify_eq d.toValid (f.1.diagram d).toValid f.1
+  exact ⟨eq, congrArg Class.negative eq⟩
+
+/-- A move's relative Wick sign compares its endpoints. The set of
+attainable bits is exactly the positive scalar character, including when
+both endpoints have negative Wick sign. Take the identity for fixers. -/
+theorem scalar_action (d : Diagram g) (f : Carries t g m h n) (bit : Bool) :
+    (∃ s, Carries s g m h n ∧ ((classify g).negative ^^ (classify h).negative) = bit) ↔
+      Sign.positive.allows bit = true := by
+  rw [(f.classification d).2, Bool.xor_self]
+  cases bit <;> simp [Sign.allows, show ∃ s, Carries s g m h n from ⟨_, f⟩]
 
 end Canon.QEDGraph.Mark
