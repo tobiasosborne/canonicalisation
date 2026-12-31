@@ -2,6 +2,7 @@
 import ast
 from fractions import Fraction as Q
 import json
+from math import comb
 from pathlib import Path
 import unittest
 from unittest.mock import patch
@@ -64,6 +65,50 @@ class Checks(unittest.TestCase):
         with patch.object(impl,"moment",side_effect=wrong):
             with self.assertRaisesRegex(ArithmeticError,"periods"):
                 impl.batch(2)
+
+    def test_lambda_table(self):
+        # Direct Taylor series in x under the integral, with no IBP.
+        # The producer's boundary routine returns only odd orders.
+        H = [Q(0)]
+        for i in range(1,32):
+            H.append(H[-1]+Q(1,i))
+        for k,row in enumerate(impl.integrals(10),1):
+            for i,entry in enumerate(row):
+                powers = list(impl.boundary(entry,11,H))
+                direct = [-Q(comb(k+p-1,p),i+p+1) for p in range(1,12,2)]
+                self.assertEqual(powers,direct)
+
+    def test_beta_shift(self):
+        # Check the residue and constant through every integer shift.
+        H,H2 = [Q(0)],[Q(0)]
+        for i in range(1,32):
+            H.append(H[-1]+Q(1,i))
+            H2.append(H2[-1]+Q(1,i*i))
+        for z2,z3 in ((0,0),(1,0),(0,1)):
+            def value(m):
+                terms = [impl.moment(m,j,H,H2) for j in (0,1,2)]
+                return [(a+b*z2+c*z3)/Q(t)
+                        for (a,b,c),t in zip(terms,(1,1,2))]
+            residue = [Q(1),Q(0),Q(0)]
+            last = [Q(0),Q(z2),Q(z3)]
+            self.assertEqual(value(-1),last)
+            for q in range(21):
+                prev = residue
+                residue = [(q*r+s)/(q+1) for r,s in zip(prev,[0]+prev)]
+                last = [(q*c+s+d-r)/(q+1)
+                        for c,s,d,r in zip(last,[0]+last,residue,prev)]
+                self.assertEqual(value(-q-2),last)
+                pos,next_row = value(q),value(q+1)
+                self.assertEqual([(q+1)*v for v in pos],
+                                 [(q+2)*v-u for v,u in zip(next_row,[0]+next_row)])
+
+    def test_finite_input_matters(self):
+        # A wrong O(epsilon) two-loop term passes *both* pole checks.
+        one = Q(1,240),Q(1,240),Q(0)
+        two = Q(-1,80),Q(-3,320),Q(671,25920)+1
+        bad = impl.batch(2,{2:(one,two)})[2]
+        self.assertEqual([x-y for x,y in zip(bad,momentum(2))],
+                         [0,0,-224*16,0])
 
     def test_bad_boundary(self):
         with self.assertRaises(ArithmeticError):
