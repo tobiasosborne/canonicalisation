@@ -673,10 +673,52 @@ $$
 For $c=(1-2n)h_n$, use (3) and (10) with $h=c/4^n$ for the one-loop
 and insertion terms. **QED.**
 
+## A second check on all 49 bare triples
+
+The mass insertion at the next loop probes the $O(\epsilon)$ term.
+A comparison of finite Lagrangians cannot check that term.
+[powers.py](powers.py) keeps the unintegrated kernel from ⟨1⟩1 above
+and expands in the opposite order to `diagonal.py`.
+
+**⟨1⟩1. Expand in geometric powers.** Write $P_*=\sigma-1$ and
+expand each of the six terms after grouping by $H^2,H,DH,D$.
+For $a=2,3$ the coefficient of $P_*^r$ in $w^j\sigma^b/J^a$ is
+
+$$
+ \sum_{i=0}^{\min(b,r)}
+ {b\choose i}(-1)^{r-i}{a+r-i-1\choose r-i}w^{j+r-i}.
+$$
+
+Indeed $J=1+wP_*$, and multiplying by $J$ takes first differences
+of the coefficients in $-wP_*$. This reduces the cubic denominator
+to the quadratic, then to the geometric series and finally to one
+(`geometric_powers`). The numerator is a binomial. The six cases
+$(a,b,j,t)$, with $t$ counting an extra $\tau^t$, are $(2,2,0,0)$,
+$(2,1,0,1)$, $(2,2,1,0)$, $(2,1,1,1)$, $(3,3,1,0)$, $(3,2,1,1)$.
+
+**⟨1⟩2. Construct the powers.** Use Bernoulli input
+$h_n=4^n B_{2n}/(2n)!$. For $m>0$ the coefficient of $k^a$ in
+$S_m$ is $(-1)^a m\binom{m-a}{a}/(m-a)$ for $0\le 2a\le m$,
+by expanding $-\log(1-z+kz^2)=\sum_{m\ge1} S_m z^m/m$.
+This gives the rows of $P_*$ directly. Multiply the previous power
+by $P_*$ to obtain the next. At degree $n$ only $r\le n$ contribute
+and the row starts at $k^r$. The integer scale at degree $n$ is
+the least common multiple of the denominator of $h_n$ and all
+products of scales at $i,n-i$ with $0<i<n$. Hence the row products
+are integral by induction.
+
+**⟨1⟩3. Integrate.** For each row and each of the six cases, integrate
+$k^{a+t}$ and $w^{j+r-i}$ separately with the beta derivatives of
+[the raw oracle](oracle.py). Restore the polynomial in $d$, the
+ordinary products with $H$ and $D$, the rising factorial and $4^{-n}$
+after these sums. This route uses neither $L,G$ nor the separate
+endpoint formula. Its equality to the same regulated coefficient
+follows by finite expansion and (8). **QED.**
+
 The checks compare all 49 finite pairs through $n=50$ against the
-independently generated Bernoulli formula and compare both full triples
-through $n=8$ against the two-plane integral. The order-$\epsilon$
-values past $n=8$ have no separate numerical oracle here. The extra Lean
-lemmas cover the equal-field algebra, with the three photon moments
-supplied as input. They do not prove the integration or the Python
-batch implementation.
+independently generated Bernoulli formula, all 49 bare triples against
+the geometric expansion, and both full triples through $n=8$ against
+the general two-plane integral. The two large-order routes share the
+equal-field kernel. The extra Lean lemmas cover its algebra, with the
+three photon moments supplied as input for the integrated version.
+They do not prove the integration or the Python batch implementations.

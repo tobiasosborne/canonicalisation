@@ -497,4 +497,20 @@ theorem integrated_endpoint (p : Rat) :
   simp only [massEnd, vecEnd, add, scale, ratio]
   congr 1 <;> grind
 
+
+/-- Coefficients in X = -w (σ−1). Multiplication by J = 1-X is the
+    first difference, proving the inverse powers used in the second check. -/
+def timesJ (f : Nat → Rat) : Nat → Rat
+  | 0 => f 0
+  | n+1 => f (n+1) - f n
+
+def geometric2 (n : Nat) : Rat := (n : Rat)+1
+def geometric3 (n : Nat) : Rat := ((n : Rat)+1)*((n : Rat)+2)/2
+
+theorem geometric_powers :
+    timesJ geometric3 = geometric2 ∧ timesJ geometric2 = (fun _ => 1) ∧
+    timesJ (fun _ => 1) = (fun n => if n = 0 then 1 else 0) := by
+  refine ⟨?_, ?_, ?_⟩ <;> funext n <;> cases n <;>
+    simp [timesJ, geometric3, geometric2, Rat.natCast_add] <;> grind
+
 end TwoLoop
