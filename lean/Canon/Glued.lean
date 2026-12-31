@@ -1,1 +1,1 @@
-import Canon.Glued.Check
+import Canon.Glued.Protocol
