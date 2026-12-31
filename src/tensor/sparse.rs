@@ -4,6 +4,8 @@
 //! The flag encoding also handles repeated edges, loops, directed pairs,
 //! names, odd factors and ordered factors.
 
+mod coverage;
+
 use super::compile::{Arranged, sorts_oddly};
 use super::group::SlotGroup;
 use super::{Factor, Layout, Metric, Monomial, Space, TensorError, Transport};

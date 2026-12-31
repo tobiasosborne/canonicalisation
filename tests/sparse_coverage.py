@@ -7,6 +7,8 @@ import subprocess
 import sys
 import tempfile
 
+from sparse_tensor_coverage import check_tensors
+
 
 ROOT = Path(__file__).resolve().parents[1]
 FORK = """sparse-cover-v1
@@ -243,6 +245,7 @@ def main():
         graph, proof = Path(output) / "g.dimacs", Path(output) / "g.cover"
         cases = check_small(producer, checker, graph, proof)
         hostile(producer, checker, graph, proof)
+        check_tensors(producer, checker, Path(output))
         for n, edges, order, nodes in (
                 (48, [], factorial(48), 48),
                 (48, [(i, (i + 1) % 48) for i in range(48)], 96, 3),

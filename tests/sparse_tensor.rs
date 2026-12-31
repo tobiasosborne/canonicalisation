@@ -1,6 +1,7 @@
 //! Check every lifted slot, label, factor and sign against the *other*
 //! action compiler and its permutation group, including hidden labels.
 
+use canonicalisation::answer::{Exhausted, Outcome};
 use canonicalisation::group::{Permutation, StabilizerChain};
 use canonicalisation::sparse::Graph;
 use canonicalisation::tensor::{
@@ -67,6 +68,61 @@ fn check(space: &Space, monomial: &Monomial) -> Sign {
     assert!(a.symmetry_generator(generators.len()).is_none());
     let subgroup = StabilizerChain::build(n, &generators).unwrap();
     assert_eq!(subgroup.order_decimal(), b.stabiliser_order().to_string());
+
+    let Outcome::Answer(covered) = space
+        .canonicalise_sparse_covered(monomial, 100_000)
+        .unwrap()
+    else {
+        panic!("small incidence graph exhausted the budget");
+    };
+    assert_eq!(covered.layout(), &compiled.layout);
+    verify(covered.transport(), covered.word());
+    let generators: Vec<_> = covered
+        .stabiliser()
+        .iter()
+        .map(|g| {
+            verify(g, &compiled.word);
+            assert!(subgroup.contains(&point_map(g)));
+            point_map(g)
+        })
+        .collect();
+    let checked = StabilizerChain::build(n, &generators).unwrap();
+    assert_eq!(checked.order_decimal(), subgroup.order_decimal());
+    assert_eq!(covered.stabiliser_order(), a.stabiliser_order());
+    let via = space.canonicalise(covered.monomial(), 100_000).unwrap();
+    assert_eq!(via.monomial(), b.monomial());
+    assert_eq!(covered.sign() == Sign::Zero, b.sign() == Sign::Zero);
+    if b.sign() != Sign::Zero {
+        assert_eq!(covered.sign() == Sign::Negative, b.sign() != via.sign());
+    }
+    let Outcome::Answer(again) = space
+        .canonicalise_sparse_covered(covered.monomial(), 100_000)
+        .unwrap()
+    else {
+        panic!("covered output exhausted the budget");
+    };
+    assert_eq!(again.monomial(), covered.monomial());
+    assert_ne!(again.sign(), Sign::Negative);
+    if compiled.word.len() <= 8 {
+        // Enumerate signed states from both ends of the proposed route.
+        // The layout sign is external to this action.
+        let bfs = |word| {
+            canonicalisation::canonicalise(
+                word,
+                compiled.label_count,
+                &compiled.generators,
+                100_000,
+            )
+            .unwrap()
+        };
+        let x = bfs(&compiled.word);
+        let y = bfs(covered.word());
+        assert_eq!(x.word(), y.word());
+        assert_eq!(x.sign() == Sign::Zero, covered.sign() == Sign::Zero);
+        if x.sign() != Sign::Zero {
+            assert_eq!(covered.transport().negative, x.sign() != y.sign());
+        }
+    }
     a.sign()
 }
 
@@ -256,9 +312,40 @@ fn improper_subgroups_and_bad_products_fail_closed() {
         space.canonicalise_sparse(&m),
         Err(SparseError::Restricted(0))
     ));
+    assert!(matches!(
+        space.canonicalise_sparse_covered(&m, 100),
+        Err(SparseError::Restricted(0))
+    ));
     m.factors[0].labels[0] = 1;
     assert!(matches!(
         space.canonicalise_sparse(&m),
         Err(SparseError::Tensor(_))
+    ));
+    assert!(matches!(
+        space.canonicalise_sparse_covered(&m, 100),
+        Err(SparseError::Tensor(_))
+    ));
+}
+
+#[test]
+fn coverage_keeps_hidden_odd_occurrences_and_distinguishes_exhaustion() {
+    let space = Space::new(Declarations {
+        kinds: vec![kind(0, 0, false, true)],
+        ..Declarations::default()
+    })
+    .unwrap();
+    let mut m = Monomial::default();
+    assert_eq!(check(&space, &m), Sign::Positive);
+    m.factors = vec![
+        Factor {
+            kind: 0,
+            labels: vec![]
+        };
+        2
+    ];
+    assert_eq!(check(&space, &m), Sign::Zero);
+    assert!(matches!(
+        space.canonicalise_sparse_covered(&m, 1),
+        Ok(Outcome::Inconclusive(Exhausted::Nodes { limit: 1 }))
     ));
 }

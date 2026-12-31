@@ -66,6 +66,7 @@ pub mod qed_counts;
 pub mod quartic;
 pub mod quartic_counts;
 pub mod sparse;
+pub mod sparse_tensor_cover;
 pub mod tensor;
 pub mod transport;
 pub mod vector;
