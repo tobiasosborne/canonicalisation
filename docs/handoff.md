@@ -6,8 +6,29 @@ starts from `e356138` on `main` and merges all six branches saved under
 published for review as `stabilisation/library` and is not yet in `main`.
 The saved branches are untouched and can be deleted once `main` contains
 this work. The sixteen-loop census remains paused.
-Analytic QED work proceeds separately under `research/qed/` and is not
-part of this candidate.
+Analytic QED work is separate. It lives under `research/qed/` on the
+branch `research/qed-analytic` and is not part of this candidate.
+
+### Stopped work
+
+The analytic QED agents stopped on 31 December when their quota ran out.
+Every commit they made is on `research/qed-analytic`, published at
+`8f259f3`. Six checkouts also held uncommitted files. Each was saved as
+one commit on top of its own head and published under `wip/2026-12-31/`.
+The checkouts were left as they were.
+
+| Saved branch | Tip | Sits on | Holds |
+|---|---|---|---|
+| `qed-analytic-background` | `d6ae3ec` | `8f259f3` | Edits to four files in `research/qed/background/` |
+| `qed-review-projections` | `9b6c14d` | `3ae71f3` | A new `research/qed/independent/` with eight files |
+| `qed-crossed-bulk` | `ed1653a` | `a451882` | Nine files in `research/qed/crossed/bulk/`, six of them new |
+| `qed-exchange` | `fa7e946` | `a6dc7cd` | Six files in `research/qed/exchange/`, one of them new |
+| `qed-four-photons` | `5de3489` | `db29c17` | Eight files in `research/qed/labelled/`, one of them new |
+| `qed-hundred-photons` | `9b45b16` | `8b98d0d` | A new `research/qed/tables/README.md` |
+
+Each of these six tips is an interrupted draft. None was built, run or
+reviewed. Check one before merging it anywhere. The library candidate
+contains none of this work.
 
 ### What this pass added
 
@@ -19,7 +40,7 @@ part of this candidate.
 | Signed tensor coverage, experimental | On acceptance, the canonical word, the sign or forced zero, the full signed stabiliser and its order, for contractions whose factors have full slot symmetries | [Guide](sparse-coverage.md#signed-tensor-coverage), [proof](proofs/sparse-tensor.md#exact-signed-coverage) | `make sparse-check` |
 | Incidence bridge | The groups of a gluing and its pieces recovered from graph coverage, with the boundary kernel as a normal subgroup | [Proof](proofs/flag-incidence.md) | `make flag-check` |
 | QED diagrams | A selector for one closed electron cycle. With no electron legs, at least one photon leg and at least one loop, an accepted replay list is proved complete. Marked propagators with exact multiplicities, a direct list of one-circle diagrams and the two-chord split | [Guide](qed.md), [marks](proofs/qed-mark.md), [circles](proofs/qed-chords.md) | `make qed-check` |
-| Measurement driver | One command that runs the three existing instruments on matched inputs and keeps every raw sample. Only a provisional smoke run is recorded so far | [Method](../benches/baseline.md), [smoke run](measurements/stabilisation.md) | `benches/baseline.py` |
+| Measurement driver | One command that runs the three existing instruments on matched inputs and keeps every raw sample. One small baseline is recorded | [Method](../benches/baseline.md), [baseline](measurements/stabilisation.md) | `benches/baseline.py` |
 
 **Physics boundary.** The QED work counts and classifies diagrams. With
 one electron circle and two internal photons there are 630 labelled
@@ -56,9 +77,11 @@ mislead a caller.
   problem. No open-piece optimiser exists.
 - **Signed coverage is experimental.** Every factor needs its full slot
   action. Replay builds a dense stabiliser chain. A size guard bounds
-  its tables but nothing bounds its time. Thirty cubic factors took
-  about two minutes. There is no existence theorem for signed proofs,
-  no common evidence view and no recorded measurement.
+  its tables but nothing bounds its time. In the one
+  [recorded sample](measurements/signed-coverage.md) replay took 0.04 s
+  for 6 cubic factors and 14 s for 24, while the proof grew fourfold.
+  There is no existence theorem for signed proofs and no common
+  evidence view.
 - **Claim text is not canonical.** Several readers accept leading zeros
   and repeated generator rows. Compare claims after parsing.
 - **A surviving sign is not a non-zero value.** Zero is certified by an
@@ -67,10 +90,10 @@ mislead a caller.
 - **No theorem covers the Rust code.** Parsing, file handling, native
   execution and every Rust producer are tested, not proved. See the
   [verification boundary](proofs/README.md#scope-of-verification).
-- **There is no baseline yet.** The recorded page is a smoke run of two
-  quartic fixtures with one process sample each, taken while other builds
-  were running. Repeat it on an idle machine before quoting a time. We
-  make no general claim about speed.
+- **The baseline is small and local.** It covers six quartic fixtures
+  with five process samples each and five word fixtures, pinned to one
+  CPU of a shared laptop. It locates costs on those inputs and predicts
+  nothing about other workloads. We make no general claim about speed.
 
 ### Next discussion
 
@@ -154,10 +177,10 @@ kernel that the first example cannot detect.
    each wrong sign. The answers to the three walkthrough questions are
    in the [proof](proofs/glued.md). It follows
    the [Lamport and Lean proof standard](../CONTRIBUTING.md#mathematical-changes).
-3. **A baseline is still to be recorded.** The [measurement page](measurements/stabilisation.md)
+3. **One baseline is recorded.** The [measurement page](measurements/stabilisation.md)
    compares matched outputs across the common answer, the specialised
-   paths and Traces, with raw samples and trust limits. It holds a
-   provisional smoke run. The driver records time, peak memory and
+   paths and Traces, with raw samples and trust limits. It was taken at
+   `a1fb47e` on a clean tree. The driver records time, peak memory and
    certificate size for every graph and gluing process, with node counts
    for Traces and coverage. Word answers have in-process times only. The
    fast graph search and the word solver expose no node count.
@@ -259,6 +282,14 @@ measurements distinguish finding an answer from checking it.
 The candidate contains 553 Rust tests, including 52 documentation tests.
 A default run skips eight opt-in tests. The Lean audit covers 24,918
 declarations across 338 modules.
+
+At `24d4b54` four runs passed. `make deep-check` contains `make check`
+and `make invar-full-check`. `make replay` checked the Lean library in a
+fresh kernel. The suite passed on Rust 1.85, and so did the suite of the
+packaged crate. Each run of the suite passed 545 tests and skipped
+eight. Later commits change only documentation and recorded
+measurements. `make check` and `make book` passed again on that final
+content.
 
 At the starting point `e356138` the suite passed 480 tests, including 37
 documentation tests, on both the default toolchain and Rust 1.85, with the

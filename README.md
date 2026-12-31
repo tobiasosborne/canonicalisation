@@ -214,8 +214,8 @@ See the [proof index](docs/proofs/README.md) for all assumptions and
 the corresponding structured mathematical arguments. Coverage proofs can
 be much more expensive than the fast witness search, which remains
 available. We make no general claim about speed. The
-[measurement page](docs/measurements/stabilisation.md) states its scope
-and currently holds a provisional smoke run.
+[measurement page](docs/measurements/stabilisation.md) records one small
+baseline on one machine and states its scope.
 
 | Command | Purpose |
 |---|---|
