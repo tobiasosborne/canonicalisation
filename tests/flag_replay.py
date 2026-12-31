@@ -31,6 +31,16 @@ def part(word, first, last):
     return tuple(i - lo if lo <= i < hi else hi - lo for i in word[lo:hi])
 
 
+def problem(word, cut):
+    """Write the caller's gluing file without the library's exporter."""
+    left, right = part(word, 0, cut), part(word, cut, len(word) // 4)
+    free = [i for i, j in enumerate(right) if j == len(right)]
+    joining = [free.index(j - len(left)) for j in word[:len(left)] if j >= len(left)]
+    rows = (("quartic-gluing-v1", cut, len(word) // 4 - cut),
+            ("left", *left), ("right", *right), ("joining", len(joining), *joining))
+    return "".join(" ".join(map(str, row)) + "\n" for row in rows)
+
+
 def representative(proof):
     return [s for s in proof.read_text().splitlines() if s.startswith(("colours ", "row "))]
 
@@ -145,6 +155,8 @@ class Replay:
         """Compare the verified orders and the two sets of boundary permutations."""
         source, claim = (self.directory / f"glued.{s}" for s in ("input", "claim"))
         run(self.glued, "export", source, claim, cut, *word)
+        # Bind the claim to the same slots and cut as the two coverage proofs.
+        source.write_text(problem(word, cut))
         rows = (s.split() for s in run(self.glued_checker, source, claim).splitlines())
         found = {row[0]: row[1:] for row in rows if row[0] in ("orders", "left", "right")}
         orders = [int(found["orders"][i]) for i in (0, 2)]
