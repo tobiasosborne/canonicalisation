@@ -2,7 +2,7 @@
 // Compile with -std=c++17 -O3 -lgmpxx -lgmp. Input is simplex.py N K.
 #include <algorithm>
 #include <array>
-#include <cstdlib>
+#include <string>
 #include <deque>
 #include <iostream>
 #include <map>
@@ -272,7 +272,7 @@ struct Batch {
     Q edge=0;
     Poly table[3][3];
     Extra extra[3][3];
-    Batch(Source& source,int select):k(source.k),n(source.n),gap(select) {
+    Batch(Source& source,int select,bool endpoints):k(source.k),n(source.n),gap(select) {
         vector<Z> weights(n+1,6);
         for(int j=n;j>0;j--)
             weights[j-1]=weights[j]*2*j*(2*k+2*j+1);
@@ -281,7 +281,7 @@ struct Batch {
         for(int j=n;j>=0;j--){
             source.advance(n-j);
             for(int m=0;m<=k;m++) if(gap==-1 || gap==m){
-                if(j) cubic(boundaries[m],2*j*(2*k+2*j+1));
+                if(j && endpoints) cubic(boundaries[m],2*j*(2*k+2*j+1));
                 for(int p=0;p+m<=k;p++){
                     int q=p+m;
                     Poly& P=table[p][q];
@@ -289,7 +289,7 @@ struct Batch {
                     if(!j) continue;
                     if(p){
                         table[p-1][q-1].shift(P,0,0,0,-4*p*q);
-                    } else {
+                    } else if(endpoints) {
                         long w=binomial(k+j-m,j-1);
                         if((j&1)==0) w=-w;
                         // 6 in the initial scale clears this fixed denominator.
@@ -314,22 +314,6 @@ struct Batch {
         source.spin.clear();
         for(int m=0;m<=k;m++) edge+=boundary(boundaries[m],m);
     }
-    void dump() const {
-        cout<<scale<<" "<<edge<<"\n";
-        for(int p=0;p<=k;p++) for(int q=p;q<=k;q++){
-            const auto& A=table[p][q];
-            const auto& E=extra[p][q];
-            for(int s=0;s<=A.degree;s++) for(int l=0;l<=s;l++) for(int i=0;i<=s-l;i++){
-                int j=s-l-i;
-                int ix=index(i,j,l);
-                auto it=E.find(ix);
-                if(A.a[ix]==0 && it==E.end()) continue;
-                cout<<i<<" "<<j<<" "<<l<<" "<<p<<" "<<q<<" "<<A.a[ix];
-                if(it==E.end()) cout<<" 0 0\n";
-                else cout<<" "<<it->second[0]<<" "<<it->second[1]<<"\n";
-            }
-        }
-    }
 };
 #include "contract.inc"
 } // namespace exchange
@@ -338,8 +322,11 @@ int main(int argc,char** argv) try {
     exchange::Source source;
     int gap=argc==1?-1:std::stoi(argv[1]);
     if(gap < -1 || gap>source.k) throw std::runtime_error("invalid photon difference");
-    exchange::Batch data(source,gap);
-    exchange::contract(data);
+    std::string mode=argc<3?"rational":argv[2];
+    if(argc>3 || (mode!="rational" && mode!="zeta" && mode!="both"))
+        throw std::runtime_error("invalid projection");
+    exchange::Batch data(source,gap,mode!="zeta");
+    exchange::contract(data,mode);
 } catch(const std::exception& e) {
     std::cerr<<e.what()<<"\n";
     return 1;
