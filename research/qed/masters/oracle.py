@@ -142,6 +142,13 @@ def check_replay():
 def check_field():
     rng = Random(541)
     point = Fraction(29,13)
+    for a,b in [(1,-4),(2,-9),(3,-8),(4,5),(5,1237),(1,0)]:
+        f = Rat([b,a])
+        p = f*f*f
+        x = Rat([1,1,1])
+        assert (p*x)/(f*f*x) == f
+        assert (x/f)*p == x*f*f
+        assert (p/-18)*(-6) == p/3
     for _ in range(120):
         def draw():
             return Rat([rng.randrange(-9,10) for _ in range(5)] + [1])

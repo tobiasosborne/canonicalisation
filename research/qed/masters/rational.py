@@ -52,15 +52,72 @@ def primitive(p):
     return divexact(p, (gcd(*p) * (1 if p[-1] > 0 else -1),))
 
 
+def synthetic(p, a, b):
+    """Quotient by a*d+b, or None unless the division is exact in Z[d]."""
+    out = []
+    last = 0
+    for coeff in reversed(p[1:]):
+        x = coeff - b*last
+        if a == 1:
+            last = x
+        else:
+            last, rem = divmod(x, a)
+            if rem:
+                return None
+        out.append(last)
+    if p[0] != b*last:
+        return None
+    return tuple(reversed(out))
+
+
+@lru_cache(maxsize=4096)
+def split(q):
+    """Try frequent IBP pivots. A miss simply uses full polynomial gcd."""
+    factors = []
+    for k in range(65):
+        for a in range(1,5):
+            if q[-1] % a or gcd(a,k) != 1:
+                continue
+            for b in (-k,k) if k else (0,):
+                if b and q[0] % b:
+                    continue
+                while len(q)>1:
+                    rest = synthetic(q,a,b)
+                    if rest is None:
+                        break
+                    factors.append((a,b))
+                    q = rest
+                if len(q)==1:
+                    return factors
+    return None
+
+
 @lru_cache(maxsize=16384)
 def common(p, q):
-    """Primitive gcd over Q by pseudo-remainders, including common content."""
+    """Primitive gcd over Q with common content restored."""
+    if len(p) == 1 or len(q) == 1:
+        return (gcd(*p, *q),)
+    if p == q:
+        return p if p[-1] > 0 else tuple(-x for x in p)
+    content = gcd(*p, *q)
+    q = primitive(q)
+    factors = split(q)
+    if factors is not None:
+        out = (content,)
+        failed = None
+        for a,b in factors:
+            if (a,b) == failed:
+                continue
+            rest = synthetic(p,a,b)
+            if rest is None:
+                failed = (a,b)
+            else:
+                p = rest
+                out = mul(out,(b,a))
+        return out
+    p = primitive(p)
     if len(p) > len(q):
         p, q = q, p
-    if len(p) == 1:
-        return (gcd(*p, *q),)
-    content = gcd(*p, *q)
-    p, q = primitive(p), primitive(q)
     while len(p) > 1:
         while len(q) >= len(p):
             x, y = p[-1], q[-1]
@@ -74,6 +131,13 @@ def common(p, q):
 
 class Rat:
     __slots__ = ('num', 'den')
+
+    @staticmethod
+    def reduced(p, q):
+        """For operations preserving coprimality. Require positive leading denominator."""
+        result = object.__new__(Rat)
+        result.num, result.den = p, q
+        return result
 
     def __init__(self, num, den=(1,)):
         p = trim((num,) if type(num) is int else num)
@@ -118,7 +182,7 @@ class Rat:
     __radd__ = __add__
 
     def __neg__(self):
-        return Rat(tuple(-a for a in self.num), self.den)
+        return Rat.reduced(tuple(-a for a in self.num), self.den)
 
     def __sub__(self, other):
         return self + (-other)
@@ -127,18 +191,31 @@ class Rat:
         return (-self) + other
 
     def __mul__(self, other):
-        if type(other) is int:
-            return Rat(mul(self.num, (other,)), self.den)
         if not self or not other:
             return ZERO
-        return Rat(mul(self.num, other.num), mul(self.den, other.den))
+        if type(other) is int:
+            if other == 1:
+                return self
+            c = gcd(other, *self.den)
+            return Rat.reduced(mul(self.num,(other//c,)), divexact(self.den,(c,)))
+        g = common(self.num, other.den)
+        h = common(other.num, self.den)
+        return Rat.reduced(mul(divexact(self.num,g), divexact(other.num,h)),
+                           mul(divexact(self.den,h), divexact(other.den,g)))
 
     __rmul__ = __mul__
 
     def __truediv__(self, other):
+        if not other:
+            raise ZeroDivisionError("zero polynomial")
+        if not self:
+            return ZERO
         if type(other) is int:
-            return Rat(self.num, mul(self.den, (other,)))
-        return Rat(mul(self.num, other.den), mul(self.den, other.num))
+            c = gcd(other,*self.num) * (1 if other>0 else -1)
+            return Rat.reduced(divexact(self.num,(c,)), mul(self.den,(other//c,)))
+        if other.num[-1] < 0:
+            return (-self) * Rat.reduced(other.den, tuple(-a for a in other.num))
+        return self * Rat.reduced(other.den, other.num)
 
     def __rtruediv__(self, other):
         return Rat(other) / self
