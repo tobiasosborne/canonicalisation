@@ -64,6 +64,28 @@ theorem endpoints_addLabel (i : Fin (n+1)) (d : Decoration n p) :
     obtain ⟨rfl, rfl⟩ := Prod.mk.inj eq
     rw [addLabel_mate, (mem_endpoints ..).mp h]; rfl
 
+/-- Each named photon deletes exactly one contact. -/
+theorem endpoints_size (d : Decoration n p) : (endpoints d).length + p = n := by
+  induction p generalizing n with
+  | zero =>
+    let f := fun v : Fin n => (v, (d.val.mate (.inl v)).elim id Fin.elim0)
+    have all : entry d = some ∘ f := by
+      funext v
+      simp only [entry, Function.comp_apply, f]
+      cases d.val.mate (.inl v) with
+      | inl w => rfl
+      | inr j => exact j.elim0
+    rw [endpoints, all, List.filterMap_eq_map, List.length_map, List.length_finRange, Nat.add_zero]
+  | succ p ih =>
+    have h := mem_decorations d
+    cases n with
+    | zero => simp [decorations] at h
+    | succ n =>
+      rw [decorations, insertAll, List.mem_flatMap] at h
+      obtain ⟨i, _, he⟩ := h
+      obtain ⟨e, _, rfl⟩ := List.mem_map.mp he
+      rw [endpoints_addLabel, List.length_map, Nat.add_succ, ih e]
+
 inductive Skeleton
   | alternating
   | adjacent
@@ -154,6 +176,20 @@ theorem split_iff (d : Decoration (4+p) p) (s : Skeleton) :
   obtain ⟨t, h⟩ := two_chords d
   exact ⟨fun eq => Option.some.inj (h.read.symm.trans eq) ▸ h, fun pat => pat.read⟩
 
+theorem split_some_iff (d : Decoration n p) : (∃ s, split d = some s) ↔ n = 4+p := by
+  constructor
+  · rintro ⟨s, eq⟩
+    have size := endpoints_size d
+    unfold split readFour at eq
+    split at eq
+    · rename_i h
+      rw [h] at size
+      exact size.symm
+    · contradiction
+  · rintro rfl
+    obtain ⟨s, pat⟩ := two_chords d
+    exact ⟨s, pat.read⟩
+
 theorem split_addLabel (i : Fin (4+p+1)) (d : Decoration (4+p) p) :
     split (addLabel i d) = split d := by
   obtain ⟨_, pat⟩ := two_chords d
@@ -230,11 +266,23 @@ theorem graphSplit_invariant {g h : Graph} (a : Diagram g) (same : Same g h) :
   simp only [graphSplit, (diagram_iff _).mpr a, (diagram_iff _).mpr b,
     (least_eq_iff a b).mpr ⟨_, iso⟩]
 
-theorem graphSplit_encode (d : Decoration (4+p) p) : graphSplit (encode d) = split d := by
+theorem graphSplit_encode (d : Decoration n p) : graphSplit (encode d) = split d := by
   have r := encode_rooted d
   simp only [graphSplit, (diagram_iff _).mpr r.single.diagram, ite_true, r.least_eq, r.size,
     r.labels_count, Nat.add_sub_cancel]
-  rw [readRooted, dite_eq_left ⟨(checkRooted_iff ..).mpr r, rfl⟩, decode_encode]
+  by_cases h : n = 4+p
+  · rw [readRooted, dite_eq_left ⟨(checkRooted_iff ..).mpr r, h⟩, decode_encode]
+  rw [readRooted, dite_eq_right (fun k => h k.2)]
+  cases eq : split d with
+  | none => rfl
+  | some s => exact absurd ((split_some_iff d).mp ⟨_, eq⟩) h
+
+/-- The same count for the filtered list of ordinary graph tables. -/
+theorem graph_part_count (p : Nat) (s : Skeleton) :
+    ((tables (4+p) p).filter fun g => decide (graphSplit g = some s)).length =
+      CycleSymmetry.factorial (4+p) / 8 * multiplicity s / 3 := by
+  rw [← part_count, tables, List.filter_map, List.length_map]
+  simp only [part, Function.comp_def, graphSplit_encode]
 
 theorem Single.split_exact {g : Graph} (a : Single g) (size : g.size = 4+p+1)
     (names : g.externalPhotons.length = p+1) :
