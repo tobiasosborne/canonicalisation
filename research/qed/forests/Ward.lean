@@ -78,6 +78,93 @@ theorem all_orders (S V W M propagator massPropagator : R)
     _ = propagator*(1+V)*((1-M)*massPropagator) := by rw [mass]; grind
     _ = propagator*((1+V)*(1-M))*massPropagator := by grind
     _ = massPropagator := by rw [h, dyson]; grind
+
+/-- A line in a (possibly truncated) series ring. The last two entries
+are geometric sums of prepared self insertions and mass insertions. -/
+structure Line (R : Type) where
+  D : R
+  P : R
+  selfSeries : R
+  massSeries : R
+
+structure Valid (l : Line R) (W Δ : R) : Prop where
+  left : l.D*l.P = 1
+  right : l.P*l.D = 1
+  dyson : l.selfSeries*(1-(-W+(1+W)*(Δ*l.P))) = 1
+  massL : (1-Δ*l.P)*l.massSeries = 1
+  massR : l.massSeries*(1-Δ*l.P) = 1
+
+/-- Pair the incoming vertex correction with the outgoing line. -/
+def dressed (W : R) (l : Line R) := l.P*(l.selfSeries*(1+W))
+
+theorem shifted_inverse (l : Line R) (W Δ : R) (h : Valid l W Δ) :
+    (l.D-Δ)*dressed W l = 1 ∧ dressed W l*(l.D-Δ) = 1 := by
+  have series := all_orders _ W W _ _ _ rfl rfl h.dyson h.massL
+  unfold dressed
+  rw [series]
+  constructor
+  · have eq : (l.D-Δ)*l.P = 1-Δ*l.P := by
+      calc
+        _ = l.D*l.P-Δ*l.P := by grind
+        _ = _ := by rw [h.left]
+    rw [← Lean.Grind.Semiring.mul_assoc, eq, h.massL]
+  · have eq : l.D-Δ = (1-Δ*l.P)*l.D := by
+      calc
+        _ = l.D-Δ*(l.P*l.D) := by rw [h.right]; grind
+        _ = _ := by grind
+    rw [eq, ← Lean.Grind.Semiring.mul_assoc,
+        Lean.Grind.Semiring.mul_assoc l.P, h.massR]
+    grind [h.right]
+
+variable {α : Type}
+
+/-- The final unpaired vertex carries one extra Z. -/
+def chain (B prop : α → R) (last : R) : List α → R
+  | [] => last
+  | x::xs => B x * prop x * chain B prop last xs
+
+theorem terminal_factor (B prop : α → R) (last Z : R) (xs : List α) :
+    chain B prop (last*Z) xs = chain B prop last xs * Z := by
+  induction xs with
+  | nil => rfl
+  | cons x xs ih => rw [chain, chain, ih]; grind
+
+/-- Insert the extra photon at each internal gap, shifting the factors
+to its left. No insertion can go outside the two terminal sites. -/
+def inserted (B P Q : α → R) (G last : R) : List α → R
+  | [] => 0
+  | x::xs =>
+      B x * (Q x * G * P x) * chain B P last xs +
+      B x * Q x * inserted B P Q G last xs
+
+theorem telescope (B P Q : α → R) (G last : R) (xs : List α)
+    (line : ∀ x ∈ xs, P x - Q x = Q x * G * P x) :
+    chain B P last xs - chain B Q last xs = inserted B P Q G last xs := by
+  induction xs with
+  | nil => simp only [chain, inserted]; grind
+  | cons x xs ih =>
+    rw [chain, chain, inserted, ← line x (by simp),
+        ← ih (fun y hy => line y (by simp [hy]))]
+    grind
+
+/-- The order-h Ward step. W and Δ are lower-order series. The same
+surplus terminal factor multiplies self and vertex cores. -/
+theorem prepared_ward (B : α → R) (p q : α → Line R) (G last W Δ : R)
+    (xs : List α) (valid : ∀ x ∈ xs, Valid (p x) W Δ ∧ Valid (q x) W Δ)
+    (momentum : ∀ x ∈ xs, (q x).D - (p x).D = G) :
+    chain B (dressed W ∘ p) (last*(1+W)) xs -
+    chain B (dressed W ∘ q) (last*(1+W)) xs =
+      inserted B (dressed W ∘ p) (dressed W ∘ q) G last xs * (1+W) := by
+  have line (x) (hx : x ∈ xs) :
+      dressed W (p x) - dressed W (q x) = dressed W (q x)*G*dressed W (p x) := by
+    apply ward_line _ _ ((p x).D-Δ) ((q x).D-Δ)
+    · exact (shifted_inverse _ _ _ (valid x hx).1).1
+    · exact (shifted_inverse _ _ _ (valid x hx).2).2
+    · rw [← momentum x hx]; grind
+  rw [terminal_factor, terminal_factor,
+      ← telescope B (dressed W ∘ p) (dressed W ∘ q) G last xs line]
+  grind
+
 end Ordered
 
 section Projection

@@ -16,3 +16,4 @@ lean -DautoImplicit=false -DwarningAsError=true Audit.lean
 python3 -Bu oracle.py
 python3 -Bu counts.py
 python3 -Bu operators.py
+python3 -Bu prepared.py
