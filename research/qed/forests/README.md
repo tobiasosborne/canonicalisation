@@ -165,3 +165,60 @@ attachment check covers the parent table at $N=4,6$. It checks both
 disjoint insertion inverses for $N=4,\ k=2,3$ and the counts per core.
 These finite tests are distinct from the proofs. A failed assertion or
 interrupted enumeration is no certificate of completion.
+
+## 3. Cancellation before enumeration
+
+**Assume** site $i$ has an original factor $B_i$, a relative self-energy
+factor $s_i$ in the following gap and a relative vertex factor $v_i$.
+The ordered product at that site is $B_i s_i^g v_i^b$ for $g$ selves
+and bit $b$. This convention requires a vertex correction that can be
+placed on the right, as holds for a scalar multiple of the original
+vertex. Different sites can have different noncommuting factors.
+The claim applies after local replacement and any required transport.
+
+**Claim T.** In an associative unital ring, the degree-$d$ slot coefficient is
+
+$$
+T_i(0)=B_i,\qquad
+T_i(d+1)=B_i s_i^d(s_i+v_i).
+$$
+
+For fixed total order $r$, the full disjoint sum is the coefficient of
+the **ordered** product of these series. If $s_i+v_i=0$ at every site,
+every positive-order coefficient is zero.
+
+**⟨1⟩1. Pin down the finite sum.** In [Slots.lean](Slots.lean) cut just
+before the root block, even if the root is wrapped. A tile is a bare token,
+a wrapped token (including the surviving incidence), or one marked self.
+A backwards scan remembers the initial run of selves and assigns it to
+the preceding token. Induction on the tiles and on the slots proves
+`expand_contract` and `contract_expand`. A correctly cut string starts with
+a retained block and thus has initial run zero. Each mark adds exactly two
+positions (`width_expand`). The correspondence between circular edge masks
+and this cut alphabet is §2 ⟨1⟩1–2 and is tested in Python.
+
+> **⟨2⟩1.** At local degree zero there is one option. At degree $d+1$
+> choose $(b,g)=(0,d+1)$ or $(1,d)$ (`option_iff`).
+>
+> **⟨2⟩2.** Choose the first degree from $0,\ldots,r$ and recurse on
+> the remainder. The head determines its unique degree and option,
+> so induction gives coverage with no duplicates (`arrange_iff`,
+> `arrange_nodup`). This is the enumeration behind Claim C.
+
+**⟨1⟩2. Pair signs.** Toggle the first occupied slot between the two
+options in ⟨2⟩1. The occupied positions and degrees are unchanged, so
+this is an involution preserving the core and $r$ (`flip_invariant`).
+Its fixed points have $r=0$ (`flip_fixed_iff`). The number of selves
+changes by one, reversing $(-1)^{\#S}$ (`flip_sign`). This sign belongs
+to the relative **wavefunction** insertions. The loop sign is common.
+
+**⟨1⟩3. Transfer weights.** Sum the two ordered products in ⟨2⟩1 with
+the same tail and distribute (`local_transfer`). Summing the tail at
+each remaining degree yields precisely Cauchy multiplication by induction
+(`transfer`). If $s_i+v_i=0$, a positive local degree has zero coefficient,
+and a positive total degree requires some positive local degree
+(`wave_cancels`). This proves T without matrix commutation. **QED.**
+
+A mixed self-energy gives $s_i+v_i=M_i$ instead. In particular at
+degree two the slot contributes $B_i s_i M_i$. Dropping its wavefunction
+part prematurely changes the mass shift.
