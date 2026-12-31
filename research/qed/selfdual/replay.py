@@ -21,10 +21,15 @@ def reference(last):
     return "".join(rows).encode("ascii")
 
 
+def compare(payload, expected):
+    if payload != expected:
+        raise ValueError("expected the complete canonical coefficient table")
+
+
 def verify(path, last):
     expected = reference(last)
-    if path.read_bytes() != expected or "".join(csv_rows(last)).encode("ascii") != expected:
-        raise ValueError("expected the complete canonical coefficient table")
+    compare(path.read_bytes(), expected)
+    compare("".join(csv_rows(last)).encode("ascii"), expected)
 
 
 def det(a, b):
@@ -72,17 +77,22 @@ class Replay(unittest.TestCase):
 
     def test_corruption(self):
         # Exercise the actual byte verifier with targeted structural and value faults.
-        from unittest.mock import Mock
-        path = Mock()
-        good = reference(5)
+        good = reference(50)
         rows = good.splitlines(keepends=True)
         for bad in (good[:-1], good + rows[-1], good.replace(b"-", b"", 1),
                     good.replace(b"5/1536", b"6/1536"), good.replace(b"1/1920", b"2/3840"),
                     good.replace(b"3,", b"4,", 1), good.replace(b"A_n,B_n", b"B_n,A_n"),
                     b"".join(rows[:-1]), b"".join(rows[:1]+rows[:0:-1])):
-            path.read_bytes.return_value = bad
             with self.assertRaises(ValueError):
-                verify(path, 5)
+                compare(bad, good)
+        # One independent single-byte mutation in each field of every row.
+        for i, row in enumerate(rows[1:], 1):
+            parts = row.split(b",")
+            for j, field in enumerate(parts):
+                mutated = parts.copy()
+                mutated[j] = b"0" + field
+                with self.assertRaises(ValueError):
+                    compare(b"".join(rows[:i]+[b",".join(mutated)]+rows[i+1:]), good)
         with self.assertRaises(ValueError):
             list(coefficients(1))
 
@@ -96,6 +106,14 @@ class Replay(unittest.TestCase):
         self.assertNotEqual(d, 0)
         self.assertEqual(wrong - b, -ct / 3)
         self.assertNotEqual(wrong, b)
+
+    def test_amplitude_convention(self):
+        # π² times the spinor 1PI column in 1807.10697, Table 1.
+        published = [Q(5,192), Q(7,960), Q(2221,403200), Q(317,40320)]
+        phased = [-8*(-1)**n*b for n, _, b in coefficients(5)]
+        self.assertEqual(phased, published)
+        self.assertNotEqual(phased[1], -8 * list(coefficients(3))[-1][2])
+        self.assertNotEqual(phased[1], Q(107, 14400))  # includes the bridge
 
     def test_waves(self):
         for left, right in (
