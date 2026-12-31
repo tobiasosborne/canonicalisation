@@ -6,7 +6,8 @@ from kernel import evaluate, basis, cleared, jet
 from moments import expand, evaluate_moments
 from mixed import reduce_mixed
 from predictions import BLIND, calculate
-from rational import ONE, ZERO
+from rational import F, ONE, ZERO
+from export import arrays
 from reduce import Table, assemble, canonical_b, finish_b
 
 
@@ -23,6 +24,10 @@ def test_bubbles():
                 routes.append(result)
             for tag in ("1","B","spurious"):
                 assert not (routes[0][tag]+routes[1][tag].times(-1))
+            for tag,(p,q) in arrays(routes[1]).items():
+                assert next(x for x in q if x) > 0
+                num = ZERO if p == [0] else F(p)
+                assert not (num+F(q)*routes[1][tag].times(-1))
 
 
 def test_polynomial():

@@ -709,3 +709,28 @@ balanced summation (code at `abcd6c2`). The optimized run took 69.85 user
 CPU seconds and 53,432 KiB maximum RSS. These are exploratory observations
 on a shared host, excluding Lean, with no speedup estimate for other
 inputs. The local script is the separate proof and regression check.
+
+## 9. Exact exchange with other reductions
+
+Run `python3 -B export.py X 2` for JSON or call
+`arrays(integrate("X", 2))` using [export.py](export.py) and
+[reduce.py](reduce.py). For each key `"1"`, `"G"`, `"B"`, the two integer
+arrays encode numerator and denominator in ascending powers of
+$\epsilon$. Zero is `[[0],[1]]`. The first nonzero denominator coefficient
+is positive. The raw coefficient multiplies $b^{2n}$, includes
+$\Gamma(1+\epsilon)^{-L}$, and omits the loop and pairing weights from
+section 1. Assemble $2A+X$ and divide by $128\cdot4^n$ to get the common
+three-loop coefficient of $z^n$. Sector `two` uses the two-loop conventions.
+
+⟨1⟩1. Every denominator in [rational.py](rational.py) is a positive integer
+times a product of primitive linear integer polynomials. Divide the
+numerator by each such factor in descending degree when the quotient is
+integral with zero remainder. Gauss's lemma ensures this detects every
+such factor over the rationals. A failed trial leaves the numerator
+unchanged and retains the factor in the denominator.
+
+⟨1⟩2. The remaining primitive factors have primitive product. Cancel the
+common integer content and fix the denominator sign. Multiplying both
+sides by the original denominator verifies the represented function.
+[test_reduction.py](test_reduction.py) checks this identity on the
+independent bubble sample. QED.
