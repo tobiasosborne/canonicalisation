@@ -1,0 +1,47 @@
+"""Blind bare predictions, normalised per README. No matching inputs."""
+from fractions import Fraction as Q
+
+from reduce import integrate
+from rational import ZERO
+
+
+def project(output):
+    """Coefficients of epsilon^-2, epsilon^-1, 1, zeta(3), with no loop factor."""
+    if output.get("spurious", ZERO):
+        raise ArithmeticError("uncancelled 4^(-epsilon)")
+    gamma = output.get("G", ZERO)
+    master = output.get("B", ZERO)
+    rational = output["1"]+gamma
+    a = rational.series()
+    g = gamma.series()
+    b = master.series()
+    if min(a, default=0) < -2 or min(g, default=0) < -3 or min(b, default=0) < 0:
+        raise ArithmeticError("need higher master expansions")
+    return (a.get(-2,0), a.get(-1,0), a.get(0,0), 8*g.get(-3,0)+7*b.get(0,0))
+
+
+def calculate(n):
+    rows = {sector: project(integrate(sector,n)) for sector in ("A","X")}
+    rows["combined"] = tuple(Q(2*a+x,128*4**n) for a,x in zip(rows["A"],rows["X"]))
+    return rows
+
+
+BLIND = {
+    2: {"A": "112/5 332/15 -281026/405 512",
+        "X": "-32/5 176/15 1885163/1620 -38257/40",
+        "combined": "3/160 7/256 -24203/221184 2703/81920"},
+    3: {"A": "-1664/21 -70688/315 -4169804/1575 2048",
+        "X": "256/21 256/45 65203087/12600 -1451399/336",
+        "combined": "-1/56 -727/13440 -1513777/103219200 -75143/2752512"},
+}
+
+
+if __name__ == "__main__":
+    import sys
+    for degree in map(int, sys.argv[1:] or [2,3]):
+        for key, row in calculate(degree).items():
+            text = " ".join(map(str,row))
+            print(degree, key, text, flush=True)
+            if degree in BLIND and text != BLIND[degree][key]:
+                raise ArithmeticError("changed bare prediction")
+
