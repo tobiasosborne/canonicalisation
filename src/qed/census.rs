@@ -38,6 +38,14 @@ pub struct Census {
 }
 
 impl Census {
+    /// Keep exactly this many closed fermion cycles in the final histogram.
+    /// The selection also applies to [`Self::total`] and [`Self::labelled`].
+    #[must_use]
+    pub fn with_closed_loops(mut self, count: usize) -> Self {
+        self.rows.retain(|sector, _| sector.cycles.len() == count);
+        self
+    }
+
     /// Counts by final closed-loop lengths, bridge status and automorphism order.
     pub fn rows(&self) -> &BTreeMap<Sector, Multiplicity> {
         &self.rows

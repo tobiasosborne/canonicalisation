@@ -29,7 +29,10 @@ def main():
 
     def replay(f, p, loops, kind, cycles, total):
         flags = ["--proper"] if kind == "proper" else []
-        flags += {"all": [], "even": ["--furry"], "none": ["--quenched"]}[cycles]
+        flags += {
+            "all": [], "even": ["--furry"], "none": ["--quenched"],
+            "one": ["--one-cycle"], "one-even": ["--one-cycle", "--furry"],
+        }[cycles]
         data = subprocess.check_output(
             [args.producer, str(f), str(p), str(loops), *flags, "--certify"]
         )
@@ -71,6 +74,30 @@ def main():
     replay(1, 2, 1, "connected", "none", 12)
     replay(1, 1, 3, "proper", "even", 72)
     replay(1, 2, 3, "proper", "all", 600)
+
+    # One cycle is independent of its parity and differs from quenched.
+    odd = replay(0, 1, 1, "proper", "one", 1)
+    check([0, 1, 1, "proper", "one-even", 1], odd, False)
+    check([0, 1, 1, "proper", "none", 1], odd, False)
+    replay(0, 4, 2, "proper", "one-even", 60)
+    replay(0, 4, 3, "proper", "none", 0)
+    full = replay(0, 4, 3, "proper", "even", 744).splitlines()
+    single = [0, 4, 3, "proper", "one-even", 630]
+    chosen = replay(*single).splitlines()
+
+    def keys_of(rows):
+        return sorted(tuple(line.split(b"|")[3:6]) for line in rows)
+
+    if keys_of(chosen) != keys_of(line for line in full if line.split(b"|")[11] == b"8"):
+        raise RuntimeError("single-cycle stream differs from the verified eight-cycle slice")
+    # Replace just one row by a perfectly valid, distinct, two-cycle class.
+    # The same count and all other cuts still pass.
+    double = next(line for line in full if len(line.split(b"|")[11].split()) == 2)
+    substituted = b"\n".join([double, *chosen[1:]]) + b"\n"
+    check([0, 4, 3, "proper", "even", 630], substituted)
+    check(single, substituted, False)
+    print("630 one-cycle classes agree with the 744-row even stream, substitution rejected")
+
     if args.full or args.coverage:
         proper = replay(1, 2, 4, "proper", "all", 10584)
     if args.coverage:

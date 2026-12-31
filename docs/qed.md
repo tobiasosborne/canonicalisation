@@ -13,9 +13,10 @@ which the graph stream is too large to visit.
 
 The [planned photon scattering calculation](qed-programme.md) will need
 exactly **one** closed electron loop in its first sector. Here
-`--quenched` keeps **zero**. For small diagram checks, select
-`diagram.cycles.len() == 1` or read the rows with `closed_loops = 1`
-from `qed_counts loops`.
+`--quenched` keeps **zero**. Use `--one-cycle` for exactly one closed
+fermion cycle. In Rust, select `diagram.cycles.len() == 1` in a stream
+or `census.with_closed_loops(1)` on the final histogram. The separate
+`qed_counts loops` reports these rows as `closed_loops = 1`.
 
 ```sh
 cargo build --locked --release --example qed --example qed_counts
@@ -64,6 +65,9 @@ $k=L+f-1$ internal photons and $n=2k+p$ vertices.
   closed fermion loop. Count the vertices carrying external photons too.
   `Cycles::None` or `--quenched` excludes all closed fermion loops.
   Either choice can be combined with `--proper`.
+- `--one-cycle` selects on the final lengths after generation. It can
+  be combined with `--proper` and `--furry`. Combining it with
+  `--quenched` is an error. The loop order $L$ still counts both species.
 - With a fixed order of the external fermions, a permutation $\pi$ joining
   sources to sinks and $c$ closed fermion loops give the relative sign
   $\operatorname{sgn}(\pi)(-1)^c$. A relabelling of whole interaction
@@ -217,9 +221,18 @@ target/release/examples/qed 1 2 4 --proper --certify >target/qed-4.cert
 lean/.lake/build/bin/canon-qed-check 1 2 4 proper all 10584 <target/qed-4.cert
 target/release/examples/qed 2 0 5 --certify >target/qed-5.cert
 lean/.lake/build/bin/canon-qed-check 2 0 5 connected all 1162266 <target/qed-5.cert
+target/release/examples/qed 0 4 3 --proper --furry --one-cycle --certify >target/qed-one.cert
+lean/.lake/build/bin/canon-qed-check 0 4 3 proper one-even 630 <target/qed-one.cert
 ```
 
-The cuts are `connected|proper` and `all|even|none`. A record is one line
+The cuts are `connected|proper` and `all|even|none|one|one-even`. The last
+two require a single cycle, with `one-even` also testing even length.
+The [replay test](../tests/qed_replay.py) compares the 630 canonical keys
+above with the eight-cycle slice of the 744 proper even classes. Replacing
+one record with a distinct valid two-cycle class passes `even` at the
+same count and fails `one-even`.
+
+A record is one line
 of twelve fields separated by `|`. Each field is a space-separated list of
 decimal natural numbers. Leave a field empty for the empty list.
 

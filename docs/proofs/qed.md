@@ -320,6 +320,15 @@ succeeds (`sound` and `accepts` in
 `QEDGraph.complete` to exchange equality of keys and isomorphism of inputs.
 `QEDReplay.accepted` specialises this to the actual test.
 
+> **⟨2⟩1. Require one closed cycle.** By `Rule.one_iff`, the cut accepts
+> precisely a singleton list $[k]$, with $k$ even when requested. An empty
+> list passes the quenched test and fails this one. The list used by
+> ⟨1⟩1 is sorted from the decoded graph. Sorting permutes the entries,
+> and a permutation of $[k]$ is $[k]$. Thus the graph itself has this
+> cycle list. Conversely that list passes with the requested parity.
+> This predicate is constant on every final histogram row by M ⟨1⟩1.
+> QED by `QEDReplay.accepted_one` and ⟨1⟩2.
+
 **⟨1⟩3. Compare the final number of keys with the caller's
 expected count.** If a list of that length covers all admissible keys, an
 absent key could be prepended to the distinct accepted keys, producing a
