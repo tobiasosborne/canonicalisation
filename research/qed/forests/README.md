@@ -17,7 +17,7 @@ the disjoint sum. The two-loop on-shell mass constant is an input.
 | Which forests, with which multiplicities? | §§1–2 | [Coverage](Coverage.lean), [Slots](Slots.lean) |
 | What cancels before evaluating the core? | §§3–5 | [Slots](Slots.lean), [Ward](Ward.lean), [Mass](Mass.lean) |
 | When can a marked representative be reused? | §6 | [Transport](Transport.lean) |
-| What extends to all orders? | §§7–8 | [Contraction](Contraction.lean), [Ward](Ward.lean) |
+| What extends to all orders? | §§7–9 | [Contraction](Contraction.lean), [Ward](Ward.lean) |
 
 Run [check.sh](check.sh) with Bash from any directory. It uses Python 3
 and the repository's pinned Lean 4 toolchain. Each proof imports only
@@ -293,7 +293,7 @@ For the pole and residue conditions see
 [Duhr et al., §4.4](https://arxiv.org/pdf/2408.05154#page=22).
 The compatibility of the Ward identities with graph renormalisation and
 $Z_1=Z_2$ is established in a Hopf-algebra formulation by
-[van Suijlekom, §§4–6](https://arxiv.org/pdf/hep-th/0602126#page=8).
+[van Suijlekom, §§4–5](https://arxiv.org/pdf/hep-th/0602126#page=8).
 We check the actual insertions needed here. These references do not
 supply Lean proofs of the analytic hypotheses.
 
@@ -581,21 +581,88 @@ It compares each open polynomial through $h=4$ with explicit pairings,
 subintervals and compatible families. For $N=4,k=3$ the closed polynomial
 $7560+14400y+11136y^2+3216y^3$ agrees with all 36,312 explicit forests.
 
-**Conditional all-order operator corollary.** Replace the counting
-weights by the *sums of projected open roots* at each site, including
-their descendants. This requires the §4 hypotheses at every order,
-which we verified algebraically only through two. Write $W=Z_2-1$,
-$M=(m_0-m)P$, and let $S,V$ now denote relative operators in this
-slot. The inverse term and the Ward identity give
-$S=-W+(1+W)M$, $V=W$. In the formal series ring, $1-S=(1+V)(1-M)$.
-Consequently $(1-S)^{-1}(1+V)=(1-M)^{-1}$ by associativity
-(`all_orders` in [Ward.lean](Ward.lean)). This is the ordered sequence
-of self insertions followed by the relative scalar vertex correction.
-The full site is the original vertex times the shifted propagator.
-One cannot substitute a polynomial in the mere counts of the open
-shapes for the projected open operators.
+## 8. The extra vertex gives a Ward induction
 
-## 8. What computation disappears?
+**Claim I.** Assume §4's regulated QED rules and the same pole,
+residue and Thomson projections at each order. In this sector the
+*prepared* open self-energy and vertex sums have a common extra factor
+$Z_2$. Their finite Ward difference then determines equal local vertex
+and wavefunction coefficients at the next order. The closed circle
+retains only the mass substitution. No higher-order equality of the
+two local coefficients is needed as an independent premise.
+
+**⟨1⟩1. Induct on the chord order $h\ge1$.** Suppose all orders less
+than $h$ have been projected. Write $Z=1+W$ for their field series and
+$\Delta$ for their bare mass shift. Start with $Z=1$, $\Delta=0$.
+In a prepared root of order $h$, A leaves a bare core of order $j\ge1$.
+Consequently only orders through $h-j<h$ can occur on its sites.
+All subsequent equalities for that core hold in the series ring modulo
+$a^{h-j+1}$. These finite series have geometric inverses whenever the
+constant term is one.
+
+**⟨1⟩2. Sum the children.** Use the sums of projected open roots, with
+their descendants, as the relative local operators $S,V$. This step
+uses the ordered reattachment in A and linearity in each local input.
+The quadratic term of §4 and the induction hypothesis give
+
+$$
+M=\Delta P,\qquad S=-W+(1+W)M,\qquad V=W.
+$$
+
+> **⟨2⟩1.** Thus $1-S=(1+V)(1-M)$. Pair each outgoing line with the
+> preceding vertex correction, which is central relative to the original
+> vertex. Summing the sequence of self insertions gives
+>
+> $$
+> P(1-S)^{-1}(1+V)=P(1-M)^{-1}=(D-\Delta)^{-1}.
+> $$
+>
+> The ring equalities are `all_orders` and `shifted_inverse` in
+> [Ward.lean](Ward.lean). The ordered factors are retained.
+>
+> **⟨2⟩2.** An open core has one fewer line than vertices. Its final
+> vertex is left with $Z$ (`terminal_factor`). A circle has no such
+> leftover. The extra factor is independent of the number of internal
+> insertions in the bare core.
+
+**⟨1⟩3. Insert the external photon.** On each shifted line the inverse
+difference is still $G$, since $\Delta$ is independent of the external
+momentum. Subtract the shifted open chain by telescoping over all its
+internal gaps (`telescope`, `prepared_ward`). The result is the sum of
+photon insertions on the mass-shifted chain times the same final $Z$.
+By A ⟨1⟩1, deleting the free photon of a bare vertex core is inverse to
+choosing such a gap of a bare self-energy core. Applying ⟨1⟩2 to the
+vertex core includes the corrections on that photon itself. Thus the
+two sides contain precisely the respective prepared sums, including
+the terms where the free photon belongs to a child.
+
+**⟨1⟩4. Project at order $h$.** Sum ⟨1⟩3 in the same routings and
+take the order-$h$ part after restoring each $a^j$. The zero-transfer
+projection identifies the vertex correction with minus the self-energy
+slope as in W. Hence `on_shell` gives $v_h=w_h$. The constant insertion
+$c_h^{\rm loc}$ fixes the next mass coefficient uniquely by
+
+$$
+\Delta_h=c_h^{\rm loc}-\sum_{i=1}^{h-1} w_i\Delta_{h-i}.
+$$
+
+This extends the inductive data. For an open line the prepared sum is
+$Z$ times the bare open sum at $m+\Delta$ order by order. For the circle
+⟨1⟩2 leaves just the bare sum at $m+\Delta$. **QED.**
+
+[prepared.py](prepared.py) checks this induction in an independent
+integer matrix model. It projects each open forest separately using
+an explicit product derivative for the slope. At each order it compares
+both the finite difference and the zero-transfer derivative with the
+vertex sum. It also recomputes both open sums from undecorated cores
+with shifted propagators and one extra $Z$. The test covers 2, 16, 214
+and 3,448 open forests at orders one through four. These matrices test
+the algebra and multiplicity. The embedding bijection and order induction
+above are paper arguments using Lean's cut, transport and ring lemmas.
+The analytic limits, linearity of the physical projector and identification
+of the Feynman rules with these operations remain hypotheses.
+
+## 9. What computation disappears?
 
 For $k=2$ the nonempty column follows from §2. The mass-placement
 column counts the surviving one-loop insertion on each two-loop core,

@@ -84,8 +84,8 @@ def compatible(a, b):
     return j < k or l < i or i <= k <= l <= j or k <= i <= j <= l
 
 
-def explicit_root(h, free):
-    result = Counter()
+def lines(h, free):
+    """Emit a bare matching and every compatible proper forest on it."""
     sites = range(2*h+free)
     for skip in sites if free else (None,):
         for pairs in pairings(tuple(i for i in sites if i != skip)):
@@ -96,8 +96,11 @@ def explicit_root(h, free):
             for r in range(len(candidates)+1):
                 for family in combinations(candidates, r):
                     if all(compatible(a, b) for a, b in combinations(family, 2)):
-                        result[r+1] += 1
-    return result
+                        yield pairs, family
+
+
+def explicit_root(h, free):
+    return Counter(1+len(family) for _, family in lines(h, free))
 
 
 def avoided(n):
