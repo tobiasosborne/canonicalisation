@@ -77,3 +77,13 @@ Eqs. (3.1)–(3.3)](https://arxiv.org/pdf/hep-ph/0609280#page=8).
 The two methods share the physical master conventions and mathematical
 IBP identities. Agreement checks the scalar integration step conditional
 on the input and those identities.
+
+[Masters.lean](Masters.lean) checks the general IBP eliminations,
+the symmetry generators and signed transport, the Schwinger determinant
+and its two insertion polynomials, photon descent and the soundness of
+weighted row replay over a field. Its hypotheses `IBP` and `Routing`
+separate analytic and change-of-variables obligations. The field can
+contain the dimensional regulator. The Python runs are separate
+implementations. The Lean theorems do not assert that the Python
+interpreter, JSON parsing, master evaluations or analytic continuation
+are correct.
