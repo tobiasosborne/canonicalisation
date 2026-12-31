@@ -26,8 +26,21 @@ private def parse (line : String) : Option Row := do
   let incoming :: next :: photon :: fields ← (line.splitOn "|").mapM field | none
   return ⟨⟨incoming, next, photon⟩, fields⟩
 
+private def marked (input : String) : IO UInt32 := do
+  let some ⟨g, [edges]⟩ := parse input | throw (IO.userError "expected incoming|next|photon|edges")
+  let some m := parseEdges edges | throw (IO.userError "malformed edge triples")
+  let stream ← IO.getStdin
+  let line ← stream.getLine
+  let some fields := (line.trimAsciiEnd.toString.splitOn "|").mapM field
+    | throw (IO.userError "malformed marked claim")
+  unless (← stream.getLine).isEmpty && checkMark g m fields do
+    throw (IO.userError "expected one correct marked claim")
+  IO.println "verified marked QED class"
+  return 0
+
 def main (args : List String) : IO UInt32 := do
   try
+    if let ["--mark", input] := args then return ← marked input
     let some (p, expected) := arguments args | throw (IO.userError usage)
     let stream ← IO.getStdin
     let mut seen : Seen := ∅

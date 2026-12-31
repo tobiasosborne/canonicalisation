@@ -469,6 +469,15 @@ theorem Edge.code_lt (e f : Edge) : e.code < f.code ↔
     | .photon .., .fermion .. => False := by
   cases e <;> cases f <;> simp [Edge.code, List.cons_lt_cons_iff]
 
+/-- It is equivalent to test duplicates before transport or after
+transport and sorting, provided each submitted edge was checked. -/
+theorem validate_mark (d : Valid g) (f : Iso s g h) :
+    Marking g m ↔ (∀ e ∈ m, Internal g e) ∧ (sorted (move m s)).Nodup := by
+  rw [(sorted_perm _).nodup_iff]
+  exact ⟨fun a => ⟨a.2, (marking_move d f a).1⟩, fun ⟨edges, nd⟩ =>
+    ⟨List.Pairwise.of_map (push s) (S := (· ≠ ·))
+      (fun _ _ ne eq => ne (congrArg (push s) eq)) nd, edges⟩⟩
+
 /-- Initial sorting and the renormalisation of photon ends do not change
 the comparison made at a representative symmetry. -/
 theorem scan_label (ok : canonicalise g = some p) (a : Iso s p.graph p.graph) :
@@ -554,6 +563,28 @@ theorem witness_scan (ok : canonicalise g = some p) (m : List Edge) :
     congr 1
     funext a b
     simp only [minOn, ← List.not_lt, ite_not]
+
+/-- Checking a proposed least label and map needs only a global lower
+bound, attainment, and strict inequality at each earlier candidate. -/
+theorem first_hit_iff (ok : canonicalise g = some p) (m : List Edge)
+    (s : List Nat) (z : List (List Nat)) :
+    s = witness p m ∧ z = label m (witness p m) ↔
+      ∃ i, ∃ hi : i < (transports p).length,
+        (transports p)[i] = s ∧ label m s = z ∧
+        (∀ j, ∀ hj : j < (transports p).length, z ≤ label m (transports p)[j]) ∧
+        ∀ j, ∀ hj : j < i, z < label m (transports p)[j] := by
+  have ne := List.ne_nil_of_mem ((transports_exact ok).mem _ |>.mpr (transport ok))
+  rw [witness, List.minOn?_eq_some_minOn ne, Option.getD_some]
+  constructor
+  · rintro ⟨rfl, rfl⟩
+    refine ⟨_, List.minIdxOn_lt_length (f := label m) ne, List.getElem_minIdxOn ne, rfl,
+      fun _ _ => List.apply_minOn_le_of_mem (List.getElem_mem ..), ?_⟩
+    exact fun _ hj => List.apply_minOn_lt_apply_getElem_of_lt_minIdxOn ne hj
+  · rintro ⟨i, hi, rfl, rfl, bound, earlier⟩
+    have e := (List.minIdxOn_eq_iff (f := label m) ne).mpr ⟨hi, bound, earlier⟩
+    subst i
+    rw [List.getElem_minIdxOn]
+    exact ⟨rfl, rfl⟩
 
 /-- The retained root values in canonical coordinates, in scan order. -/
 def retained (p : Canonical) (m : List Edge) := (stabiliser p m).map (root p.image)

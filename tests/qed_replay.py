@@ -5,6 +5,80 @@ import subprocess
 from pathlib import Path
 
 
+def marks(producer, checker):
+    """The input is a separate argument, never read back from the answer."""
+    def check(problem, claim, valid):
+        result = subprocess.run(
+            [checker, "--mark", problem], input=claim, capture_output=True, check=False
+        )
+        if valid:
+            if result.returncode or result.stdout != b"verified marked QED class\n":
+                raise RuntimeError((problem, claim, result))
+        elif result.returncode != 1 or not result.stderr.startswith(b"canon-qed-check:"):
+            raise RuntimeError(("expected marked rejection", problem, claim, result))
+
+    def solve(problem):
+        claim = subprocess.check_output([producer, "--mark", problem])
+        check(problem, claim, True)
+        return claim
+
+    base = "|1 2 3 0|2 3 0 1|"
+    problem = base + "1 1 3"
+    claim = solve(problem)
+    expected = b"|1 2 3 0|2 3 0 1|0 1 2 3|0 1 2 3|4 3 1 1|||4|1 0 2|1 2 3 0|0 2|2 1\n"
+    if claim != expected:
+        raise RuntimeError("marked certificate differs from the four-vertex calculation")
+
+    def change(**edits):
+        fields = claim.rstrip(b"\n").split(b"|")
+        for index, value in edits.items():
+            fields[int(index[1:])] = value
+        check(problem, b"|".join(fields) + b"\n", False)
+
+    change(f3=b"1 2 3 0")  # later unmarked tie
+    change(f5=b"4 3 0 1")  # Wick minus removed
+    change(f9=b"1 0 1")  # unattained
+    change(f9=b"1 1 3", f10=b"0 1 2 3")  # attained but not least
+    change(f9=b"1 2 0")  # reversed representative photon
+    change(f10=b"0 1 2 3")  # graph map outside the marked coset
+    change(f10=b"3 0 1 2")  # later minimiser
+    change(f10=b"3 0 1 2", f5=b"4 3 0 1", f12=b"2 0")
+    change(f11=b"0", f12=b"4 1")  # consistent quotient by a proper subgroup
+    change(f11=b"2 0")
+    change(f11=b"0 1")
+    change(f12=b"1 1")
+    change(f12=b"2 0")  # different coefficient
+    for bad in [claim + claim, claim + b"\n", b"", claim[:-4], b"bad\n"]:
+        check(problem, bad, False)
+    # A different valid graph of the same size, with the same marked photon.
+    check("|1 0 3 2|2 3 0 1|1 1 3", claim, False)
+    check("|3 0 1 2|2 3 0 1|1 1 3", claim, False)  # isomorphic, differently numbered
+    check(base + "1 0 2", claim, False)
+    mixed = solve(base + "1 1 3 0 3 0")
+    check(base + "0 3 0 1 1 3", mixed, True)
+    for invalid in [
+        base + "1 3 1", base + "0 1 0", base + "1 1 3 1 1 3", base + "2 1 3",
+        base + "1 1", base + "1 1 4", "0|1 2|1 0|0 1 2", "|0|1|1 0 1",
+        "|0 1|2 3|", base + "1  1 3",
+    ]:
+        check(invalid, claim, False)
+        result = subprocess.run([producer, "--mark", invalid], capture_output=True, check=False)
+        if result.returncode == 0 or result.stdout:
+            raise RuntimeError(("producer accepted invalid mark", invalid, result))
+
+    # Mixed species, a setwise interchange, a noncanonical input, a tadpole,
+    # parallel arrows in both directions, a nonabelian group and pinned legs.
+    for other in [
+        base, base + "1 0 2 1 1 3",
+        "|2 3 1 0|2 3 0 1|0 3 0", "|0|1|0 0 0",
+        "|1 0|1 0|0 1 0", "|1 0|1 0|0 0 1 0 1 0 1 0 1",
+        "|1 2 0 5 3 4|3 4 5 0 1 2|1 1 4 1 0 3", "0|1 2|1 0|0 0 1",
+        "0 1|3 2|1 0|1 0 1",
+    ]:
+        solve(other)
+    print("QED marked input, key, witness, roots, multiplicity and signs passed")
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("producer", type=Path)
@@ -15,6 +89,7 @@ def main():
         help="also replay all 63,540 connected rows and compare both 1PI slices",
     )
     args = parser.parse_args()
+    marks(args.producer, args.checker)
 
     def check(spec, data, valid=True):
         result = subprocess.run(

@@ -1,5 +1,5 @@
 import Canon.QEDBatch
-import Canon.QEDGraphBridge
+import Canon.QEDGraphMark
 
 /-!
 # Replay against a specified process
@@ -86,5 +86,103 @@ theorem accepted_one {f p l : Nat} {proper b : Bool} {t : Seen} {rs : List Row}
   have perm : r.input.cycles.mergeSort.Perm r.input.cycles := List.mergeSort_perm ..
   rw [eq] at perm
   exact ⟨k, List.perm_singleton.mp perm.symm, parity⟩
+
+/-! ## One marked claim against separate input tables and edges -/
+
+def parseEdges : List Nat → Option (List Mark.Edge)
+  | [] => some []
+  | 0 :: a :: b :: rest => (parseEdges rest).map (.fermion a b :: ·)
+  | 1 :: a :: b :: rest => (parseEdges rest).map (.photon a b :: ·)
+  | _ => none
+
+theorem parseEdges_code (m : List Mark.Edge) :
+    parseEdges (m.flatMap Mark.Edge.code) = some m := by
+  induction m with
+  | nil => rfl
+  | cons e m ih => cases e <;> simp [Mark.Edge.code, parseEdges, ih]
+
+/-- The nine unmarked answer fields followed by the sorted representative
+edges, marked witness, retained roots and [multiplicity, positive sign]. -/
+def markDetails (c : QEDGraph.Canonical) (info : QEDGraph.Class) (m : List Mark.Edge) :=
+  details c info ++ [(Mark.key c m).2.flatMap Mark.Edge.code,
+    Mark.witness c m, Mark.retained c m, [Mark.multiplicity c m, 1]]
+
+def checkMark (g : Graph) (m : List Mark.Edge) (fields : List (List Nat)) : Bool :=
+  match canonicalise g with
+  | none => false
+  | some c => decide (Mark.Marking g m) && decide (fields = markDetails c (classify g) m)
+
+theorem checkMark_iff {g : Graph} {m : List Mark.Edge} {fields : List (List Nat)} :
+    checkMark g m fields = true ↔ ∃ c, canonicalise g = some c ∧
+      Mark.Marking g m ∧ fields = markDetails c (classify g) m := by
+  cases h : canonicalise g <;> simp [checkMark, h]
+
+/-- Every part of the accepted answer refers to these input tables and
+this mark. The key comparison also applies to a second, separately solved input. -/
+structure VerifiedMark (g : Graph) (m : List Mark.Edge) (fields : List (List Nat))
+    (c : QEDGraph.Canonical) : Prop where
+  solved : canonicalise g = some c
+  diagram : Diagram g
+  valid : Mark.Marking g m
+  claim : fields = markDetails c (classify g) m
+  reached : Mark.Carries (Mark.witness c m) g m (Mark.key c m).1 (Mark.key c m).2
+  least : ∀ s, Iso s g c.graph → Mark.label m (Mark.witness c m) ≤ Mark.label m s
+  complete : ∀ {h n q}, canonicalise h = some q → Mark.Marking h n →
+    (Mark.key c m = Mark.key q n ↔ ∃ s, Mark.Carries s g m h n)
+  distinct : (Mark.stabiliser c m).Nodup
+  members : ∀ s, s ∈ Mark.stabiliser c m ↔ Mark.Carries s g m g m
+  identity : List.range g.size ∈ Mark.stabiliser c m
+  inverse : ∀ s ∈ Mark.stabiliser c m, QEDGraph.inverse s ∈ Mark.stabiliser c m
+  product : ∀ s ∈ Mark.stabiliser c m, ∀ t ∈ Mark.stabiliser c m, compose s t ∈ Mark.stabiliser c m
+  ordered : (Mark.retained c m).Pairwise (· < ·)
+  roots : ∀ s, Iso s g g → (Mark.root c.image s ∈ Mark.retained c m ↔ Mark.Carries s g m g m)
+  transports : ∀ s, Mark.Carries s g m (Mark.key c m).1 (Mark.key c m).2 ↔
+    ∃ u ∈ Mark.stabiliser c m, compose u (Mark.witness c m) = s
+  mass : Mark.multiplicity c m * (Mark.retained c m).length = c.order
+  count : Mark.multiplicity c m = (Mark.placements c m).length
+  class_eq : classify c.graph = classify g
+  character : ∀ bit, (∃ s, Mark.Carries s g m c.graph (Mark.key c m).2 ∧
+    ((classify g).negative ^^ (classify c.graph).negative) = bit) ↔ Sign.positive.allows bit = true
+
+theorem accepted_mark {g : Graph} {m : List Mark.Edge} {fields : List (List Nat)}
+    (ok : checkMark g m fields = true) : ∃ c, VerifiedMark g m fields c := by
+  obtain ⟨c, solved, valid, claim⟩ := checkMark_iff.mp ok
+  have d := (canonicalise_eq solved).1
+  have reached := (Mark.key_valid solved valid).2
+  obtain ⟨nd, mem⟩ := Mark.stabiliser_exact solved m
+  obtain ⟨id, inv, prod⟩ := Mark.stabiliser_group solved valid
+  obtain ⟨ordered, len, roots⟩ := Mark.retained_spec solved m
+  obtain ⟨_, mass, count⟩ := Mark.multiplicity_exact solved valid
+  refine ⟨c, solved, d, valid, claim, reached, (Mark.witness_spec solved m).2,
+    fun other b => Mark.marked_complete solved other valid b, nd, mem, id, inv, prod,
+    ordered, roots, Mark.transport_coset solved valid reached, ?_, count,
+    classify_canonical solved, Mark.scalar_action d reached⟩
+  rw [count, len, mass]
+
+/-- Reusing the *same* claim on another caller input forces literal equality
+of the vertex tables and equality of the original marks as sets. -/
+theorem mark_bound {g h : Graph} {m n : List Mark.Edge} {fields : List (List Nat)}
+    (a : checkMark g m fields = true) (b : checkMark h n fields = true) :
+    g = h ∧ m.Perm n := by
+  obtain ⟨c, x⟩ := accepted_mark a
+  obtain ⟨q, y⟩ := accepted_mark b
+  have eq := x.claim.symm.trans y.claim
+  simp only [markDetails, details, List.cons_append, List.nil_append, List.cons.injEq] at eq
+  obtain ⟨inc, next, photon, _, _, _, _, _, _, sets, maps, _⟩ := eq
+  have graphs : c.graph = q.graph := by
+    cases hc : c.graph
+    cases hq : q.graph
+    rw [hc, hq] at inc next photon
+    exact Graph.mk.injEq .. ▸ ⟨inc, next, photon⟩
+  have left := (Mark.witness_spec x.solved m).1
+  have right := (Mark.witness_spec y.solved n).1
+  rw [← graphs, ← maps] at right
+  refine ⟨left.symm.unique (left.diagram x.diagram).lengths right.symm, ?_⟩
+  have same := congrArg parseEdges sets
+  rw [parseEdges_code, parseEdges_code] at same
+  have e := x.reached.2.trans ((Option.some.inj same) ▸ y.reached.2.symm)
+  rw [← maps] at e
+  have back := e.map (Mark.push (inverse (Mark.witness c m)))
+  exact (Mark.move_back left x.valid) ▸ (Mark.move_back right y.valid) ▸ back
 
 end Canon.QEDReplay
