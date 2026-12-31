@@ -20,12 +20,14 @@ $K$ is a group acting on objects from the right, so $x\cdot(gh)=(x\cdot g)\cdot 
 $P=\langle S\rangle$ is the *allowed* group. Write
 $P_x=\{g\in P: x\cdot g=x\}$ for the input stabiliser. The sign is a map
 $\chi$ from $K$ to bits with $\chi(gh)=\chi(g)\oplus\chi(h)$. The action on
-objects need not be faithful.
+objects need not be faithful. A finite list of generators can generate an
+infinite group. Each numerical order below assumes a finite group of the
+stated size, or derives its size from a chain or listing.
 
 For a signed word, $g=(p,q,e)$ acts by $y_i=q(x_{p(i)})$ and $\chi(g)=e$.
 Positions pull back and labels push forward, so $gh$ has tables
 $i\mapsto p_g(p_h(i))$ and $j\mapsto q_h(q_g(j))$
-(`Embedding.validWordAction`, `Embedding.decode_step`).
+(`Embedding.validWordAction`, `Embedding.decode_step`, `Embedding.step_mul`).
 For flags, vertices and open networks every table is a pushforward.
 
 A **proposal** (`Proposal`) for $x$ is an image $c$, a sign $s$, a transport
@@ -65,13 +67,16 @@ subgroup.
 
 **⟨1⟩1. A1** (`Skeleton.bitorsor`, `Skeleton.order`).
 
-> **⟨2⟩1.** If $x\cdot g=c$, then $x\cdot gt^{-1}=c\cdot t^{-1}=x$ and
-> $gt^{-1}\in P$. Conversely $x\cdot(gt^{-1})t=x\cdot t=c$.
+> **⟨2⟩1.** Since $t\in P$, the elements $g$, $gt^{-1}$ and $t^{-1}g$
+> either all belong to $P$ or all lie outside it. Within $P$, if $x\cdot g=c$,
+> then $x\cdot gt^{-1}=c\cdot t^{-1}=x$. Conversely, if $gt^{-1}$ fixes $x$,
+> then $x\cdot(gt^{-1})t=x\cdot t=c$.
 >
 > **⟨2⟩2.** Likewise $c\cdot t^{-1}g=x\cdot g$, which equals $c$ iff
 > $t^{-1}g$ fixes $c$.
 >
-> **⟨2⟩3.** $k\mapsto kt$ is injective, since $(kt)t^{-1}=k$. QED.
+> **⟨2⟩3.** The bijection $k\mapsto kt$ has inverse $g\mapsto gt^{-1}$.
+> `Skeleton.order` counts the transports given a finite listing of $P_x$. QED.
 
 **The order of the factors matters.** Elements of $P_x$ act on the input, so
 they stand to the left of $t$. The product $tk$ is a transport for
@@ -143,7 +148,8 @@ transports in C. No comparison of words is made during a query. QED.
 
 **⟨1⟩3. B3** (`Witnessed.sift_sound`, `Witnessed.misses_iff`). Acceptance and
 A2 give a transport. If $k\in P_x\setminus\langle U\rangle$, then $kt$ is a
-transport and its residue $k$ is rejected. If no such $k$ exists, B2 applies. QED.
+transport and its residue $k$ is rejected. If no such $k$ exists, then
+$\langle U\rangle=P_x$ by W. Apply B1 and A1, which allow a nonminimal $c$. QED.
 
 **A negative answer is therefore conclusive only for a full stabiliser.**
 With `OrderEvidence::LowerBound` the caller must read `false` as "outside
@@ -175,6 +181,11 @@ position is moved by a pullback iff it is moved by the pushforward, so the
 support can be read from the supplied table (`Support.position_active_iff`,
 `Support.fixes_outside`).
 
+Rust restricts the **residue** $gt^{-1}$ for coset membership. The transport
+itself can move points fixed by every displayed fixer. With no generators
+Rust skips compression and checks the full residue for identity. Lean uses
+the active points as a base and sifts full maps (`Support.build_exact`).
+
 **Errors and refusals.** A malformed table is an error. A well-formed map
 outside the coset returns `Ok(false)`. The open and QED versions return
 `false` in both cases.
@@ -198,8 +209,9 @@ guard that holds.
 3. **Cosets.** Otherwise call the [general search](coset-search.md) on the
    original action.
 
-**Assume** a valid action and a total order on words. For the third branch
-assume that every answer returned by the fallback satisfies C.
+**Assume** a valid action, a total order on words and a correct finite group
+order for the fixed branch. For the third branch assume that every answer
+returned by the fallback satisfies C.
 
 **Prove** every returned proposal satisfies C. By A5 it then agrees with the
 general answer in everything except the choice of $t$ and $U$.
@@ -269,7 +281,7 @@ caller's generators, up to the image budget $b$.
 - **D1** At scope `witnesses` it accepts iff the action is valid and W holds.
 - **D2** At scope `complete b` it accepts iff the action is valid, C holds and
   $|x\cdot P|\le b$.
-- **D3** It is inconclusive iff the action is valid, W holds and
+- **D3** At scope `complete b` it is inconclusive iff the action is valid, W holds and
   $|x\cdot P|>b$. A budget of $|x\cdot P|$ settles such a check, and a larger
   budget never changes a settled verdict.
 - **D4** One proposal is accepted for at most one input word.
@@ -342,7 +354,10 @@ accepted, 1 means rejected or malformed, and 2 means inconclusive. The
 theorems concern typed inputs. Parsing, printing, file access and compiled
 code are outside them.
 
-`Word::check` in Rust runs the same tests in the same order. The theorems do
+Both checkers settle witnesses before testing orbit capacity. Lean builds
+both chains before testing witnesses. Rust checks the maps and sign before
+building a separate subgroup chain, using the caller's support for both.
+Each can reuse the first chain for equal generator lists. The theorems do
 not apply to the Rust source. The [tests](../../tests/answer_transports.rs)
 compare it with enumeration on small actions, and
 [answer_replay.py](../../tests/answer_replay.py) compares Rust proposals with
@@ -350,9 +365,12 @@ the Lean verdicts and with a separate enumeration in Python.
 
 ## E. The other conventions
 
-Each specialist supplies its own objects, group and order. Part A needs only
-a right action, so A1 to A4 apply to all of them once the producer's
-completeness is granted. **The strongest check differs.**
+Each specialist supplies its own objects, group and order. A1 applies to
+each right action given one allowed transport. A2 counts the displayed
+transports under W. Apply A3 and A4 separately to each sign
+character with the stated hypotheses. For open coefficients, prescribe the
+leg permutation first. Curvature coordinates need a separate linear argument.
+**The strongest check differs.**
 
 | Convention | Objects and allowed group | $\chi$ | Best check in Rust | Replay in Lean |
 |---|---|---|---|---|
@@ -361,7 +379,7 @@ completeness is granted. **The strongest check differs.**
 | `Sparse` | Coloured graphs, all vertex permutations | Trivial | Witnesses | `canon-sparse-check` for a tensor term, lower bound |
 | `SparseCoverage` | The same | Trivial | Witnesses | `canon-sparse-cover-check`, complete |
 | `Quartic` | Closed slot matchings, $S_4\wr S_n$ | Several | None | `canon-glued-check`, complete |
-| `Qed` | Directed diagrams, vertex permutations with fixed external names | Trivial | Complete, sharing the traversal | `canon-qed-check` recomputes each record of an enumeration |
+| `Qed` | Directed diagrams, vertex permutations with fixed external names | Trivial | Complete, sharing the traversal | `canon-qed-check` on an enumeration or `--mark` on a marked claim |
 
 **⟨1⟩1. Open networks.** An element is a tuple of occurrence, port and leg
 permutations and a sign, with all tables pushed forward. The transports form
@@ -397,17 +415,22 @@ also certifies a lower bound only (`Sparse.Count.checked_bound`).
 The search tree is replayed only by the separate Lean checker. Acceptance
 there gives a canonical representative, all isomorphisms to it and the exact
 automorphism group and order (`Sparse.Coverage.Verified.canonical`,
-`Verified.transports`, `Verified.full`, `Verified.order`,
-[proof](sparse-coverage.md)). The Rust view stays at `LowerBound` after such
-a run, because nothing carries the verdict back.
+`Sparse.Coverage.Verified.transports`, `Sparse.Coverage.Verified.full`,
+`Sparse.Coverage.Verified.order`,
+[proof](sparse-coverage.md)). No verdict travels back to Rust.
+`Coverage::canon` still reports `Produced` for the order and
+`Coverage::check_witnesses` reports `LowerBound`.
 
 **⟨1⟩4. Quartic gluings.** The view describes the group that forgets the
 cut. Its coefficient has two sign readings, a symmetry factor and rational
 coordinates. An accepted `glued-v1` claim fixes the input, representative,
 orders and signs of the *unmarked* matching (`Glued.check_sound`,
-`Glued.Verified.uniqueInput`, `uniqueRep`, `uniqueOrders`, `uniqueSigns`,
-`literal`). Signs that keep the cut depend on where the transport puts it,
-which is why the common view omits them. They remain on
+`Glued.Verified.uniqueInput`, `Glued.Verified.uniqueRep`,
+`Glued.Verified.uniqueOrders`, `Glued.Verified.uniqueSigns`).
+`Glued.Verified.literal` gives the rational identity for any evaluation
+satisfying the curvature equations. Signs that keep the cut can depend on
+where the transport puts it, which is why the common view omits them.
+They remain on
 [`glued::Analysis`](../../src/glued.rs).
 
 **⟨1⟩5. QED diagrams.** The Lean model of `canonicalise` is complete and
@@ -419,35 +442,44 @@ and the diagram sign by separate methods, but tests leastness by running
 **the same rooted traversal as the producer**. This is a recomputation, not
 an independent check of that traversal. For the diagrams of an enumeration,
 `canon-qed-check` recomputes the representative, transport, root orbit and
-order with the Lean model (`QEDReplay.accepted`). No Rust function writes a
-single unmarked `QedAnswer` in that format. Every relabelling permutes the
-ordered fermion fields evenly (`QEDGraph.Mark.Carries.even`), so its
+order with the Lean model (`QEDBatch.sound`, `QEDReplay.test_iff`).
+`QEDReplay.accepted` states the resulting transport, count and selection
+properties. No Rust function writes a single unmarked `QedAnswer` in that
+format. Every relabelling permutes the ordered fermion fields evenly
+(`QEDGraph.Mark.Carries.even`), so its
 character is trivial. The Wick sign of the diagram is `Class::negative`,
 a property of the class that no transport changes
 (`QEDGraph.Mark.Carries.classification`). The stabiliser of a marked
 diagram is exact in the model (`QEDGraph.Mark.stabiliser_exact`,
-`marked_complete`). `QedMarked::canon` reports `Produced`. `check_qed_mark`
-rechecks a marked claim against the caller's graph and edges with the
-producer's traversal. `canon-qed-check --mark` recomputes the whole marked
+`QEDGraph.Mark.marked_complete`, `QEDGraph.Mark.transport_coset`).
+A new mark reports `Produced` even when the diagram was checked.
+`check_qed_mark` rechecks a marked claim
+against the caller's graph and edges with the producer's traversal.
+`canon` on its returned answer reports `Checked` and an `Exact` order.
+`canon-qed-check --mark` recomputes the whole marked
 answer in Lean and accepts only an equal claim
-(`QEDReplay.accepted_mark`, `mark_bound`). See the [mark proof](qed-mark.md).
+(`QEDReplay.accepted_mark`, `QEDReplay.mark_bound`). See the [mark proof](qed-mark.md).
 
 ## Comparing answers
 
-**⟨1⟩1. Two inputs, one algorithm.** Let $x\cdot t=c$ and $y\cdot u=d$ with
+**⟨1⟩1. Two inputs, one algorithm.** Let $t,u\in P$, $x\cdot t=c$ and $y\cdot u=d$ with
 $c$ and $d$ least in their orbits under one group $P$ and one antisymmetric
 order. Then $c=d$ iff $x$ and $y$ are related by $P$, and if so all moves from
 $x$ to $y$ are $P_x\,tu^{-1}$ (`Skeleton.same_iff`, `Skeleton.member_iff`,
-`Composition.relative_transport`). Only the two answers are used. Agreement
+`Composition.relative_transport`). Enumerating or testing all such moves
+from the first answer requires its full stabiliser. Agreement
 of $P$ is a hypothesis. For word answers from the general search,
 `transporters_to` tests it by mutual membership (`Skeleton.compatible_iff`).
 
 **⟨1⟩2. One input, two algorithms.** Let $(c_1,t_1,U_1)$ and $(c_2,t_2,U_2)$
-be complete for two different orders. The images can differ. Both fixer
-lists generate $P_x$ on the *same input*, so $\langle U_1\rangle=\langle U_2\rangle$
+be complete for the same action and allowed group $P$ under two different
+orders. The images can differ. Both fixer lists generate $P_x$ on the *same
+input*, so $\langle U_1\rangle=\langle U_2\rangle$
 (`Coset.Exact`), and $t_1^{-1}t_2$ takes $c_1$ to $c_2$. Compare the
 subgroups by sifting each $u\in U_2$ in the first answer, as
-$u t_1\in\langle U_1\rangle t_1$, and compare orders. **Never compare $c_1$ with $c_2$.** The test
+$u t_1\in\langle U_1\rangle t_1$, and compare orders. Inclusion and equal
+finite orders imply equality by `order_inclusion`. This comparison alone
+cannot establish completeness or minimality. The test
 [flag_bridge.rs](../../tests/flag_bridge.rs) does this for `Sparse`,
 `SparseCoverage` and `Quartic`.
 
@@ -461,8 +493,9 @@ $u t_1\in\langle U_1\rangle t_1$, and compare orders. **Never compare $c_1$ with
 | The Rust coset search is exact | [Paper](coset-search.md), or per input by certificate or complete replay |
 | `BoundaryGroup::lift` and `kernel_generators` satisfy the hypotheses of E⟨1⟩1 | Tests by enumeration |
 | The open representative is the least compiled word, with legs numbered in port order | [Paper](open.md), tests |
-| `Subject` cannot outlive or replace the borrowed input | The Rust type system |
-| `answer-v1` is read as it was written, in either language | Tests |
+| Callers cannot replace the subject of a checked view or mutate the borrowed inputs while using it | Private fields and the Rust borrow checker |
+| Rust writes an `answer-v1` claim that Lean reads as intended | [Cross-language tests](../../tests/answer_replay.py) |
+| Rust awards the documented evidence and preserves it on borrowed views | [Evidence table tests](../../tests/answer.rs), [QED mutations](../../tests/qed_answer.rs) |
 
 Every theorem named on this page uses only the axioms permitted by the
 [audit](README.md#reproduce-the-checks).
