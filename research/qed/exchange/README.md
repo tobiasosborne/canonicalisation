@@ -23,6 +23,16 @@ The factor $1/(128\,4^n)$, the adjacent contractions and mass matching
 are separate. The sector is the local, 1PI, all-plus, single-circuit
 spinor effective action with $d$-dimensional photons in Feynman gauge.
 
+**Three-coordinate generator.** `bash research/qed/exchange/generate.sh {2..8}`
+regenerates these rows with the projective polynomial algorithm and a
+[scalar stream](../tables/README.md). Use Bash brace expansion or pass a
+list of distinct orders between 2 and 50. Add `--split` to process
+photon power differences separately. This route needs a C++17 compiler,
+GMP with its C++ headers, and Python 3.10+. It calculates both poles and
+the finite rational coefficient. The final column is read from the
+[separate projection](../crossed/coefficients.csv), checking its two
+channel weights.
+
 ## 1. Put the flux in one coefficient
 
 **Assumptions.** Use the massive heat kernel, continued trace, Gaussian
