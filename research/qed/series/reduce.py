@@ -275,4 +275,3 @@ if __name__ == "__main__":
     import sys
     for name in sys.argv[1:] or ("two","A","X"):
         show(integrate(name,2,True))
-

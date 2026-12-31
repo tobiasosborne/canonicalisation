@@ -123,4 +123,3 @@ class F:
 
 ZERO = F([])
 ONE = F([1])
-
