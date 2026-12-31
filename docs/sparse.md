@@ -5,6 +5,10 @@ are wanted, and the particular ordering of the canonical word is free.
 For a lexical minimum continue to use [the tensor API](tensor.md). The
 two representatives can differ by a negative transport.
 
+For a proof of **global canonicality, all automorphisms and exact
+order** on a caller-supplied graph, use the separate bounded
+[coverage search](sparse-coverage.md). It has its own labelling order.
+
 ```sh
 cargo build --locked --release --bin canon-sparse
 (cd lean && lake build canon-sparse-check)

@@ -1,0 +1,206 @@
+"""Independent unpruned refinement oracle, graph replay and hostile edits."""
+from itertools import combinations
+from math import factorial
+from pathlib import Path
+import random
+import subprocess
+import sys
+import tempfile
+
+
+ROOT = Path(__file__).resolve().parents[1]
+FORK = """sparse-cover-v1
+order 2
+image 3 2 0 1
+colours 0 0 0
+row 1 2
+row 1 2
+row 2 0 1
+trace 4 1 0 1 0
+generators 1
+gen 0 2 1
+nodes 2
+split 2 visit 1 copy 2 1 0
+leaf
+"""
+
+
+def dimacs(colours, edges):
+    return (f"p edge {len(colours)} {len(edges)}\n"
+            + "".join(f"n {i+1} {c}\n" for i, c in enumerate(colours) if c)
+            + "".join(f"e {i+1} {j+1}\n" for i, j in edges))
+
+
+def relabel(colours, rows, image):
+    n = len(colours)
+    assert sorted(image) == list(range(n))
+    out, adj = [0] * n, [[] for _ in range(n)]
+    for i, v in enumerate(image):
+        out[v] = colours[i]
+        adj[v] = sorted(image[u] for u in rows[i])
+    return out, adj
+
+
+def unpruned(colours, rows):
+    """Use literal sorted signatures and list.index, visiting all children."""
+    n = len(rows)
+
+    def visit(names, chosen, trace):
+        for _ in range(n):
+            keys = [(names[i], len(row), sorted(names[v] for v in row))
+                    for i, row in enumerate(rows)]
+            ranked = sorted(keys)
+            new = [ranked.index(k) for k in keys]
+            trace = trace + [sum(a != b for a, b in zip(names, new))]
+            if new == names:
+                break
+            names = new
+        while len(chosen) < n:
+            left = [v for v in range(n) if v not in chosen]
+            low = min(names[v] for v in left)
+            target = [v for v in left if names[v] == low]
+            if len(target) == 1:
+                chosen = chosen + target
+            else:
+                for v in target:
+                    pin = [2 * a + int(i != v) for i, a in enumerate(names)]
+                    yield from visit(pin, chosen + [v], trace)
+                return
+        image = [chosen.index(i) for i in range(n)]
+        yield (trace, *relabel(colours, rows, image)), image
+
+    return list(visit(colours, [], []))
+
+
+def run(args, ok=True):
+    p = subprocess.run(args, text=True, capture_output=True, timeout=20)
+    assert (p.returncode == 0) == ok, (args, p.stdout[:300], p.stderr)
+    if not ok:
+        assert not p.stdout, (args, p.stdout)
+    return p
+
+
+def check_small(producer, checker, graph, proof):
+    rng = random.Random(632195)
+    cases = []
+    for n in range(5):
+        pairs = list(combinations(range(n), 2))
+        for mask in range(1 << len(pairs)):
+            cases.append(([0] * n, [e for j, e in enumerate(pairs) if mask >> j & 1]))
+    for n in range(5, 8):
+        pairs = list(combinations(range(n), 2))
+        for _ in range(9):
+            cases.append(([rng.randrange(3) for _ in range(n)],
+                          [e for e in pairs if rng.randrange(3) == 0]))
+    # At this regular root the first reached leaf loses. A later branch
+    # really is rejected by a strict trace prefix.
+    edges = [(0, 4), (0, 5), (0, 7), (1, 2), (1, 3), (1, 5),
+             (2, 5), (2, 7), (3, 4), (3, 6), (4, 6), (6, 7)]
+    cases.append(([0] * 8, edges))
+    for colours, edges in cases:
+        n = len(colours)
+        rows = [[] for _ in range(n)]
+        for u, v in edges:
+            rows[u].append(v)
+            rows[v].append(u)
+        graph.write_text(dimacs(colours, edges))
+        raw = run([producer, graph, "1000"]).stdout
+        proof.write_text(raw)
+        found = run([checker, graph, proof])
+        data = raw.splitlines()
+        image = list(map(int, data[2].split()[2:]))
+        order = int(data[1].split()[1])
+        trace = list(map(int, data[4 + n].split()[2:]))
+        leaves = unpruned(colours, rows)
+        best = min(key for key, _ in leaves)
+        assert best == (trace, *relabel(colours, rows, image))
+        assert order == sum(key == best for key, _ in leaves)
+        assert f"order {order}," in found.stdout
+    assert "\ncut\n" in raw and leaves[0][0] != best
+    # A perfectly legal image and actual representative with a *losing*
+    # unpruned key. Neither an exact order nor genuine automorphisms help.
+    (tr, cs, adj), image = leaves[0]
+    lines = data[:2] + ["image 8 " + " ".join(map(str, image)),
+                        "colours " + " ".join(map(str, cs))]
+    lines.extend("row 3 " + " ".join(map(str, row)) for row in adj)
+    lines += [f"trace {len(tr)} " + " ".join(map(str, tr))] + data[5 + n:]
+    proof.write_text("\n".join(lines) + "\n")
+    run([checker, graph, proof], False)
+    return len(cases)
+
+
+def hostile(producer, checker, graph, proof):
+    source = (ROOT / "examples/coverage-fork.dimacs").read_text()
+    graph.write_text(source)
+    raw = run([producer, graph, "2"]).stdout
+    assert raw == FORK
+    proof.write_text(raw)
+    run([checker, graph, proof, "2"])
+    for limit in ("0", "1"):
+        assert "inconclusive" in run([producer, graph, limit], False).stderr
+        assert "inconclusive" in run([checker, graph, proof, limit], False).stderr
+    run([producer, graph, "-1"], False)
+    run([checker, graph, proof, "+1"], False)
+    for bad in (source + "n 2 1\n", source.replace("e 1 3", "e 2 3"),
+                source.replace("e 1 3", "e 2 1"), source.replace("e 1 3", "e 3 3"),
+                source.replace("e 1 3", "e 1 4"), source.replace("e 1 3", "e 0 3"),
+                source.replace("3 2", "3 3"), source + "n 1 0\nn 1 0\n",
+                source.replace("3 2", "999999999999999999999999 2"), "e 1 2\n", "p edge 3 0\n"):
+        graph.write_text(bad)
+        run([checker, graph, proof], False)
+    graph.write_text("c same graph\r\np edge 3 2\r\ne 3 1\r\nn 1 0\r\ne 2 1\r\n")
+    run([checker, graph, proof])
+    for old, new in (("order 2", "order 1"), ("order 2", "order 0"),
+                     ("order 2", "order 3"), ("image 3 2 0 1", "image 3 2 0 0"),
+                     ("image 3 2 0 1", "image 3 0 2 1"), ("colours 0", "colours 7"),
+                     ("row 2 0 1", "row 2 1 0"), ("row 1 2", "row 1 1"),
+                     ("trace 4 1", "trace 4 2"), ("gen 0 2 1", "gen 1 0 2"),
+                     ("gen 0 2 1", "gen 0 1 2"), ("generators 1\ngen 0 2 1", "generators 0"),
+                     ("split 2 visit 1 copy 2 1 0", "split 1 visit 1"),
+                     ("copy 2 1 0", "copy 1 1 0"), ("visit 1", "visit 0"),
+                     ("copy 2 1 0", "copy 2 2 0"), ("copy 2 1 0", "copy 2 1 1"),
+                     ("visit 1 copy 2 1 0", "copy 2 1 0 visit 1"),
+                     ("leaf", "cut"), ("leaf", ""), ("nodes 2", "nodes 1"),
+                     ("nodes 2", "nodes 3\nleaf"), ("leaf", "leaf trailing"),
+                     ("sparse-cover-v1", "sparse-cover-v2")):
+        bad = raw.replace(old, new)
+        assert bad != raw
+        proof.write_text(bad)
+        run([checker, graph, proof], False)
+    proof.write_text(raw.replace("order 2", "order 1").replace(
+        "split 2 visit 1 copy 2 1 0", "split 1 visit 1"))
+    run([checker, graph, proof], False)
+    # This extra permutation really is an automorphism and sends 1 to 2,
+    # but also moves the already fixed vertex 0.
+    graph.write_text("p edge 4 0\n")
+    raw = run([producer, graph, "4"]).stdout
+    bad = raw.replace("generators 3", "generators 4").replace("nodes 4", "gen 3 2 1 0\nnodes 4")
+    proof.write_text(bad)
+    run([checker, graph, proof])
+    bad = bad.replace("split 3 visit 1 copy 2 1 1", "split 3 visit 1 copy 2 1 3")
+    assert bad != proof.read_text()
+    proof.write_text(bad)
+    run([checker, graph, proof], False)
+
+
+def main():
+    producer, checker = map(Path, sys.argv[1:])
+    with tempfile.TemporaryDirectory() as output:
+        graph, proof = Path(output) / "g.dimacs", Path(output) / "g.cover"
+        cases = check_small(producer, checker, graph, proof)
+        hostile(producer, checker, graph, proof)
+        for n, edges, order, nodes in (
+                (48, [], factorial(48), 48),
+                (48, [(i, (i + 1) % 48) for i in range(48)], 96, 3),
+                (24, [(2*i, 2*i+1) for i in range(12)], 2**12 * factorial(12), 12 + 12 + 1)):
+            graph.write_text(dimacs([0] * n, edges))
+            raw = run([producer, graph, "1000"]).stdout
+            proof.write_text(raw)
+            result = run([checker, graph, proof, str(nodes)]).stdout
+            assert f"order {order}," in result
+    print(f"sparse coverage verified on {cases} independent small trees, "
+          "large orders, bound checks and hostile edits")
+
+
+if __name__ == "__main__":
+    main()

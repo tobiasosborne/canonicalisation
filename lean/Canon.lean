@@ -103,6 +103,7 @@ import Canon.Skeleton
 import Canon.Solve
 import Canon.SparseCFI
 import Canon.SparseCoverage.Complete
+import Canon.SparseCoverage.Examples
 import Canon.SparseCoverage.Protocol
 import Canon.SparseIncidence
 import Canon.SparseOrder
