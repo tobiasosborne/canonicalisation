@@ -68,12 +68,13 @@ def boundary(elements, legs):
 
 
 class Replay:
-    def __init__(self, directory, glued, cover, checker, graph_checker):
+    def __init__(self, directory, glued, cover, checker, graph_checker, glued_checker):
         self.directory = directory
         self.glued = glued
         self.cover = cover
         self.checker = checker
         self.graph_checker = graph_checker
+        self.glued_checker = glued_checker
         self.counts = Counter()
 
     def produce(self, graph):
@@ -117,6 +118,17 @@ class Replay:
         self.counts["pieces"] += 1
         return local, free, pinned
 
+    def agree(self, word, cut, full, marked, left, right):
+        """Check the frame-chain claim for this word and compare its orders."""
+        source, claim = (self.directory / f"glued.{s}" for s in ("input", "claim"))
+        run(self.glued, "export", source, claim, cut, *word)
+        rows = (s.split() for s in run(self.glued_checker, source, claim).splitlines())
+        found = {row[0]: row[1:] for row in rows if row[0] in ("orders", "left", "right")}
+        orders = [int(found["orders"][i]) for i in (0, 2)]
+        pieces = [(int(a), int(k), int(b)) for a, b, k in (found["left"], found["right"])]
+        assert (*orders, *pieces) == (full, marked, left, right), (word, cut, found)
+        self.counts["claims"] += 1
+
     def reject(self, *args):
         run(self.checker, *args, reject=True)
         self.counts["rejections"] += 1
@@ -143,9 +155,10 @@ def pairings(replay):
             for cut in range(3):
                 allowed = marked if cut == 1 else full
                 replay.closed(word, cut, len(allowed), expected=allowed)
+                sizes = [(1, 1, 1), (b * k, k, b), (len(full), len(full), 1)]
                 for side, size in (("left", cut), ("right", 2 - cut)):
-                    expected = [(1, 1, 1), (b * k, k, b), (len(full), len(full), 1)][size]
-                    replay.piece(word, cut, side, expected)
+                    replay.piece(word, cut, side, sizes[size])
+                replay.agree(word, cut, len(full), len(allowed), sizes[cut], sizes[2 - cut])
     assert words == data["labelled_pairings_total"] == 105
 
 
@@ -173,6 +186,7 @@ def fixtures(replay):
         assert len(kernel) == left[1] * right[1]
         l, a, b = replay.piece(word, cut, "left", left)
         replay.piece(word, cut, "right", right)
+        replay.agree(word, cut, full, marked, left, right)
         found[case.name] = (word, f, c, l, a, b)
     assert found.keys() == pieces.keys()
     replay.closed((), 0, 1)
@@ -227,6 +241,34 @@ def substitutions(replay, found):
     replay.reject("piece", free, d, *piece)
 
 
+def lost_kernel(replay, found):
+    # Remove the loop flip from both proofs and halve both orders. The
+    # quotient 2 / 1 is still the true boundary order, so the arithmetic
+    # looks right. Skip the flipped branch, or visit it as a separate leaf.
+    _, _, _, piece, free, pinned = found["loops-and-parallels"]
+    flip, copy = "gen 0 2 1 3 4\n", "split 2 visit 1 copy 2 1 0"
+
+    def damaged(proof, name, branch, *changes):
+        text = proof.read_text()
+        for old, new in (*changes, (copy, branch)):
+            assert text.count(old) == 1, (old, text)
+            text = text.replace(old, new)
+        path = replay.directory / name
+        path.write_text(text)
+        return path
+
+    for branch, more in (("split 1 visit 1", 0), ("split 2 visit 1 visit 2", 1)):
+        tail = "leaf\n" * (1 + more)
+        f = damaged(free, "lost-free.cover", branch, ("order 4\n", "order 2\n"),
+                    ("generators 2\n" + flip, "generators 1\n"), ("copy 4 3 1", "copy 4 3 0"),
+                    ("nodes 3\n", f"nodes {3 + more}\n"), ("leaf\n", tail))
+        d = damaged(pinned, "lost-pinned.cover", branch, ("order 2\n", "order 1\n"),
+                    ("generators 1\n" + flip, "generators 0\n"),
+                    ("nodes 2\n", f"nodes {2 + more}\n"), ("leaf\n", tail))
+        for proofs in ((f, d), (f, pinned), (free, d)):
+            replay.reject("piece", *proofs, *piece)
+
+
 def ranks(replay):
     # A vertex with three free legs is joined to a loop vertex with
     # one free leg. Exchanging vertex blocks changes which ranks share
@@ -268,12 +310,14 @@ def main():
         replay = Replay(Path(directory), *sys.argv[1:])
         found = fixtures(replay)
         substitutions(replay, found)
+        lost_kernel(replay, found)
         ranks(replay)
         pairings(replay)
         counts = replay.counts
         print(f"105 pairings at all 3 cuts, 4 named fixtures and edge cases. "
               f"{counts['proofs']} proofs, {counts['closed']} closed and "
-              f"{counts['pieces']} piece replays, {counts['rejections']} rejections.")
+              f"{counts['pieces']} piece replays, {counts['claims']} glued claims in "
+              f"agreement, {counts['rejections']} rejections.")
 
 
 if __name__ == "__main__":

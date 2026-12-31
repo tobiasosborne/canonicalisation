@@ -83,7 +83,8 @@ the order counts distinct input tables. A list of legal loops or a
 subgroup order lower bound alone would leave fullness open.
 
 **⟨1⟩2. Interpret the list.** Map each generator through A.⟨1⟩2,
-retaining repetitions (`liftGenerators`, `checkedGenerators`).
+retaining repetitions (`liftGenerators`, `checkedGenerators`). The lifts
+display the submitted arrays entry by entry (`checkedGenerators_push`).
 Induct on a forward word using A.⟨1⟩3. Conversely the reachable set
 is finite, contains the identity and is closed under the generators.
 By injectivity each generator permutes this set, so it is closed under
@@ -238,7 +239,9 @@ accepted `checkPiece` calls on `input.left` and `input.right`.
 
 **Prove** each local list, extended by the identity off its side,
 generates the corresponding frame group or kernel. Both orders and the
-boundary image agree with the glued report on that side.
+boundary image agree with the glued report on that side. If a closed word
+splits into the same input at a prefix cut, accepted `checkQuartic` calls
+at that cut and at `left = n` agree with the marked and full reports.
 
 **⟨1⟩1. Verify the local coordinates.** Enumerate the vertices of $C$
 in increasing order. Send a local slot to the same place at its ambient
@@ -279,7 +282,9 @@ kernel lists. A general generating set need not contain generators of
 the kernel as a sublist. Use the separately checked lists here.
 Apply ⟨1⟩3 to both sides and compare membership and size on the same
 predicates ([Agreement](../../lean/Canon/FlagIncidence/Agreement.lean),
-`PieceReplay.agree`, `gluing_agree`).
+`PieceReplay.agree`, `gluing_agree`). The split determines the closed
+matching (`Glued.Verified.uniqueInput`), so C.⟨1⟩4 and `Glued.check_sound`
+describe the same full and marked groups (`closed_agree`).
 
 ## F. Input binding and limits
 
@@ -330,7 +335,10 @@ exports DIMACS, calls `canon-sparse-cover` and checks coverage against
 the caller's raw words. It closes the submitted permutations, compares
 all 105 eight-slot pairings at cuts 0, 1 and 2 with the
 [exhaustive oracle](../../tests/quartic_reference.py), and checks the
-[first four reference fixtures](../../benches/glued_reference.md).
+[first four reference fixtures](../../benches/glued_reference.md). For the
+same words and cuts it replays the separate glued claim with
+[canon-glued-check](../../lean/GluedMain.lean) and compares all orders,
+kernels and boundary images.
 [Small Lean examples](../../lean/Canon/FlagIncidence/Examples.lean)
 include a loop with two legs, a rank-changing map and a corrupted order.
 The [frame example](../../lean/Canon/FlagIncidence/FrameExamples.lean)
@@ -346,5 +354,6 @@ gives marked order 8 and exchanging sides gives full order 16.
 The replay also rejects altered tables and tree records, substitutions
 of isomorphic words, and a valid proof for a different assignment of
 leg colours. Another substitution gives exact arithmetic $12/4=3$ in
-place of the correct $12/2=6$. The mismatched proof fails before any
-quotient is printed.
+place of the correct $12/2=6$. Removing the loop flip from both proofs
+of a piece and halving both orders keeps the correct quotient $2/1$.
+These proofs fail before any quotient is printed.

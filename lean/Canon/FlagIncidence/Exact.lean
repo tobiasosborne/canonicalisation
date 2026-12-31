@@ -78,6 +78,19 @@ theorem checked_order (v : Coverage.Verified D.graph c) :
 def checkedGenerators (v : Coverage.Verified D.graph c) : List (Transport D D) :=
   liftGenerators (gs := c.generators) (D := D) v.legal
 
+/-- The typed list displays the submitted arrays entry by entry, in the
+same order. Only entries on actual graph nodes are compared. -/
+theorem checkedGenerators_push (v : Coverage.Verified D.graph c) :
+    (checkedGenerators v).map (fun t => (List.range (n + f)).map t.push) =
+      c.generators.map fun a => (List.range (n + f)).map (Count.act a) := by
+  rw [← List.attach_map_val (l := c.generators)
+    (f := fun a => (List.range (n + f)).map (Count.act a))]
+  unfold checkedGenerators liftGenerators
+  rw [List.map_map]
+  apply List.map_congr_left
+  intro a _
+  exact List.map_congr_left fun x hx => ofIso_push _ x (List.mem_range.mp hx)
+
 theorem checked_full (v : Coverage.Verified D.graph c) (t : Transport D D) :
     Schreier.Generated (Transport.group D) (checkedGenerators v) t :=
   (full_iff (D := D) (gs := c.generators) v.legal).mpr v.full t

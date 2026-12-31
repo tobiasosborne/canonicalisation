@@ -87,10 +87,10 @@ sparse-check: build
 check: flag-check
 flag-check:
 	cargo build --locked --example glued --bin canon-sparse-cover
-	cd lean && lake build canon-flag-check canon-sparse-cover-check
+	cd lean && lake build canon-flag-check canon-sparse-cover-check canon-glued-check
 	python3 tests/flag_replay.py "$(CARGO_TARGET_DIR)/debug/examples/glued" \
 		"$(CARGO_TARGET_DIR)/debug/canon-sparse-cover" lean/.lake/build/bin/canon-flag-check \
-		lean/.lake/build/bin/canon-sparse-cover-check
+		lean/.lake/build/bin/canon-sparse-cover-check lean/.lake/build/bin/canon-glued-check
 
 linear-check: build
 	python3 tests/linear_replay.py "$(CARGO_TARGET_DIR)/debug/canon-linear" lean/.lake/build/bin/canon-linear-check
