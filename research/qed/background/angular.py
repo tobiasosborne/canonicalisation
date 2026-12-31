@@ -1,4 +1,4 @@
-"""Average powers of a rank-4 complex structure over its O(d) orbit.
+"""Average powers of a rank-2 or rank-4 partial complex structure over its O(d) orbit.
 
 Polynomials are integer tuples in ascending degree. Delta matchings are
 fixed-point-free involutions of the oriented J endpoints.
@@ -124,7 +124,7 @@ def determinant(matrix):
 
 
 @cache
-def orbit(n):
+def orbit(n, rank=4):
     """Cramer's rule on the signed cycle types, n = number of J factors."""
     if n < 0 or n%2:
         raise ValueError("expected an even number of J factors")
@@ -136,7 +136,7 @@ def orbit(n):
     matrix, rhs = [], []
     for kind, members in groups.items():
         ref, direction = members[0]
-        rhs.append((direction * 4**len(kind) * (-1)**(n//2),))
+        rhs.append((direction * rank**len(kind) * (-1)**(n//2),))
         row = []
         for targets in groups.values():
             entry = [0]*(n+1)
@@ -156,10 +156,10 @@ def orbit(n):
 
 
 @cache
-def contracted(js, squares):
+def contracted(js, squares, rank=4):
     """Close J² intermediate indices before assigning endpoint vectors."""
     n = js + 2*squares
-    _, terms = orbit(n)
+    _, terms = orbit(n, rank)
     out = defaultdict(tuple)
     for mate, poly in terms:
         links = list(mate)
@@ -179,17 +179,17 @@ def contracted(js, squares):
 
 
 @cache
-def denominator(order):
+def denominator(order, rank=4):
     den = (1,)
     for n in range(2, order+1, 2):
-        next_den = orbit(n)[0]
+        next_den = orbit(n, rank)[0]
         (factor,), _ = cancel([next_den],den,order)
         den = times(den,factor)
     return den
 
 
 @lru_cache(maxsize=4000)
-def average(dots, order):
+def average(dots, order, rank=4):
     """Average nontrivial dots at the common denominator for this order."""
     js = [(a,b) for a,b,h in dots if h==1]
     sq = [(a,b) for a,b,h in dots if h==2]
@@ -198,10 +198,10 @@ def average(dots, order):
         return {}
     if n > order:
         raise ValueError("too many field factors")
-    coeff = divide(denominator(order), orbit(n)[0])
+    coeff = divide(denominator(order, rank), orbit(n, rank)[0])
     ends = sum(js+sq, ())
     out = defaultdict(tuple)
-    for pairs,poly in contracted(len(js),len(sq)).items():
+    for pairs,poly in contracted(len(js),len(sq),rank).items():
         key = tuple(sorted(tuple(sorted((ends[i], ends[j]))) for i,j in pairs))
         out[key] = plus(out[key],poly)
     return {k:times(v,coeff) for k,v in out.items() if v}

@@ -69,7 +69,7 @@ def route(table, labels):
     return {k:v for k,v in out.items() if v}
 
 
-def project(table, labels, order):
+def project(table, labels, order, *, rank=4):
     """Sum before expanding dots. Keep a single common integer denominator."""
     projection = angular if order<=6 else cycles
     grouped = defaultdict(tuple)
@@ -78,7 +78,7 @@ def project(table, labels, order):
     routed = route(table,labels)
     multiple = lcm(*(c.denominator for c in routed.values())) * 2**max_dots
     for (dim,den,free,marked), coeff in routed.items():
-        for extra,poly in projection.average(marked, order).items():
+        for extra,poly in projection.average(marked, order, rank).items():
             dots = tuple(sorted(extra+free))
             c, rem = divmod(coeff.numerator*multiple,coeff.denominator*2**len(dots))
             if rem:
@@ -87,17 +87,17 @@ def project(table, labels, order):
             grouped[key] = angular.plus(grouped[key], (0,)*dim+angular.scale(poly,c))
     del routed
     totals = reduce_dots(grouped,max_dots)
-    common = angular.scale(projection.denominator(order),multiple)
+    common = angular.scale(projection.denominator(order, rank),multiple)
     for powers,num in sorted(totals.items()):
         if num:
             (num,), den = angular.cancel([num],common,order)
             yield {'powers': list(powers), 'num': list(num), 'den': list(den)}
 
 
-def generate(n, labels=('AABB','ABAB')):
+def generate(n, labels=('AABB','ABAB'), *, rank=4):
     if n < 0:
         raise ValueError("expected nonnegative z exponent")
-    return {s:list(project(dressed(s,2*n),s,2*n)) for s in labels}
+    return {s:list(project(dressed(s,2*n,rank=rank),s,2*n,rank=rank)) for s in labels}
 
 
 def encode(data):

@@ -1,4 +1,4 @@
-"""Ordered Dirac trace and Schwinger phases, before averaging the four-plane.
+"""Ordered Dirac trace and Schwinger phases, before averaging the field subspace.
 
 Variables are w = i ef/m², four independent k's and D_i = 1 + k_i².
 An edge (i,j,h) denotes k_i J^h k_j, h=0,1,2 (so h=2 means -P).
@@ -28,7 +28,7 @@ def edge(i, j, h):
     return (0 if i == j and h == 1 else sign), (i, j, h)
 
 
-def splice(word, b):
+def splice(word, b, rank=4):
     """Pair gamma 0 with gamma b. Edges point from each slot to its mate.
 
     Nonnegative ends are slots and negative ends ~i are external momenta.
@@ -45,7 +45,7 @@ def splice(word, b):
         if u == 0:
             degree = 1
         else:
-            s *= -4 if u == 2 else 0
+            s *= -rank if u == 2 else 0
     else:
         # Chain a_end -> 0 -> b -> b_end
         s *= (-1)**(u + (v if 0 <= b_end < b else 0))
@@ -68,14 +68,14 @@ def splice(word, b):
 
 
 @lru_cache(maxsize=40000)
-def trace(word):
+def trace(word, rank=4):
     if not word:
         return {(0, ()): 4}
     result = defaultdict(int)
     for b in range(1, len(word)):
-        s, dim, dots, rest = splice(word, b)
+        s, dim, dots, rest = splice(word, b, rank)
         if s:
-            for (k, more), value in trace(rest).items():
+            for (k, more), value in trace(rest, rank).items():
                 result[k+dim, tuple(sorted(dots+more))] += s*value
     return nonzero(result)
 
@@ -88,40 +88,46 @@ def push_spin(r, power):
 
 
 @cache
-def extend(r, entry):
+def extend(r, entry, rank=4):
     """Push at most two B's through the next photon and propagator."""
     result = defaultdict(int)
+    # Twice the coefficients of (tan power, B power). For one plane
+    # sec(ws) exp(ws B) = 1 + tan(ws) B, and B² = -1.
+    spin = ((0,0,2), (1,1,2))
+    if rank == 4:
+        spin += ((2,0,2), (2,2,1))
     for vertex, u, rest in push_spin(r, 0):
         for kind in (-1, 0, 1):
             # -1 is the mass, 0 is /k and 1 is /Jk.
             terms = ((1,-1,rest),) if kind<0 else tuple(push_spin(rest,kind))
-            for power, bs, c in ((0,0,2), (1,1,2), (2,0,2), (2,2,1)):
+            for power, bs, c in spin:
                 if power+(kind==1) != entry:
                     continue
                 for vector,h,t in terms:
-                    # B^3 = -4B for a rank-four self-dual field.
-                    high = t+bs>2
-                    result[u,h,t+bs-2*high] += vertex*vector*c*(-4 if high else 1)
+                    # At rank four B³ = -4B. At rank two B² = -1.
+                    high = t+bs > rank//2
+                    factor = -(rank//2)**2 if high else 1
+                    result[u,h,t+bs-2*high] += vertex*vector*c*factor
     return nonzero(result)
 
 
-def terms(entries, r=0, slots=(), coeff=1):
+def terms(entries, r=0, slots=(), coeff=1, rank=4):
     if not entries:
         yield slots, r, coeff
     else:
-        for (u,h,t), c in extend(r, entries[0]).items():
-            yield from terms(entries[1:],t,slots+((u,h),),coeff*c)
+        for (u,h,t), c in extend(r, entries[0], rank).items():
+            yield from terms(entries[1:],t,slots+((u,h),),coeff*c,rank)
 
 
 @lru_cache(maxsize=6000)
-def spin_trace(labels, entries):
+def spin_trace(labels, entries, rank=4):
     """Coefficient of prod tan(w*s_i)^entries_i in the spin trace.
 
-    The numerator is [1-i(/k+t/Jk)][1+tB+t²(1+B²/2)].
+    At rank four the numerator is [1-i(/k+t/Jk)][1+tB+t²(1+B²/2)].
     B=J_ab gamma_a gamma_b/2. Push all B's right before taking the trace.
     """
     result = defaultdict(int)
-    for slots,r,c in terms(entries):
+    for slots,r,c in terms(entries, rank=rank):
         slashes = sum(h>=0 for _,h in slots)
         if slashes % 2:
             continue
@@ -143,7 +149,7 @@ def spin_trace(labels, entries):
         for _ in range(r):
             j = len(word)
             word.extend(((j+1, 1), (j, 1)))
-        for key, v in trace(tuple(word)).items():
+        for key, v in trace(tuple(word), rank).items():
             result[key] += c*v
     return {k: Fraction(v, 2**(len(labels)+2)) for k,v in result.items() if v}
 
@@ -176,14 +182,14 @@ def radial(order):
     return result
 
 
-def unphased(labels, order):
+def unphased(labels, order, rank=4):
     """Return coefficient tables keyed by (d degree, denominator powers, dots)."""
     result = [defaultdict(int) for _ in range(order+1)]
     rows = radial(order)
-    for ts in product(range(4), repeat=len(labels)):
+    for ts in product(range(2+rank//2), repeat=len(labels)):
         if sum(ts) > order:
             continue
-        spin = spin_trace(labels, ts)
+        spin = spin_trace(labels, ts, rank)
         if not spin:
             continue
         for parts in product(*(rows[t] for t in ts)):
@@ -213,14 +219,14 @@ def gradients(i, powers, dots):
             yield ((-1)**h, powers, rest, a, h)
 
 
-def phase_step(table, pairs):
+def phase_step(table, pairs, rank=4):
     """Apply sum ∂_i J ∂_j. The Hessian of a single edge also contributes."""
     result = defaultdict(int)
     for (dim, powers, dots), value in table.items():
         for i, j in pairs:
             for c, p, rest, a, u in gradients(i, powers, dots):
                 if a == j and u == 1:
-                    result[dim, p, rest] += 4*c*value
+                    result[dim, p, rest] += rank*c*value
                 for e, q, rem, b, v in gradients(j, p, rest):
                     sign, dot = edge(a, b, u+1+v)
                     if sign:
@@ -229,20 +235,22 @@ def phase_step(table, pairs):
     return nonzero(result)
 
 
-def dressed(labels, order, pairs=((0,1),(2,3))):
+def dressed(labels, order, pairs=((0,1),(2,3)), *, rank=4):
     """Coefficient of (ef/m²)^order, with even order and tr(1)=4."""
     if order < 0 or order % 2 or labels not in ('AA', 'AABB', 'ABAB', 'ABBA'):
         raise ValueError('expected even field order and a supported pairing')
     if len(labels) == 2:
         pairs = ()
-    tables = unphased(labels, order)
+    if type(rank) is not int or rank not in (2, 4):
+        raise ValueError("the active field has rank two or four")
+    tables = unphased(labels, order, rank)
     # Horner form of the phase exponential. Keep its scalar denominator
     # outside the dictionary to do all derivative steps over integers.
     if not pairs:
         return {key:(-1)**(order//2)*v for key,v in tables[-1].items()}
     top, scalar = tables[0], 1
     for j in range(order,0,-1):
-        next_top = phase_step(top,pairs)
+        next_top = phase_step(top,pairs,rank)
         scalar *= -2*j
         for key,v in tables[order-j+1].items():
             next_top[key] = next_top.get(key,0) + v*scalar
