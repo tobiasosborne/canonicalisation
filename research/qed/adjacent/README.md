@@ -14,7 +14,8 @@ to generate through twelve photons. [adjacent.py](adjacent.py) needs
 only Python 3.10+ and the existing [lower-loop
 coefficients](../twoloop/diagonal.py). The callable `batch(N,lower)`
 takes that lower-loop table explicitly, or generates it if omitted.
-The proof checks use Lean 4.37.1 through elan.
+The proof checks use Lean 4.37.1 through elan. The full script also
+checks all 49 rows with a separate [modular calculation](replay.py).
 
 ## Result and assumptions
 
@@ -31,6 +32,13 @@ its rational part $J_n$ and the all-order period. In particular the
 $\zeta(3)$ channel in the raw **$b$** series after the two local terms are
 removed is $32(4b^2)^2/(1-4b^2)$. No fit or input three-loop master
 values enter the construction.
+
+For four photons the lower-loop inputs in $z$ units are
+$(1/240,1/240,0)$ and $(-1/80,-3/320,671/25920)$.
+They give $R=(7/5,83/60,-3037/405)$. The unpaired level and endpoints
+give $E_2=317/360$, and $J_2=-147/4$. Thus the raw finite rational
+part is $16(-3037/405+317/360-147/4)=-281026/405$, with
+$16\cdot32=512$ multiplying $\zeta(3)$.
 
 Use Euclidean Feynman gauge, four physical axes and $d-4=-2\epsilon$
 spectators, $\operatorname{tr}1=4$. Assume the proper-time Dirac
@@ -483,7 +491,7 @@ This proves the claim of ⟨1⟩7 and the result by ⟨1⟩3–6. QED.
 
 ## Scope of verification and cost
 
-* The three standalone Lean 4 Std modules check the named algebra,
+* The four standalone Lean 4 Std modules check the named algebra,
   recurrences and residue steps using the repository's pinned toolchain.
   They take the analytic identities as inputs. The operator construction,
   UV estimates, passage to Euler–Maclaurin and correspondence of the
@@ -519,10 +527,83 @@ This proves the claim of ⟨1⟩7 and the result by ⟨1⟩3–6. QED.
   15,262-byte [table](bare.txt) including the lower-loop computation,
   one CPU thread, without Lean. The full script also checks Lean
   with two threads, runs the small tests and diffs a fresh generation
-  against all 49 rows. These are exploratory measurements.
+  against all 49 rows, then runs the modular check below. These are
+  exploratory measurements.
 * Every recurrence is bounded by the requested order, with nonzero
   numerical pivots and exact rational arithmetic. The CLI assembles
   the entire batch before printing. Missing lower inputs, failed
   divisions, uncancelled endpoint poles, a tail or period mismatch
   and resource exhaustion do not certify an answer. Higher rows
   beyond the independent comparisons are predictions of this route.
+
+## A second calculation of the rational part
+
+Run `python3 -B replay.py` here or use the full script.
+[replay.py](replay.py) tests all three rational slots at all 49 orders
+modulo 65,537. It takes the same lower-loop input and the analytic
+pair formula. It imports no code from the adjacent producer. This
+checks the implementation of the higher rows beyond the stored
+diagram and position-space controls. Modular agreement cannot prove
+rational equality. A change by a multiple of the modulus can go
+undetected. The test changes the hundred-photon finite part by one
+and requires rejection. The $\zeta(3)$ column is checked directly
+against ⟨1⟩8.
+
+**Claim.** Given the pair formula, the following calculations recover
+the three slots modulo the indicated modulus. Arithmetic takes place
+after reduction of rational coefficients. All inversions must succeed.
+
+⟨1⟩1. Compute $P,Q$ from ⟨1⟩5 by dividing $e^u$ twice or three times
+by $(e^u-1)/u$. Integrate $\partial_\lambda(\lambda^i/(1+\lambda x)^{k-1})$
+at **fixed** $k$ to get
+$$
+ (i+1-k)x I_{k,i}=(1-w)^{k-1}-[i=0]-i I_{k,i-1} .
+$$
+At the singular pivot $i=k-1$ substitute
+$y=\lambda x/(1+\lambda x)$. The integral of $y^{k-1}/(1-y)$ from
+zero to $w$ gives
+$x^{-k}(L-\sum_{j=1}^{k-1}w^j/j)$ for $I_{k,k-1}$.
+Thus a fresh seed and a within-row recurrence suffice (`fixed_denominator`
+in [Replay.lean](Replay.lean)).
+
+⟨1⟩2. Directly multiply the matrices $MS$ from ⟨1⟩6 at $L=0,1,-1$
+and at $w=3^{256j+1}$ for $0\le j<256$. Here $L$ is an independent
+formal variable. Solve the three-point quadratic system and project
+onto $w^m$ by averaging against $w^{-m}$. Indeed, ⟨1⟩5's lambda table
+on row $k$ has exponents from $-k-2$ to $k-1$ by induction. Including
+degree zero and the quadratic trace of ⟨1⟩6 requires only
+$-104\le m\le102$ through $k=100$. The script checks that the grid
+avoids $1$ and the average vanishes for every nonzero exponent
+difference of magnitude below 256. Linearity therefore recovers
+every coefficient (`interpolate_log` and `grid_exact`).
+The grid size and the range are fixed here for the stored table.
+
+⟨1⟩3. For the endpoint, use $w^m L^j=x^m\partial_s^j(1+x)^{s-m}|_{s=0}$.
+Thus the coefficient at $x^r$ is zero for $r<m$ and otherwise
+$j![s^j]\binom{s-m}{r-m}$. Incrementing $r$ multiplies the binomial
+by $(s-r)/(r+1-m)$, which gives the three-component update
+(`endpoint_step`).
+
+⟨1⟩4. For the continuum, take the rational constant at both cutoffs
+of $\int w^m L^j\,dw/(1-w)^p$ and denote it by $J_p(m,j)$. Cut off
+the upper endpoint at $w=1-\eta$. The removed divergent integrals in
+⟨1⟩7 are polynomials in $-\log\eta$ without constant term, and all
+lower singularities cancel by regularity. Thus linearity gives the
+desired functional by using $J_3(m+1,j)$ on $F_k$ and $J_2(m,j)$ on
+$F_{k-1}$, with the factor 2 for the two sectors.
+
+* ⟨2⟩1. At $p=0$, $m=-1$ all rational parts vanish by ⟨1⟩7.
+  For $n=m+1\ne0$, integrate by parts using $(w^n-1)/n$ as primitive
+  of $w^m$. At the upper endpoint its product with $L^j$ tends to zero.
+  At zero the contribution to $n J_0$ is
+  $[j=0]-[w^{-n}]L^j$. The remaining integral adds $j$ times the
+  signed sum of $J_0(i,j-1)$ over $\min(n,0)\le i<\max(n,0)$, with
+  sign that of $n$, by expanding $(1-w^n)/(1-w)$. See `cutoff_ibp`.
+* ⟨2⟩2. For $p=1,2,3$ start at $m=0$ with
+  $j!/(1-p)^{j+1}$ for $p\ne1$, zero for $p=1$, obtained by using
+  $L$ as variable and taking the upper constant. Shift in either
+  direction by $J_p(m,j)-J_p(m+1,j)=J_{p-1}(m,j)$ (`cutoff_shift`).
+
+⟨1⟩5. Add the unpaired state by integrating its polynomial directly
+at $x=0$. Reassemble the local and hard terms separately from
+⟨1⟩2 and ⟨1⟩3 and restore $4^n$. This gives the claimed check. QED.
