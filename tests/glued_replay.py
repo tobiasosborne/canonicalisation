@@ -133,6 +133,9 @@ def check_larger(quartic, mates, cut, rows):
     equal(output[2:], terms or ["zero"], "specialised reduction")
 
 
+UNVERIFIED = "certificate does not verify against this gluing"
+
+
 class Replay:
     def __init__(self, directory, args):
         self.args = args
@@ -153,13 +156,16 @@ class Replay:
         equal(output, [f"verified {len(mates)//4} vertices", *rows[4:8], *rows[basis:]], "replay")
         return source, rows
 
-    def reject(self, category, label, source, rows):
+    def reject(self, category, label, source, rows, *, typed=False):
+        """With typed set, a syntax error is not an acceptable reason."""
         self.source.write_text(source)
         self.claim.write_text("\n".join(rows) + "\n")
         result = subprocess.run([self.args.checker, self.source, self.claim],
                                 capture_output=True, text=True, timeout=20)
         if result.returncode != 1 or result.stdout or not result.stderr.startswith("canon-glued-check:"):
             raise ValueError(f"{label} did not fail cleanly: {result}")
+        if typed:
+            equal(result.stderr.strip(), f"canon-glued-check: {UNVERIFIED}", f"{label} reason")
         self.rejections[category] += 1
 
 
@@ -260,6 +266,67 @@ def corruptions(replay, source, rows):
         replay.reject("malformed", bad[0], source, bad)
 
 
+def with_generators(rows, name, moves):
+    header = next(i for i, line in enumerate(rows) if line.startswith(f"{name}-generators "))
+    end = header + 1 + int(rows[header].split()[1])
+    return [*rows[:header], f"{name}-generators {len(moves)}",
+            *(" ".join(map(str, g)) for g in moves), *rows[end:]]
+
+
+def read_generators(rows, name):
+    header = next(i for i, line in enumerate(rows) if line.startswith(f"{name}-generators "))
+    return [tuple(map(int, line.split()))
+            for line in rows[header + 1:header + 1 + int(rows[header].split()[1])]]
+
+
+def false_claims(replay, loops, signed, one, two):
+    """Well-formed claims whose orders multiply correctly. Each must reach the
+    typed check, so no parser error can stand in for a missing test."""
+    def reject(label, source, rows):
+        replay.reject("false claims", label, source, rows, typed=True)
+
+    # Every wrong value of every sign. The inputs show +, - and 0.
+    seen = set()
+    for source, rows in signed:
+        fields = rows[7].split()
+        seen.update(fields[1:])
+        for i in range(1, 6):
+            for value in {"+", "-", "0"} - {fields[i]}:
+                changed = [*fields[:i], value, *fields[i + 1:]]
+                reject(("sign", i, value), source, [*rows[:7], " ".join(changed), *rows[8:]])
+    equal(seen, {"+", "-", "0"}, "sign cases")
+
+    source, rows = loops
+    full, marked = (read_generators(rows, name) for name in ("full", "marked"))
+    # Exchange the two closed groups, with and without consistent orders.
+    for name, moves, orders in (("marked", full, "orders 16 72 16 1 1"),
+                                ("full", marked, "orders 8 144 8 1 2")):
+        changed = with_generators(rows, name, moves)
+        reject((name, "group"), source, changed)
+        reject((name, "group and orders"), source, [*changed[:4], orders, *changed[5:]])
+    # Forget a loop flip on one side. Its boundary image keeps order two and
+    # all index equations hold after halving the marked order.
+    for name, row, offset in (("left", 5, 0), ("right", 6, 4)):
+        moves = read_generators(rows, name)
+        rest = [g for g in moves if g != (1, 0, 2, 3)]
+        equal(len(moves) - len(rest), 1, "loop flip")
+        lost = with_generators(rows, name, rest)
+        reject((name, "lost flip"), source, lost)
+        lost[row] = f"{name} 2 2 1"
+        reject((name, "lost flip and kernel"), source, lost)
+        flip = tuple(offset + 1 - (i - offset) if 0 <= i - offset < 2 else i for i in range(8))
+        equal(flip in marked, True, "marked loop flip")
+        lost = with_generators(lost, "marked", [g for g in marked if g != flip])
+        lost[4] = "orders 16 72 4 4 2"
+        reject((name, "lost flip throughout"), source, lost)
+
+    # The same closed word at two cuts. The marked groups have equal order.
+    for (source, rows), (_, other) in ((one, two), (two, one)):
+        equal((rows[1:4], rows[4].split()[3]), (other[1:4], other[4].split()[3]), "one word, two cuts")
+        reject("marked group of the other cut", source,
+               with_generators(rows, "marked", read_generators(other, "marked")))
+
+
 def exercise(replay):
     check_pinned()
     actions = characters()
@@ -301,6 +368,8 @@ def exercise(replay):
     square = samples[4, 5, 6, 7, 0, 1, 2, 3]
     loops = samples[1, 0, 6, 7, 5, 4, 2, 3]
     corruptions(replay, *square)
+    odd = (5, 4, 6, 7, 1, 0, 2, 3)
+    false_claims(replay, loops, (square, loops, samples[odd], extra(odd, 2)), one, two)
 
     # Move free slots on just the right, retaining the rank-to-rank identity.
     # A pure rank change conjugates the image and leaves both orders invariant.
