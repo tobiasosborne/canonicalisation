@@ -4,7 +4,7 @@
 use canonicalisation::Sign;
 use canonicalisation::answer::{
     Convention, OrderEvidence, QedAnswer, QedCanon, QedMarkError, SparseAnswer, Subject, Support,
-    check_qed,
+    check_qed, check_qed_mark,
 };
 use canonicalisation::qed::{CertificateError, Cycles, Edge, Filter, Graph, Process, canonicalise};
 use canonicalisation::sparse::{self, Flag};
@@ -395,4 +395,298 @@ fn four_pinned_photons_on_one_fermion_cycle() {
         };
         assert!(p.census(quenched).unwrap().total().is_zero());
     }
+}
+
+#[test]
+fn replay_binds_both_inputs_and_keeps_wick_sign_separate() {
+    let g = crossed();
+    let edges = [photon(1, 3)];
+    let solved = QedAnswer::solve(&g).unwrap();
+    let produced = solved.check().unwrap().mark(&edges).unwrap();
+    assert_eq!(produced.canon().evidence().checked_against(), None);
+    let claim = produced.claim();
+    assert_eq!(claim.canonical.order, 4);
+    assert_eq!(claim.edges, [photon(0, 2)]);
+    assert_eq!(claim.image, [1, 2, 3, 0]);
+    assert_eq!(claim.roots, [0, 2]);
+    assert_eq!(claim.multiplicity, 2);
+    let checked = check_qed_mark(&g, &edges, &claim).unwrap();
+    assert_eq!(checked.claim(), claim);
+    let view = checked.canon();
+    assert_eq!(
+        view.evidence().checked_against(),
+        Some(Subject::QedMarked(&g, &edges))
+    );
+    assert!(view.evidence().complete_replay());
+    assert_eq!(view.evidence().order(), OrderEvidence::Exact);
+    assert_eq!(view.evidence().coefficient(), Support::Checked);
+    assert_eq!(view.stabiliser().order(), 2);
+    assert!(view.class().negative);
+    assert_eq!(view.coefficient().scalar(), Some(Sign::Positive));
+    // Both choices to the least set are genuine. The certificate specifies
+    // the first one, and neither can change the relative sign.
+    for image in [[1, 2, 3, 0], [3, 0, 1, 2]] {
+        assert!(view.contains_transport(&image));
+        assert_eq!(
+            g.relabel(&image).unwrap().classify().unwrap(),
+            *view.class()
+        );
+        for sign in [Sign::Negative, Sign::Zero] {
+            let mut bad = claim.clone();
+            bad.image = image.to_vec();
+            bad.coefficient = sign;
+            assert!(check_qed_mark(&g, &edges, &bad).is_err());
+        }
+        let mut bad = claim.clone();
+        bad.image = image.to_vec();
+        bad.canonical.class.negative = false;
+        assert!(check_qed_mark(&g, &edges, &bad).is_err());
+    }
+    for image in [
+        vec![0, 1, 2, 3], // graph transport outside the marked coset
+        vec![3, 0, 1, 2], // later tie
+        vec![1, 2, 3, usize::MAX],
+        vec![1, 2, 3, 3],
+        vec![],
+    ] {
+        let mut bad = claim.clone();
+        bad.image = image;
+        assert!(check_qed_mark(&g, &edges, &bad).is_err());
+    }
+    for roots in [
+        vec![0],
+        vec![0, 1],
+        vec![2, 0],
+        vec![0, 0],
+        vec![usize::MAX],
+    ] {
+        let mut bad = claim.clone();
+        bad.roots = roots;
+        assert!(check_qed_mark(&g, &edges, &bad).is_err());
+    }
+    for multiplicity in [0, 1, usize::MAX] {
+        let mut bad = claim.clone();
+        bad.multiplicity = multiplicity;
+        assert!(check_qed_mark(&g, &edges, &bad).is_err());
+    }
+    let mut bad = claim.clone();
+    bad.edges = edges.to_vec();
+    bad.image = vec![0, 1, 2, 3]; // attained but not least
+    assert!(check_qed_mark(&g, &edges, &bad).is_err());
+    bad.edges = vec![photon(0, 1)]; // unattained lower bound
+    assert!(check_qed_mark(&g, &edges, &bad).is_err());
+    for wrong in [
+        vec![photon(0, 2)],
+        vec![photon(3, 1)],
+        vec![fermion(1, 0)],
+        vec![photon(1, 3); 2],
+        vec![],
+    ] {
+        assert!(check_qed_mark(&g, &wrong, &claim).is_err());
+    }
+    let other = graph(&[], &[1, 0, 3, 2], &[2, 3, 0, 1]);
+    assert!(check_qed_mark(&other, &edges, &claim).is_err());
+    let pinned = graph(&[0], &[1, 2], &[1, 0]);
+    let empty = QedAnswer::solve(&pinned)
+        .unwrap()
+        .canon()
+        .mark(&[])
+        .unwrap()
+        .claim();
+    assert!(check_qed_mark(&pinned, &[], &empty).is_ok());
+    assert!(check_qed_mark(&pinned, &[fermion(1, 2)], &empty).is_err());
+}
+
+// Enumerate labelled tables without using the QED generator, traversal,
+// relabelling or classification. With one circle and f open components,
+// connectivity needs at least f internal photons, hence f <= n / 2.
+fn small_single_cycle_inputs() -> Vec<Graph> {
+    let mut inputs = Vec::new();
+    for n in 1..=4 {
+        let mut photons = BTreeSet::new();
+        permutations(&mut (0..n).collect::<Vec<_>>(), 0, &mut |p| {
+            for k in 0..=n / 2 {
+                let mut mates = vec![0; n];
+                for pair in p[..2 * k].chunks_exact(2) {
+                    mates[pair[0]] = pair[1];
+                    mates[pair[1]] = pair[0];
+                }
+                for (i, &v) in p[2 * k..].iter().enumerate() {
+                    mates[v] = n + i;
+                }
+                photons.insert(mates);
+            }
+        });
+        for f in 0..=n / 2 {
+            permutations(&mut (0..n + f).collect::<Vec<_>>(), 0, &mut |p| {
+                let (starts, next) = p.split_at(f);
+                if starts.iter().any(|&v| v >= n) {
+                    return;
+                }
+                let mut seen = vec![false; n];
+                let mut cycles = 0;
+                for &start in starts {
+                    let mut v = start;
+                    while v < n && !seen[v] {
+                        seen[v] = true;
+                        v = next[v];
+                    }
+                }
+                for start in 0..n {
+                    if !seen[start] {
+                        cycles += 1;
+                        let mut v = start;
+                        while !seen[v] {
+                            seen[v] = true;
+                            v = next[v];
+                        }
+                    }
+                }
+                if cycles != 1 {
+                    return;
+                }
+                for mates in &photons {
+                    let mut reached = vec![false; n];
+                    reached[0] = true;
+                    for _ in 1..n {
+                        for v in 0..n {
+                            for w in [next[v], mates[v]] {
+                                if w < n && (reached[v] || reached[w]) {
+                                    reached[v] = true;
+                                    reached[w] = true;
+                                }
+                            }
+                        }
+                    }
+                    if reached.iter().all(|&b| b) {
+                        inputs.push(graph(starts, next, mates));
+                    }
+                }
+            });
+        }
+    }
+    inputs
+}
+
+type Link = [usize; 3];
+
+fn links(g: &Graph) -> Vec<Link> {
+    let mut links = Vec::new();
+    let n = g.next.len();
+    for (i, &v) in g.incoming.iter().enumerate() {
+        links.push([2, n + i, v]);
+    }
+    for v in 0..n {
+        links.push([0, v, g.next[v]]);
+        if v < g.photon[v] {
+            links.push([1, v, g.photon[v]]);
+        }
+    }
+    links.sort_unstable();
+    links
+}
+
+fn rename(links: &[Link], p: &[usize]) -> Vec<Link> {
+    let point = |v| p.get(v).copied().unwrap_or(v);
+    let mut moved = Vec::new();
+    for &[kind, a, b] in links {
+        let (x, y) = (point(a), point(b));
+        moved.push(if kind == 1 && x > y {
+            [1, y, x]
+        } else {
+            [kind, x, y]
+        });
+    }
+    moved.sort_unstable();
+    moved
+}
+
+fn as_edges(set: &[Link]) -> Vec<Edge> {
+    set.iter()
+        .map(|&[k, a, b]| if k == 0 { fermion(a, b) } else { photon(a, b) })
+        .collect()
+}
+
+#[test]
+fn brute_force_every_small_single_cycle_and_zero_one_or_two_marks() {
+    let mut cases = small_single_cycle_inputs();
+    let singles = cases.len();
+    cases.extend([
+        graph(&[], &[1, 0, 3, 2], &[2, 3, 0, 1]), // two circles
+        graph(&[], &[0, 1], &[1, 0]),
+        graph(&[1], &[2, 0], &[1, 0]), // open line
+        graph(&[1, 0], &[2, 3], &[1, 0]),
+    ]);
+    let mut pairs = BTreeSet::new();
+    let mut count = 0;
+    for g in &cases {
+        let n = g.next.len();
+        let plain = links(g);
+        let mut maps = vec![];
+        permutations(&mut (0..n).collect::<Vec<_>>(), 0, &mut |p| {
+            maps.push((p.to_vec(), rename(&plain, p)));
+        });
+        let internal: Vec<_> = plain
+            .iter()
+            .copied()
+            .filter(|&[_, x, y]| x < n && y < n)
+            .collect();
+        let mut sets = vec![vec![]];
+        for (i, &edge) in internal.iter().enumerate() {
+            sets.push(vec![edge]);
+            for &earlier in &internal[..i] {
+                sets.push(vec![earlier, edge]);
+            }
+        }
+        let answer = QedAnswer::solve(g).unwrap();
+        let c = answer.canonical();
+        let target = links(&c.graph);
+        let root = c.image.iter().position(|&i| i == 0).unwrap();
+        for set in sets {
+            count += 1;
+            let edges = as_edges(&set);
+            let claim = answer.canon().mark(&edges).unwrap().claim();
+            let checked = check_qed_mark(g, &edges, &claim).unwrap();
+            let view = checked.canon();
+            let mut placements = BTreeSet::new();
+            let mut fixers = BTreeSet::new();
+            let mut candidates = BTreeSet::new();
+            let mut all = BTreeSet::new();
+            for (p, graph) in &maps {
+                let moved = rename(&set, p);
+                if *graph == plain {
+                    placements.insert(moved.clone());
+                    if moved == set {
+                        fixers.insert(p.clone());
+                    }
+                }
+                if *graph == target {
+                    // p = t a, so p(t⁻¹(0)) breaks ties by a(0).
+                    candidates.insert((moved.clone(), p[root], p));
+                }
+                all.insert((graph, moved));
+            }
+            let (best, _, first) = candidates.first().unwrap();
+            assert_eq!(claim.edges, as_edges(best));
+            assert_eq!(claim.image, **first);
+            assert_eq!(fixers, view.stabiliser().elements().collect());
+            assert_eq!(claim.multiplicity, placements.len());
+            assert_eq!(claim.roots.len(), fixers.len());
+            let mut roots: Vec<_> = fixers.iter().map(|p| c.image[p[root]]).collect();
+            roots.sort_unstable();
+            assert_eq!(claim.roots, roots);
+            let (graph, moved) = all.pop_first().unwrap();
+            pairs.insert(((n, graph.clone(), moved), (c.graph.clone(), claim.edges)));
+        }
+    }
+    // Either projection is injective on the distinct pairs of keys.
+    assert_eq!(
+        pairs.len(),
+        pairs.iter().map(|(x, _)| x).collect::<BTreeSet<_>>().len()
+    );
+    assert_eq!(
+        pairs.len(),
+        pairs.iter().map(|(_, y)| y).collect::<BTreeSet<_>>().len()
+    );
+    assert_eq!((singles, count, pairs.len()), (924, 11_196, 538));
 }

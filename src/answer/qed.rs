@@ -3,6 +3,8 @@
 //! Conjugate only when a caller asks for actual input permutations.
 
 use std::borrow::Cow;
+use std::cmp::Ordering;
+use std::collections::BTreeSet;
 use std::fmt;
 
 use crate::Sign;
@@ -236,13 +238,32 @@ pub struct QedMarked<'a> {
     representative: QedMarkedGraph<'a>,
     transporter: Cow<'a, [usize]>,
     group: QedGroup<'a>,
+    evidence: Evidence<'a>,
 }
 
 impl QedMarked<'_> {
-    /// This derived view is a producer result. Replaying the underlying
-    /// graph alone does not independently check the extra marking.
+    /// Only [checking the marked claim](check_qed_mark) upgrades this view.
+    /// Replaying the underlying graph alone leaves the mark unchecked.
     pub fn canon(&self) -> QedCanon<'_, QedMarkedGraph<'_>> {
-        graph_view(&self.representative, &self.transporter, &self.group)
+        let mut view = graph_view(&self.representative, &self.transporter, &self.group);
+        view.evidence = self.evidence;
+        view
+    }
+
+    /// Take an editable snapshot for replay against a separate caller input.
+    pub fn claim(&self) -> QedMarkClaim {
+        let c = &self.group.certificate;
+        QedMarkClaim {
+            canonical: (**c).clone(),
+            edges: self.representative.edges.clone(),
+            image: self.transporter.to_vec(),
+            roots: match &self.group.members {
+                Some(kept) => kept.iter().map(|&i| c.orbit[i]).collect(),
+                None => c.orbit.clone(),
+            },
+            multiplicity: self.multiplicity(),
+            coefficient: Sign::Positive,
+        }
     }
 
     /// Distinct placements of this set on the fixed, unmarked graph.
@@ -334,6 +355,148 @@ impl<'a> QedCanon<'a> {
                 certificate: Cow::Borrowed(c),
                 members,
             },
+            evidence: Evidence::PRODUCED,
         })
     }
+}
+
+/// An untrusted marked answer. The input graph and original edge set are
+/// supplied separately to [`check_qed_mark`].
+#[derive(Clone, Debug, Eq, PartialEq)]
+pub struct QedMarkClaim {
+    /// All unmarked fields, including the representative graph and Wick sign.
+    pub canonical: Canonical,
+    /// Sorted marked set on `canonical.graph`.
+    pub edges: Vec<Edge>,
+    /// First graph transport in symmetry order attaining this set.
+    pub image: Vec<usize>,
+    /// Subsequence of `canonical.orbit` for the setwise input stabiliser.
+    pub roots: Vec<usize>,
+    /// Number of distinct placements on the input graph.
+    pub multiplicity: usize,
+    /// Character of vertex relabelling, always [`Sign::Positive`].
+    pub coefficient: Sign,
+}
+
+/// First failing part of a marked replay.
+#[derive(Clone, Debug, Eq, PartialEq)]
+pub enum QedMarkCheckError {
+    Graph(CertificateError),
+    Mark(QedMarkError),
+    Representative,
+    Transport,
+    Roots,
+    Multiplicity,
+    Coefficient,
+}
+
+impl fmt::Display for QedMarkCheckError {
+    fn fmt(&self, out: &mut fmt::Formatter<'_>) -> fmt::Result {
+        match self {
+            Self::Graph(e) => e.fmt(out),
+            Self::Mark(e) => e.fmt(out),
+            Self::Representative => out.write_str("incorrect least marked set"),
+            Self::Transport => out.write_str("incorrect first marked transport"),
+            Self::Roots => out.write_str("incorrect marked stabiliser roots"),
+            Self::Multiplicity => out.write_str("incorrect placement multiplicity"),
+            Self::Coefficient => out.write_str("vertex relabelling must have positive sign"),
+        }
+    }
+}
+
+impl std::error::Error for QedMarkCheckError {}
+
+/// Replay the unmarked certificate, then test the marked claims by acting
+/// **on the input** with every input automorphism. This Rust check shares
+/// graph traversal, symmetry expansion and edge pushforward with the solver.
+///
+/// ```
+/// use canonicalisation::answer::{QedAnswer, Subject, check_qed_mark};
+/// use canonicalisation::qed::{Edge, Graph};
+/// let g = Graph { incoming: vec![], next: vec![1, 2, 3, 0], photon: vec![2, 3, 0, 1] };
+/// let edges = [Edge::Photon { left: 1, right: 3 }];
+/// let mut claim = QedAnswer::solve(&g)?.canon().mark(&edges)?.claim();
+/// let checked = check_qed_mark(&g, &edges, &claim)?;
+/// assert_eq!(checked.canon().evidence().checked_against(), Some(Subject::QedMarked(&g, &edges)));
+/// claim.multiplicity = 1;
+/// assert!(check_qed_mark(&g, &edges, &claim).is_err());
+/// # Ok::<(), Box<dyn std::error::Error>>(())
+/// ```
+pub fn check_qed_mark<'a>(
+    input: &'a Graph,
+    edges: &'a [Edge],
+    claim: &'a QedMarkClaim,
+) -> Result<QedMarked<'a>, QedMarkCheckError> {
+    use QedMarkCheckError as Error;
+
+    let c = &claim.canonical;
+    let answer = check_qed(input, c).map_err(Error::Graph)?;
+    if claim.coefficient != Sign::Positive {
+        return Err(Error::Coefficient);
+    }
+    let available: BTreeSet<_> = input.edges().collect();
+    let mut original = BTreeSet::new();
+    for &edge in edges {
+        if !available.contains(&edge) {
+            return Err(Error::Mark(QedMarkError::NotInternal(edge)));
+        }
+        if !original.insert(edge) {
+            return Err(Error::Mark(QedMarkError::Duplicate));
+        }
+    }
+
+    let mut kept = Vec::new();
+    let mut attained = false;
+    for (i, s) in answer.group.elements().enumerate() {
+        let moved: BTreeSet<_> = edges.iter().map(|&edge| push(edge, &s)).collect();
+        if moved == original {
+            kept.push(i);
+        }
+        // s followed by the unmarked transport ranges over all graph
+        // transports in the verified root order. Check the bound and first hit.
+        let image: BTreeSet<_> = moved.iter().map(|&edge| push(edge, &c.image)).collect();
+        match image.iter().cmp(&claim.edges) {
+            Ordering::Less => return Err(Error::Representative),
+            Ordering::Equal if !attained => {
+                if !s
+                    .iter()
+                    .map(|&v| c.image[v])
+                    .eq(claim.image.iter().copied())
+                {
+                    return Err(Error::Transport);
+                }
+                attained = true;
+            }
+            _ => {}
+        }
+    }
+    if !attained {
+        return Err(Error::Representative);
+    }
+    if !kept
+        .iter()
+        .map(|&i| c.orbit[i])
+        .eq(claim.roots.iter().copied())
+    {
+        return Err(Error::Roots);
+    }
+    if claim.multiplicity.checked_mul(kept.len()) != Some(c.order) {
+        return Err(Error::Multiplicity);
+    }
+    Ok(QedMarked {
+        representative: QedMarkedGraph {
+            graph: &c.graph,
+            edges: claim.edges.clone(),
+        },
+        transporter: Cow::Borrowed(&claim.image),
+        group: QedGroup {
+            input,
+            certificate: Cow::Borrowed(c),
+            members: (kept.len() != c.order).then_some(kept),
+        },
+        evidence: Evidence {
+            origin: Support::Claimed,
+            replay: Replay::Complete(Subject::QedMarked(input, edges)),
+        },
+    })
 }

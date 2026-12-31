@@ -524,6 +524,14 @@ theorem input_first (ok : canonicalise g = some p) :
     · have lt := List.rel_of_pairwise_cons sorted mem
       exact False.elim (Nat.not_lt_zero _ (zero ▸ lt))
 
+/-- Scanning the input group and then applying the displayed graph map
+visits the same candidates in the same order as the representative scan. -/
+theorem input_scan (ok : canonicalise g = some p) :
+    (inputGroup p).map (compose · p.image) = transports p := by
+  rw [inputGroup, List.map_map]
+  refine (List.map_congr_left (g := id) fun s hs => ?_).trans (List.map_id _)
+  exact undo_right (transport ok) ((transports_exact ok).mem _ |>.mp hs)
+
 /-- The scan starts with the displayed graph transport and replaces it
 only at a strict improvement, even when several transports give the same set. -/
 theorem witness_scan (ok : canonicalise g = some p) (m : List Edge) :
