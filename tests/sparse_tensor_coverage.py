@@ -167,9 +167,12 @@ fixers 1
 sparse-cover-v1
 order 1
 """)
-    # A true subgroup, all graph lifts, consistent order and surviving
-    # sign. Only the independent test for a pure negative identity fails.
+    # All graph lifts are present and the sign fits the empty list. With the
+    # full order only the search for a listed pure negative identity fails.
     omitted = raw.replace("fixers 1\n- 0 1 0 1 2 3", "fixers 0")
+    reject(omitted.replace("sign 0", "sign +"))
+    # A true subgroup and its own order. The order is wrong as well, since
+    # the checker decides itself whether the kernel doubles the graph count.
     reject(omitted.replace("sign 0\norder 2", "sign +\norder 1"))
     # Identity really reaches this different word. The graph reader must
     # still force a unique canonical word, even on cancellation.

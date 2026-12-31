@@ -1,5 +1,5 @@
 """Independent unpruned refinement oracle, graph replay and hostile edits."""
-from itertools import combinations, permutations
+from itertools import combinations, permutations, product
 from math import factorial
 from pathlib import Path
 import random
@@ -158,6 +158,56 @@ def check_small(producer, checker, graph, proof):
     return len(cases)
 
 
+def cfi_k4(twisted):
+    """Cai, Fürer and Immerman's gadgets on K4, with an even or an odd number of twists."""
+    lines = list(combinations(range(4), 2))
+    ports = {(v, i, b): None for v in range(4) for i, e in enumerate(lines) if v in e for b in (0, 1)}
+    ports = {key: j for j, key in enumerate(ports)}
+    colours, edges = [0] * len(ports), []
+    for v in range(4):
+        near = [i for i, e in enumerate(lines) if v in e]
+        for bits in product((0, 1), repeat=3):
+            if sum(bits) % 2 == 0:
+                edges += [(ports[v, i, b], len(colours)) for i, b in zip(near, bits)]
+                colours.append(1)
+    edges += [(ports[u, i, b], ports[v, i, b ^ (twisted and i == 0)])
+              for i, (u, v) in enumerate(lines) for b in (0, 1)]
+    return colours, edges
+
+
+def check_unsplit(producer, checker, graph, proof):
+    """Pairs that colour refinement cannot tell apart at the root. The orders are known."""
+    def cycle(n, start=0):
+        return [(start + i, start + (i + 1) % n) for i in range(n)]
+    cells = list(combinations(range(16), 2))
+    rook = [(a, b) for a, b in cells if a // 4 == b // 4 or a % 4 == b % 4]
+    steps = {(0, 1), (0, 3), (1, 0), (3, 0), (1, 1), (3, 3)}
+    shrikhande = [(a, b) for a, b in cells if ((b//4 - a//4) % 4, (b - a) % 4) in steps]
+    petersen = cycle(5) + [(i, i+5) for i in range(5)] + [(5+i, 5 + (i+2) % 5) for i in range(5)]
+    double = petersen + [(a+10, b+10) for a, b in petersen]
+    prism = cycle(10) + cycle(10, 10) + [(i, i+10) for i in range(10)]
+    rng = random.Random(918273)
+    for pair in ((([0] * 6, cycle(6)), 12), (([0] * 6, cycle(3) + cycle(3, 3)), 72)), \
+                ((([0] * 7, cycle(7)), 14), (([0] * 7, cycle(3) + cycle(4, 3)), 48)), \
+                ((([0] * 16, rook), 1152), (([0] * 16, shrikhande), 192)), \
+                ((([0] * 20, double), 28800), (([0] * 20, prism), 40)), \
+                ((cfi_k4(False), 192), (cfi_k4(True), 192)):
+        found = []
+        for (colours, edges), order in pair:
+            n, forms = len(colours), set()
+            for _ in range(3):
+                p = rng.sample(range(n), n)
+                moved = [colours[p.index(v)] for v in range(n)]
+                graph.write_text(dimacs(moved, [(p[a], p[b]) for a, b in edges]))
+                raw = run([producer, graph, "1000"]).stdout
+                proof.write_text(raw)
+                assert f"order {order}," in run([checker, graph, proof]).stdout
+                forms.add(tuple(raw.splitlines()[3:4+n]))
+            assert len(forms) == 1, "representative depends on the numbering"
+            found.append(forms.pop())
+        assert found[0] != found[1]
+
+
 def hostile(producer, checker, graph, proof):
     source = (ROOT / "examples/coverage-fork.dimacs").read_text()
     graph.write_text(source)
@@ -244,6 +294,7 @@ def main():
     with tempfile.TemporaryDirectory() as output:
         graph, proof = Path(output) / "g.dimacs", Path(output) / "g.cover"
         cases = check_small(producer, checker, graph, proof)
+        check_unsplit(producer, checker, graph, proof)
         hostile(producer, checker, graph, proof)
         check_tensors(producer, checker, Path(output))
         for n, edges, order, nodes in (
@@ -256,7 +307,7 @@ def main():
             result = run([checker, graph, proof, str(nodes)]).stdout
             assert f"order {order}," in result
     print(f"sparse coverage verified on {cases} small trees and exhaustive map sets, "
-          "three large orders, bound checks and hostile edits")
+          "five pairs that refinement does not split, three large orders, bound checks and hostile edits")
 
 
 if __name__ == "__main__":
