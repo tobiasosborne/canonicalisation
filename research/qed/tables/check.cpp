@@ -22,6 +22,12 @@ static void invalid() {
     reject<std::invalid_argument>([]{ Stream t(5,1); });
     reject<std::invalid_argument>([]{ Stream t(2,-1); });
     reject<std::invalid_argument>([]{ Stream t(3,6,static_cast<Projection>(2)); });
+    for (auto channel : {Projection::rational, Projection::zeta3})
+        for (int H = 2; H <= 4; ++H) for (int limit = 0; limit <= 5; ++limit) {
+            Stream small(H,limit,channel);
+            while (small.next()) {}
+            require(small.degree() == limit+2*(H-1)+1);
+        }
     Stream unit(2,0,Projection::zeta3);
     require(unit.next());
     require(unit(0,0,0,0,1,1)[2] == 2*unit.scale());
