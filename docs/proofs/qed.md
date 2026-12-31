@@ -1,7 +1,7 @@
 # First-contact generation of QED diagrams
 
 [Guide](../qed.md) · [Graph and sign proofs](qed-graph.md) ·
-[General counting proof](qed-counts.md)
+[General counting proof](qed-counts.md) · [Propagator marks](qed-mark.md)
 
 ## Assumptions and claims
 
@@ -263,7 +263,10 @@ by B. These counts sum to $v+f$. They are independent of the order of
 the lengths and of all remaining graph data. Sorting and adding the
 resulting counts therefore gives the exact next histogram by induction
 using `insertBij`. In 1PI mode drop the end insertions. Apply the Furry
-cut to the final lengths.
+cut to the final lengths. The optional single-cycle selector then
+retains a row exactly when its length list has one entry. Thus
+`Census::with_closed_loops(1)` and the stream predicate agree, including
+the two sign counts and the labelled mass of each retained row (R ⟨1⟩2).
 
 **⟨1⟩3. Split signs.** For $f<2$ only the parity of the number of cycles
 matters. For $f\ge2$ the factor $(f-1)!f!$ is even. A fixed transposition
@@ -388,6 +391,10 @@ $63\,540$ and $10\,584$ classes, and a count of $10\,584$ retained
 entries in the first. [The integration test](../../tests/qed_replay.py)
 also compares the actual sorted lists of keys for this slice and the
 additional Furry cut.
+
+The [marked replay](qed-mark.md#d-replay-binding-and-limits) checks
+a single diagram and edge set supplied separately by the caller.
+It makes no stream coverage claim.
 
 The reader streams [text records](../../lean/QEDMain.lean) and applies
 the proved `step`. Parsing, command-line flags, the IO loop, compilation,

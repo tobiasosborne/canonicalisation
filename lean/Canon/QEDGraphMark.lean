@@ -696,4 +696,12 @@ theorem scalar_action (d : Diagram g) (f : Carries t g m h n) (bit : Bool) :
   rw [(f.classification d).2, Bool.xor_self]
   cases bit <;> simp [Sign.allows, show ∃ s, Carries s g m h n from ⟨_, f⟩]
 
+/-- The only scalar answer describing the bits realised by the retained
+members is positive, even if the physical class is negative. -/
+theorem stabiliser_character (ok : canonicalise g = some p) (a : Marking g m) (sign : Sign) :
+    (∀ bit, (∃ s ∈ stabiliser p m, ((classify g).negative ^^ (classify g).negative) = bit) ↔
+      sign.allows bit = true) ↔ sign = .positive := by
+  simp only [(stabiliser_exact ok m).2, scalar_action (canonicalise_eq ok).1 (Carries.refl a)]
+  cases sign <;> decide
+
 end Canon.QEDGraph.Mark

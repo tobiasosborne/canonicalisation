@@ -421,6 +421,8 @@ fn replay_binds_both_inputs_and_keeps_wick_sign_separate() {
     assert_eq!(view.evidence().order(), OrderEvidence::Exact);
     assert_eq!(view.evidence().coefficient(), Support::Checked);
     assert_eq!(view.stabiliser().order(), 2);
+    // Same root image as the identity, but the arrows are reversed.
+    assert!(!view.stabiliser().contains(&[0, 3, 2, 1]));
     assert!(view.class().negative);
     assert_eq!(view.coefficient().scalar(), Some(Sign::Positive));
     // Both choices to the least set are genuine. The certificate specifies
@@ -670,6 +672,12 @@ fn brute_force_every_small_single_cycle_and_zero_one_or_two_marks() {
             assert_eq!(claim.edges, as_edges(best));
             assert_eq!(claim.image, **first);
             assert_eq!(fixers, view.stabiliser().elements().collect());
+            let images = answer
+                .canon()
+                .stabiliser()
+                .elements()
+                .map(|p| rename(&set, &p));
+            assert_eq!(placements, images.collect());
             assert_eq!(claim.multiplicity, placements.len());
             assert_eq!(claim.roots.len(), fixers.len());
             let mut roots: Vec<_> = fixers.iter().map(|p| c.image[p[root]]).collect();
