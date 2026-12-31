@@ -161,4 +161,35 @@ theorem prefixFrame_project (M : Matching n) (left : Nat)
     (t : Transport (quartic M left) (quartic M left)) :
     (prefixFrame M left).project t = toMove t := rfl
 
+/-- The order and subgroup, including agreement with any independently
+accepted frame chain. The bases may contain repeats but must cover both sorts. -/
+structure FrameResult (A : Glued.Frame n) (S : List (Move n)) (order : Nat) : Prop where
+  group : Glued.Exact (Glued.moves n) A.Fix S order
+  agree : ∀ {vs fs T r}, (∀ i, i ∈ vs) → (∀ i, i ∈ fs) → A.check vs fs T = some r →
+    order = r ∧ ∀ g, Schreier.Generated (Glued.moves n) S g ↔
+      Schreier.Generated (Glued.moves n) T g
+
+theorem Framing.result (F : Framing D A) (v : Coverage.Verified D.graph c) :
+    FrameResult A (F.generators v) c.order :=
+  ⟨F.exact v, fun vs fs ok => F.agree v vs fs ok⟩
+
+/-- Starting with the caller's literal word, project each submitted generator
+onto its original slots. Colour zero is the ordered prefix. -/
+theorem prefix_result {w : Array Nat} {left : Nat} (ok : checkQuartic n left w c) :
+    left ≤ n ∧ ∃ M : Matching n, mateWord M = w ∧
+      ∃ v : Coverage.Verified (quartic M left).graph c,
+        FrameResult (Glued.marked M (Glued.initial n left))
+          ((checkedGenerators v).map toMove) c.order := by
+  obtain ⟨le, M, eq, v, _⟩ := quartic_exact ok
+  exact ⟨le, M, eq, v, (prefixFrame M left).result v⟩
+
+/-- With every vertex on side zero the very same projection gives the
+unmarked group, including exchanges of the two former sides. -/
+theorem whole_result {w : Array Nat} (ok : checkQuartic n n w c) :
+    ∃ M : Matching n, mateWord M = w ∧
+      ∃ v : Coverage.Verified (quartic M).graph c,
+        FrameResult (Glued.whole M) ((checkedGenerators v).map toMove) c.order := by
+  obtain ⟨_, M, eq, v, _⟩ := quartic_exact ok
+  exact ⟨M, eq, v, (whole M).result v⟩
+
 end Canon.FlagIncidence
