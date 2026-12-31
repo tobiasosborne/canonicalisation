@@ -3,6 +3,7 @@ from fractions import Fraction as F
 from math import comb, factorial
 from unittest import TestCase, main
 
+from diagonal import batch
 from oracle import raw
 from sunset import E, W, bare, insertion, integrate, one, self_dual, total, trace
 
@@ -63,17 +64,20 @@ class Checks(TestCase):
 
     def test_self_dual(self):
         # Dunne and Schubert, hep-th/0205004 (1.5), from the digamma series.
-        b = bernoulli(16)
-        for n in range(2, 9):
+        b = bernoulli(100)
+        table = batch(50)
+        self.assertEqual(list(table), list(range(2, 51)))
+        for n in range(2, 51):
             c = [b[2*j]/(2*j) for j in range(1, n)]
             sd2 = ((2*n-3)*c[-1]+3*sum(v*w for v, w in zip(c, c[::-1])))/4
             sd1 = (1-2*n)*b[2*n]*factorial(2*n-3)/factorial(2*n)
-            a, bare2 = self_dual(n, 0)
-            ct = [insertion(n-j, j) for j in range(n+1)]
-            self.assertEqual(a[0], sd1)
-            self.assertEqual(bare2[0], -3*(n-1)*sd1)
-            self.assertEqual(tuple(v+sum(row)/4**n for v, row in zip(bare2, zip(*ct))),
-                             (0, sd2))
+            a, bare2, finite = table[n]
+            self.assertEqual((a[0], bare2[0], finite), (sd1, -3*(n-1)*sd1, sd2))
+            if n <= 8:
+                self.assertEqual(self_dual(n, 1), (a, bare2))
+                ct = [insertion(n-j, j) for j in range(n+1)]
+                self.assertEqual(tuple(v+sum(row)/4**n for v, row in zip(bare2, zip(*ct))),
+                                 (0, sd2))
 
     def test_mutations(self):
         cases = [(2, 0), (1, 1)]

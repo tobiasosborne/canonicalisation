@@ -10,7 +10,9 @@ Run [check.sh](check.sh) from any directory. The Python part needs only
 the standard library. Run `python3 -B sunset.py 3 --depth 1` here for
 six photons. [sunset.py](sunset.py) is the producer and [checks.py](checks.py)
 holds the comparison values. [oracle.py](oracle.py) independently evaluates
-the unexpanded propagator factors by Clifford multiplication and interpolation.
+the raw propagator factors by Clifford multiplication and interpolation.
+For [100 photons in equal fields](#equal-fields-through-100-photons),
+run `python3 -B diagonal.py 50`.
 
 ## Interface for mass insertions
 
@@ -32,6 +34,8 @@ $\epsilon$, with inclusive bounds.
 | `total(i,j,k)` | their sum, with a pole check | −1 to k |
 | `self_dual(n,k)` | pair of one-loop and bare sunset coefficients of $z^n$, $z=4x=4y$ | 0 to k+1, −1 to k |
 
+For a range of equal-field degrees use `diagonal.batch(N)[n]` for these
+two triples and the finite renormalized coefficient, with $2\le n\le N$.
 For example, `self_dual(n,1)` gives the following triples.
 
 | n | One loop | Bare two loops |
@@ -540,3 +544,139 @@ trace, locality and inverse identities. The analytic input, the derivation
 of the QED kernel, the all-order translation to the polynomial remainder,
 the implementation of the Python programs and the independent comparisons
 remain outside Lean. The high-order checks are finite evidence.
+
+## Equal fields through 100 photons
+
+[diagonal.py](diagonal.py) computes every degree $2$ through $N$ in
+one call to `batch(N)`. Each entry, indexed by $n$, contains the one-loop
+Taylor triple, bare Laurent triple and finite renormalized two-loop
+coefficient of $z^n$, with the factors given at the top removed. For the
+hundred-photon case run `python3 -B diagonal.py 50`. This section
+specializes the regulated integral before expanding. It uses no
+self-dual answer as input.
+
+**Claim.** With the hypotheses of the derivation, the following two
+single-variable divisions and convolutions compute all three outputs
+at every $n\ge2$.
+
+### ⟨1⟩1. Sum the plane factors exactly
+
+Set $q=q_x=q_y$, $H=H(q)$, $D=D(q)$, $\tau=kq^2$,
+$\sigma=vH(uq)+uH(vq)$ and $J=1+w(\sigma-1)$. The hyperbolic addition
+formulas give
+
+$$
+ H(uq)H(vq)+\tau=H\sigma,\qquad
+ D(uq)D(vq)=D\sigma^2 .
+$$
+
+Indeed $\sigma=kq(\coth(uq)+\coth(vq))$, and multiplication by
+$\coth((u+v)q)$ produces the first identity. Squaring and using
+$\coth^2 t-1=\operatorname{csch}^2 t$ gives the second
+(`coth_addition`). Thus $P+Q=H\sigma/J$, $Q=\tau/J$ and
+$U=D\sigma^2/J^2$. Substitute into (7) to get (`diagonal_kernel`)
+
+$$
+ \begin{aligned}
+ f={}&(p+2\epsilon)(d H^2\sigma-8H\tau)\frac{\sigma}{J^2}
+ -\epsilon((d-2)H^2\sigma-8H\tau)\frac{\sigma w}{J^2}\\
+ &+D((d-2)H\sigma-4\tau)\frac{2\sigma^2w}{J^3}.
+ \end{aligned}
+$$
+
+Here $p$ is fixed by the requested order and $[q^{2n}]f$ sums all
+orientations at that order. Divide by $4^n$ for $z^n$.
+
+### ⟨1⟩2. Integrate the photon parameter before expanding the field
+
+**⟨2⟩1.** Put $L=\log(\sigma)/(\sigma-1)$ and
+$G=(\sigma L-1)/(\sigma-1)$, with values $1,1/2$ at $\sigma=1$.
+For the three displayed fractions in order, integration against
+$(1-w)^{-\epsilon}dw$ on the unit interval yields
+
+$$
+ 1+\epsilon L+O(\epsilon^2),\qquad G+O(\epsilon),\qquad
+ 1+\epsilon(L+G)+O(\epsilon^2).
+$$
+
+For the first, $r=\sigma w/J$ has $dr=\sigma dw/J^2$ and
+$1-w=(1-r)/(1-(1-1/\sigma)r)$. Integrating $-\log(1-w)$ in $r$
+gives $L$. For the second, integrate $w/J^2$ by setting
+$J=1+(\sigma-1)w$. For the third, apply
+$-\sigma^2\partial_\sigma$ to the first integral divided by $\sigma$,
+using $-\sigma L'=G$.
+
+**⟨2⟩2.** By ⟨1⟩1 and `diagonal_first_order`, the integrated result
+through first order is $f_0+\epsilon f_1$ with
+
+$$
+ \begin{aligned}
+ f_0&=(4pH^2+2DH)\sigma-(8pH+4D)\tau,\\
+ f_1&=((8-2p)H^2-2DH)\sigma-16H\tau+f_0 L\\
+    &\quad+((2DH-2H^2)\sigma+(8H-4D)\tau)G.
+ \end{aligned}
+$$
+
+This is enough away from the pole. At $k=0$ use the exact endpoint
+of ⟨1⟩4 in the main derivation. The $w$ integral there, divided by
+$c=[q^{2n}]H^2$, is
+$(p+2\epsilon)(4-2\epsilon)/(1-\epsilon)-2(p+\epsilon)/(2-\epsilon)$.
+Its first three coefficients are
+$3p,\ 7+3p/2,\ 7/2+7p/4$ (`integrated_endpoint`).
+
+### ⟨1⟩3. Reduce the remaining averages to two divisions
+
+**⟨2⟩1.** Let $S_l=u^l+v^l$ as before. Since
+$\sigma=kq\sinh q/(\sinh(uq)\sinh(vq))$, integration of the logarithmic
+derivative of $\sinh q/q$ gives
+
+$$
+ \log\sigma=\sum_{i\ge1} \frac{h_i}{2i}(1-S_{2i})q^{2i},\qquad
+ V_*=\frac{\sigma-1}{\tau}=\sum_{i\ge0} h_{i+1} S_{2i+1} q^{2i}.
+$$
+
+Now $V_*(0)=1/3$. Thus `solve` can divide first $\log\sigma/\tau$
+and then $(L-1)/\tau$ by $V_*$, obtaining $L$ and $G-L$.
+Both numerators before division by $\tau$ vanish for $k=0$ and for
+$q=0$, so no negative powers are needed. Forming $G$ through order $N$
+uses $L$ through $N+1$ and the input through $N+2$. Multiplication by
+the common denominator of each row only changes the representation of
+the rational recurrence. The two triangular solves have at most
+$O(N^4)$ scalar multiply-adds and $O(N^2)$ stored coefficients, counting
+arithmetic operations without a bit-cost bound.
+
+**⟨2⟩2.** Write $[A]=\int_0^1(A-A|_{k=0})du/k$ and
+$\langle A\rangle=\int_0^1 A\,du$. Compute these linear forms on
+polynomial rows by $\langle k^j\rangle=j!^2/(2j+1)!$. In particular
+$[\sigma L]=[L]+[\log\sigma]$, $[\sigma G]=[G]+[\sigma L]$
+(`diagonal_averages`), and $[\tau A]=q^2\langle A\rangle$.
+For the log-weighted version of $[\sigma]$ insert $\log k$ in the
+integrand. At $i\ge1$, the ordinary weight gives $h_i/i$, and the
+log-weight gives $-(h_i/i)(H_{2i}^{(1)}+1/(2i))$. This follows by
+integrating $u^{2i-1}+v^{2i-1}$ against $1$ and $\log(uv)$,
+respectively. The log weight for $\tau$ is $-2q^2$.
+Use $[q^{2i}]H^2=(1-2i)h_i+\mathbf1_{i=1}$ and
+$[q^{2i}]DH=(1-i)[q^{2i}]H^2$ by differentiating $H^2$.
+These identities give all averages used in `batch`.
+
+**⟨2⟩3.** Set $r_0=[q^{2n}][f_0]$ and let $r_1$ be
+$[q^{2n}][f_1]$ plus the log-weighted $[q^{2n}][f_0]$, which comes
+from $k^\epsilon$. By ⟨1⟩2 and $A_0=2/\epsilon$, the bare triple is
+the first three coefficients of
+
+$$
+ -\frac{(1+2\epsilon)_{p-1}}{4^{n+1}}
+ \left(6pc+\epsilon((14+3p)c+r_0)
+ +\epsilon^2((7+7p/2)c+r_1)\right).
+$$
+
+For $c=(1-2n)h_n$, use (3) and (10) with $h=c/4^n$ for the one-loop
+and insertion terms. **QED.**
+
+The checks compare all 49 finite pairs through $n=50$ against the
+independently generated Bernoulli formula and compare both full triples
+through $n=8$ against the two-plane integral. The order-$\epsilon$
+values past $n=8$ have no separate numerical oracle here. The extra Lean
+lemmas cover the equal-field algebra, with the three photon moments
+supplied as input. They do not prove the integration or the Python
+batch implementation.
