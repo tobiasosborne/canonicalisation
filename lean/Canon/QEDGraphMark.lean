@@ -704,4 +704,37 @@ theorem stabiliser_character (ok : canonicalise g = some p) (a : Marking g m) (s
   simp only [(stabiliser_exact ok m).2, scalar_action (canonicalise_eq ok).1 (Carries.refl a)]
   cases sign <;> decide
 
+/-! The two theorems above compare the classes of the endpoints. Their bit does
+not depend on the map, so they cannot detect a sign carried by a move. The
+sign with which a move reorders the fermion fields is a separate question. -/
+
+/-- New positions of the pair of fermion fields at each vertex, in the old
+vertex order. External fields are not listed since they stay in place. -/
+def fieldOrder (s : List Nat) : List Nat := s.flatMap fun w => [2 * w, 2 * w + 1]
+
+/-- Moving whole vertices is an even permutation of the fermion fields, also
+when the permutation of the vertices is odd. -/
+theorem fieldOrder_even {s : List Nat} (nd : s.Nodup) : odd (fieldOrder s) = false := by
+  induction s with
+  | nil => rfl
+  | cons x xs ih =>
+    obtain ⟨fresh, nd⟩ := List.nodup_cons.mp nd
+    have same : (fieldOrder xs).map (fun y => decide (y < 2 * x + 1)) =
+        (fieldOrder xs).map (fun y => decide (y < 2 * x)) := by
+      refine List.map_congr_left fun y hy => ?_
+      obtain ⟨w, hw, h⟩ := List.mem_flatMap.mp hy
+      have ne : w ≠ x := fun e => fresh (e ▸ hw)
+      simp only [List.mem_cons, List.not_mem_nil, or_false] at h
+      rw [decide_eq_decide]; omega
+    have tail := ih nd
+    unfold odd at tail ⊢
+    change CycleSymmetry.inversions id (2 * x :: (2 * x + 1) :: fieldOrder xs) = false
+    simp only [CycleSymmetry.inversions, tail, List.map_cons, CycleSymmetry.xorList, id_eq, same]
+    simp
+
+/-- Every transport of a marked diagram, and in particular every fixer, acts
+with positive sign on the fields. No odd fixer can force a zero. -/
+theorem Carries.even (f : Carries s g m h n) : odd (fieldOrder s) = false :=
+  fieldOrder_even (f.1.perm.nodup_iff.mpr List.nodup_range)
+
 end Canon.QEDGraph.Mark

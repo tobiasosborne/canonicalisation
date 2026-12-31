@@ -157,10 +157,22 @@ is false for every map. There is at least one map to the key by ⟨1⟩5,
 and the identity for the stabiliser by ⟨1⟩4. In both applications the
 attainable bits are exactly those allowed by `Sign.positive`
 (`scalar_action`). Of the three scalar outcomes, only positive
-describes the retained members (`stabiliser_character`). Thus a
-physical minus survives relabelling and no mark forces a scalar zero.
-QED. No extra arrow reversal, Furry cancellation, linear identity or
-fusion rule enters the action.
+describes the retained members (`stabiliser_character`).
+
+> **⟨2⟩1.** The comparison above only sees the two endpoints. For a fixer
+> it compares a graph with itself, so it would miss a sign carried by the
+> move. That sign needs its own argument.
+>
+> **⟨2⟩2.** A move takes $\bar\psi_v\psi_v$ to the fields at its new
+> vertex and leaves the external fields in place. Two vertices in the
+> opposite order contribute four inversions of fields, and the two fields
+> of one vertex stay in order. The permutation of the fields is
+> therefore even, even when the permutation of the vertices is odd
+> (`fieldOrder_even`). This holds for every marked map (`Carries.even`).
+
+Thus a physical minus survives relabelling and no odd fixer exists that
+could force a scalar zero. QED. No extra arrow reversal, Furry
+cancellation, linear identity or fusion rule enters the action.
 
 ## D. Replay, binding and limits
 
@@ -214,7 +226,7 @@ of the Rust code to the model remain outside the kernel proof.
 | `QedGroup::elements`, `order` | `input_exact`, `input_first`, `roots_ordered`, `scan_members`, `stabiliser_exact`, `retained_spec` |
 | `QedGroup::contains` | `root_iff`, `retained_spec` after the underlying automorphism test |
 | `QedCanon::mark` | `validate_mark`, `Edge.code_lt`, `scan_label`, `stabiliser_pullback`, `scan_members`, `witness_scan`, `stabiliser_group` |
-| `QedMarked::canon`, `QedCanon::class` | `witness_spec`, `key_valid`, `marked_complete`, `Carries.classification`, `scalar_action`, `stabiliser_character` |
+| `QedMarked::canon`, `QedCanon::class` | `witness_spec`, `key_valid`, `marked_complete`, `Carries.classification`, `Carries.even`, `scalar_action`, `stabiliser_character` |
 | `QedCanon::contains_transport` | `contains_transport`, `transport_coset` (use the empty mark for a plain graph) |
 | `QedMarked::transporter_to` | `between`, `marked_complete`, `transport_coset` |
 | `QedMarked::multiplicity` | `fibre`, `placements_exact`, `multiplicity_exact` |
