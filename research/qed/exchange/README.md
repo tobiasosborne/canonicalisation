@@ -31,7 +31,11 @@ photon power differences separately. This route needs a C++17 compiler,
 GMP with its C++ headers, and Python 3.10+. It calculates both poles and
 the finite rational coefficient. The final column is read from the
 [separate projection](../crossed/coefficients.csv), checking its two
-channel weights.
+channel weights. To avoid any cut-table input, pass `--independent`
+to generate all columns from the scalar streams or `--zeta` to print
+just the order and the computed $\zeta(3)$ multiplier. For example
+`bash research/qed/exchange/generate.sh --independent {2..8}`
+regenerates [bare.txt](bare.txt) using both streams.
 
 ## 1. Put the flux in one coefficient
 
