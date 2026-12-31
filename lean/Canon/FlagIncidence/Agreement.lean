@@ -106,12 +106,18 @@ theorem piece_frame_result {w : Array Nat} (ok : checkPiece m w c d)
 
 namespace PieceReplay
 
-/-- Compare all three orders and both generated subgroups. The glued
-kernel list consists of the generators that the kernel frame accepts. -/
+/-- Compare the realised leg permutations, all three orders and both generated
+subgroups. The glued kernel list consists of the generators that the
+kernel frame accepts. -/
 structure Agreement (v : PieceReplay M C c d) (r : PieceReport n) : Prop where
   order : c.order = r.order
   kernelOrder : d.order = r.kernelOrder
   image : c.order / d.order = r.image
+  boundary : ∀ p, Generated (Transport.legGroup (Side.diagram C M))
+      ((checkedGenerators v.free).map Transport.onLeg) p ↔
+    ∃ g, Generated (moves n) r.generators g ∧
+      ∀ i : Fin (Side.diagram C M).legs.length, ((onLegs n).act (legs M C) g)[i.val]? =
+        some (Side.embed C ((Side.diagram C M).numbering.inv (p i)).val)
   group : ∀ g, Generated (moves n) ((Side.free M C).generators v.free) g ↔
     Generated (moves n) r.generators g
   kernelGroup : ∀ g, Generated (moves n) ((Side.pinned M C).generators v.pinned) g ↔
@@ -121,9 +127,22 @@ theorem agree (v : PieceReplay M C c d) {r : PieceReport n} (h : r.Correct M C) 
     v.Agreement r := by
   have a := v.group.group
   have b := v.kernelGroup.group
-  exact ⟨a.size.unique h.group.size, b.size.unique h.pinned.size, Size.unique v.image h.image,
+  refine ⟨a.size.unique h.group.size, b.size.unique h.pinned.size, Size.unique v.image h.image, ?_,
     fun g => (a.iff (piece M C).subgroup g).trans (h.group.iff (piece M C).subgroup g).symm,
     fun g => (b.iff (kernel M C).subgroup g).trans (h.pinned.iff (kernel M C).subgroup g).symm⟩
+  intro p
+  rw [image_generators v.free]
+  constructor
+  · rintro ⟨t, rfl⟩
+    exact ⟨Side.extend t, (h.group.iff (piece M C).subgroup _).mpr (Side.extend_fix t),
+      Side.effect_at t⟩
+  · rintro ⟨g, gen, effect⟩
+    have fix := (h.group.iff (piece M C).subgroup g).mp gen
+    refine ⟨Side.restrict fix, CycleSymmetry.Bij.ext fun i => ?_⟩
+    have eq := Side.effect_at (Side.restrict fix) i
+    rw [Side.extend_restrict, effect] at eq
+    exact (Side.diagram C M).numbering.symm.inj
+      (Subtype.ext (Side.embed_inj C (Option.some.inj eq.symm)))
 
 end PieceReplay
 

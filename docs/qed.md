@@ -318,9 +318,19 @@ above with the eight-cycle slice of the 744 proper even classes. Replacing
 one record with a distinct valid two-cycle class passes `even` at the
 same count and fails `one-even`.
 
+For zero pairs, $P>0$ photons and $L>0$ loops, `one` and `one-even`
+also require the [proved class count](proofs/qed-chords.md#f-exhaustiveness-in-the-general-graph-replay).
+With $c=L-1$ chords and $n=2c+P-1$ it is $n!/(2^c c!)$, or zero
+when `one-even` excludes the odd circle. Both connected and proper
+use this count. Lowering the expected count cannot hide a missing row.
+
 A record is one line
 of twelve fields separated by `|`. Each field is a space-separated list of
 decimal natural numbers. Leave a field empty for the empty list.
+Both Lean QED readers require ASCII digits without leading zeros
+except for `0` itself, including in arguments and marked claims.
+For impossible rooted dimensions the chord reader accepts only an
+empty stream and reports that the dimensions admit no diagram.
 
 | Fields | Contents |
 |---|---|

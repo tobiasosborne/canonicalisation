@@ -7,19 +7,19 @@ from pathlib import Path
 
 def marks(producer, checker):
     """The input is a separate argument, never read back from the answer."""
-    def check(problem, claim, valid):
+    def check(problem, claim, reason=None):
         result = subprocess.run(
             [checker, "--mark", problem], input=claim, capture_output=True, check=False
         )
-        if valid:
+        if reason is None:
             if result.returncode or result.stdout != b"verified marked QED class\n":
                 raise RuntimeError((problem, claim, result))
-        elif result.returncode != 1 or not result.stderr.startswith(b"canon-qed-check:"):
-            raise RuntimeError(("expected marked rejection", problem, claim, result))
+        elif result.returncode != 1 or result.stderr != f"canon-qed-check: {reason}\n".encode():
+            raise RuntimeError(("wrong marked rejection", problem, claim, reason, result))
 
     def solve(problem):
         claim = subprocess.check_output([producer, "--mark", problem])
-        check(problem, claim, True)
+        check(problem, claim)
         return claim
 
     base = "|1 2 3 0|2 3 0 1|"
@@ -29,39 +29,54 @@ def marks(producer, checker):
     if claim != expected:
         raise RuntimeError("marked certificate differs from the four-vertex calculation")
 
-    def change(**edits):
+    for token in ("0_3", "03"):
+        check(problem.replace("3", token, 1), claim, "expected incoming|next|photon|edges")
+        check(problem, claim.replace(b"3", token.encode(), 1), "malformed marked claim")
+
+    def change(reason, **edits):
         fields = claim.rstrip(b"\n").split(b"|")
         for index, value in edits.items():
             fields[int(index[1:])] = value
-        check(problem, b"|".join(fields) + b"\n", False)
+        check(problem, b"|".join(fields) + b"\n", reason)
 
-    change(f3=b"1 2 3 0")  # later unmarked tie
-    change(f5=b"4 3 0 1")  # Wick minus removed
-    change(f9=b"1 0 1")  # unattained
-    change(f9=b"1 1 3", f10=b"0 1 2 3")  # attained but not least
-    change(f9=b"1 2 0")  # reversed representative photon
-    change(f10=b"0 1 2 3")  # graph map outside the marked coset
-    change(f10=b"3 0 1 2")  # later minimiser
-    change(f10=b"3 0 1 2", f5=b"4 3 0 1", f12=b"2 0")
-    change(f11=b"0", f12=b"4 1")  # consistent quotient by a proper subgroup
-    change(f11=b"2 0")
-    change(f11=b"0 1")
-    change(f12=b"1 1")
-    change(f12=b"2 0")  # different coefficient
-    for bad in [claim + claim, claim + b"\n", b"", claim[:-4], b"bad\n"]:
-        check(problem, bad, False)
+    change("incorrect graph claim", f3=b"1 2 3 0")  # later unmarked tie
+    change("incorrect graph claim", f5=b"4 3 0 1")  # Wick minus removed
+    change("incorrect least marked set", f9=b"1 0 1")  # unattained
+    change("incorrect least marked set", f9=b"1 1 3", f10=b"0 1 2 3")  # attained but not least
+    change("incorrect least marked set", f9=b"1 2 0")  # reversed representative photon
+    change("incorrect first marked transport", f10=b"0 1 2 3")  # graph map outside the marked coset
+    change("incorrect first marked transport", f10=b"3 0 1 2")  # later minimiser
+    change("incorrect graph claim", f10=b"3 0 1 2", f5=b"4 3 0 1", f12=b"2 0")
+    change("incorrect marked stabiliser roots", f11=b"0", f12=b"4 1")  # consistent quotient by a proper subgroup
+    change("incorrect marked stabiliser roots", f11=b"2 0")
+    change("incorrect marked stabiliser roots", f11=b"0 1")
+    change("incorrect placement multiplicity", f12=b"1 1")
+    change("incorrect marked coefficient", f12=b"2 0")  # different coefficient
+    for bad in [claim + claim, claim + b"\n"]:
+        check(problem, bad, "expected one marked claim")
+    for bad in [b"", claim[:-4], b"bad\n"]:
+        check(problem, bad, "malformed marked claim")
     # A different valid graph of the same size, with the same marked photon.
-    check("|1 0 3 2|2 3 0 1|1 1 3", claim, False)
-    check("|3 0 1 2|2 3 0 1|1 1 3", claim, False)  # isomorphic, differently numbered
-    check(base + "1 0 2", claim, False)
+    check("|1 0 3 2|2 3 0 1|1 1 3", claim, "incorrect graph claim")
+    check("|3 0 1 2|2 3 0 1|1 1 3", claim, "incorrect graph claim")
+    check(base + "1 0 2", claim, "incorrect first marked transport")
     mixed = solve(base + "1 1 3 0 3 0")
-    check(base + "0 3 0 1 1 3", mixed, True)
-    for invalid in [
-        base + "1 3 1", base + "0 1 0", base + "1 1 3 1 1 3", base + "2 1 3",
-        base + "1 1", base + "1 1 4", "0|1 2|1 0|0 1 2", "|0|1|1 0 1",
-        "|0 1|2 3|", base + "1  1 3",
+    check(base + "0 3 0 1 1 3", mixed)
+    for invalid, record, reason in [
+        (base + "1 3 1", claim, "reversed photon endpoints"),
+        (base + "0 1 0", claim, "reversed fermion edge"),
+        (base + "1 1 3 1 1 3", claim, "duplicate mark"),
+        (base + "1 0 1", claim, "absent photon edge"),
+        (base + "0 0 2", claim, "absent fermion edge"),
+        (base + "2 1 3", claim, "malformed edge triples"),
+        (base + "1 1", claim, "malformed edge triples"),
+        (base + "1 1 4", claim, "absent photon edge"),
+        ("0|1 2|1 0|0 1 2", solve("0|1 2|1 0|"), "external fermion leg"),
+        ("|0|1|1 0 1", solve("|0|1|"), "external photon leg"),
+        ("|0 1|2 3|", claim, "invalid input graph"),
+        (base + "1  1 3", claim, "expected incoming|next|photon|edges"),
     ]:
-        check(invalid, claim, False)
+        check(invalid, record, reason)
         result = subprocess.run([producer, "--mark", invalid], capture_output=True, check=False)
         if result.returncode == 0 or result.stdout:
             raise RuntimeError(("producer accepted invalid mark", invalid, result))
@@ -91,7 +106,7 @@ def main():
     args = parser.parse_args()
     marks(args.producer, args.checker)
 
-    def check(spec, data, valid=True):
+    def check(spec, data, valid=True, reason=None):
         result = subprocess.run(
             [args.checker, *map(str, spec)], input=data, capture_output=True, check=False
         )
@@ -101,6 +116,8 @@ def main():
                 raise RuntimeError((spec, result.returncode, result.stdout, result.stderr))
         elif result.returncode != 1 or not result.stderr.startswith(b"canon-qed-check:"):
             raise RuntimeError(("expected rejection", spec, result))
+        elif reason and result.stderr != f"canon-qed-check: {reason}\n".encode():
+            raise RuntimeError(("wrong rejection", spec, reason, result))
 
     def replay(f, p, loops, kind, cycles, total):
         flags = ["--proper"] if kind == "proper" else []
@@ -122,6 +139,10 @@ def main():
     if replay(*tree) != expected:
         raise RuntimeError("tree certificate differs from the hand calculation")
     check(tree, second + first)
+    for token in ("0_2", "02"):
+        check([token, *tree[1:]], expected, False)
+        check([*tree[:-1], token], expected, False)
+        check(tree, expected.replace(b"2", token.encode(), 1), False, "malformed record 1")
     renumbered = b"1 0|3 2|1 0|0 1|2 3|1 0|1 0|0|1 0 0 0|0 1|1 1|\n"
     check(tree, second + renumbered)
     check(tree, first + renumbered, False)
@@ -154,11 +175,20 @@ def main():
     odd = replay(0, 1, 1, "proper", "one", 1)
     check([0, 1, 1, "proper", "one-even", 1], odd, False)
     check([0, 1, 1, "proper", "none", 1], odd, False)
+    replay(0, 1, 1, "proper", "one-even", 0)
     replay(0, 4, 2, "proper", "one-even", 60)
     replay(0, 4, 3, "proper", "none", 0)
     full = replay(0, 4, 3, "proper", "even", 744).splitlines()
     single = [0, 4, 3, "proper", "one-even", 630]
-    chosen = replay(*single).splitlines()
+    data = replay(*single)
+    chosen = data.splitlines()
+    check([0, 4, 3, "connected", "one", 630], data)
+    # Records have no ordinal field. Close the gap and lower the caller's
+    # count too, so only the independently proved bound detects the omission.
+    shortened = b"\n".join(chosen[:314] + chosen[315:]) + b"\n"
+    for rule in ("one", "one-even"):
+        check([0, 4, 3, "proper", rule, 629], shortened, False,
+              "incomplete one-cycle replay: expected 630 classes, got 629")
 
     def keys_of(rows):
         return sorted(tuple(line.split(b"|")[3:6]) for line in rows)

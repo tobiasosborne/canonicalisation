@@ -21,6 +21,12 @@ def expect (literal : String) : Parser Unit := do
   unless token == literal.toSlice do
     throw s!"expected '{literal}'"
 
+/-- A single canonical ASCII numeral, for formats that forbid leading zeros. -/
+def canonicalNat? (token : String) : Option Nat := do
+  guard (token == "0" || !token.startsWith "0")
+  guard (token.toSlice.all Char.isDigit)
+  token.toNat?
+
 def natural (field : String) : Parser Nat := do
   let token ← nextToken field
   -- Lean's decimal parser also accepts underscores.

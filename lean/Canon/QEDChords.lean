@@ -1,4 +1,5 @@
 import Canon.QEDChords.Replay
+import Canon.QEDChords.Coverage
 
 /-!
 # QED photon diagrams with exactly one oriented fermion circle

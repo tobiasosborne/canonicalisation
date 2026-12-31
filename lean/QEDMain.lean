@@ -1,5 +1,7 @@
-import Canon.QEDReplay
+import Canon.QEDChords.Coverage
+import Canon.Tokens
 
+open Canon.Tokens (canonicalNat?)
 open Canon.QEDGraph Canon.QEDBatch Canon.QEDReplay
 
 private def usage := "usage: canon-qed-check PAIRS PHOTONS LOOPS connected|proper all|even|none|one|one-even EXPECTED < records"
@@ -17,10 +19,10 @@ private def arguments (args : List String) : Option (Request × Nat) := do
     | "one" => some (Rule.one false)
     | "one-even" => some (Rule.one true)
     | _ => none
-  return (⟨← f.toNat?, ← p.toNat?, ← l.toNat?, proper, rule⟩, ← count.toNat?)
+  return (⟨← canonicalNat? f, ← canonicalNat? p, ← canonicalNat? l, proper, rule⟩, ← canonicalNat? count)
 
 private def field (s : String) : Option (List Nat) :=
-  if s.isEmpty then some [] else (s.splitOn " ").mapM String.toNat?
+  if s.isEmpty then some [] else (s.splitOn " ").mapM canonicalNat?
 
 private def parse (line : String) : Option Row := do
   let incoming :: next :: photon :: fields ← (line.splitOn "|").mapM field | none
@@ -33,8 +35,9 @@ private def marked (input : String) : IO UInt32 := do
   let line ← stream.getLine
   let some fields := (line.trimAsciiEnd.toString.splitOn "|").mapM field
     | throw (IO.userError "malformed marked claim")
-  unless (← stream.getLine).isEmpty && checkMark g m fields do
-    throw (IO.userError "expected one correct marked claim")
+  unless (← stream.getLine).isEmpty do
+    throw (IO.userError "expected one marked claim")
+  if let some reason := markError g m fields then throw (IO.userError reason)
   IO.println "verified marked QED class"
   return 0
 
@@ -54,6 +57,10 @@ def main (args : List String) : IO UInt32 := do
       let some next := step (test p) seen row
         | throw (IO.userError s!"invalid or repeated class at record {line}")
       seen := next
+    if let ⟨0, photons+1, chords+1, _, .one even⟩ := p then
+      let total := oneCount photons chords even
+      unless seen.size = total do
+        throw (IO.userError s!"incomplete one-cycle replay: expected {total} classes, got {seen.size}")
     unless seen.size = expected do
       throw (IO.userError s!"expected {expected} classes, got {seen.size}")
     IO.println s!"verified {seen.size} distinct QED classes"

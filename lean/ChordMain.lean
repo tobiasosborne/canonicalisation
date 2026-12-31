@@ -1,11 +1,13 @@
 import Canon.QEDChords
+import Canon.Tokens
 
+open Canon.Tokens (canonicalNat?)
 open Canon.QEDBatch Canon.QEDChords.Replay
 
 private def usage := "usage: canon-qed-chords-check OTHER_VERTICES OTHER_PHOTONS < records"
 
 private def field (s : String) : Option (List Nat) :=
-  if s.isEmpty then some [] else (s.splitOn " ").mapM String.toNat?
+  if s.isEmpty then some [] else (s.splitOn " ").mapM canonicalNat?
 
 private def parse (line : String) : Option Row := do
   let [incoming, next, photon, bit] ← (line.splitOn "|").mapM field | none
@@ -13,7 +15,7 @@ private def parse (line : String) : Option Row := do
 
 def main (args : List String) : IO UInt32 := do
   try
-    let some [n, p] := args.mapM String.toNat? | throw (IO.userError usage)
+    let some [n, p] := args.mapM canonicalNat? | throw (IO.userError usage)
     let stream ← IO.getStdin
     let mut seen : Seen := ∅
     -- Keep error reporting independent of the set consumed by step.
@@ -30,7 +32,10 @@ def main (args : List String) : IO UInt32 := do
     let expected := (Canon.QEDCounts.photons n p).toNat
     unless seen.size = expected do
       throw (IO.userError s!"expected {expected} circles, got {seen.size}")
-    IO.println s!"verified all {expected} rooted circles"
+    if expected == 0 then
+      IO.println "no rooted circles: dimensions admit no diagram"
+    else
+      IO.println s!"verified all {expected} rooted circles"
     return 0
   catch error =>
     IO.eprintln s!"canon-qed-chords-check: {error}"

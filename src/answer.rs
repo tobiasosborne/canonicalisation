@@ -87,8 +87,8 @@ pub enum OrderEvidence {
     Produced,
     /// The checked subgroup has exactly this order. A larger group remains possible.
     LowerBound,
-    /// A complete replay established equality with the full stabiliser order.
-    /// See [`Evidence`] for what such a replay can share with the producer.
+    /// The Rust check established the full stabiliser order. For QED it
+    /// repeats the producer's rooted traversal. See [`Evidence`].
     Exact,
 }
 
@@ -188,7 +188,7 @@ impl<'a> Evidence<'a> {
     }
 
     /// Whether a complete replay settled every claim in this view.
-    /// It need not be independent of the producer. See [`Evidence`].
+    /// Rust checks can share code with the producer. See [`Evidence`].
     pub fn complete_replay(self) -> bool {
         matches!(self.replay, Replay::Complete(_))
     }
@@ -199,7 +199,7 @@ impl<'a> Evidence<'a> {
 pub enum Exhausted {
     /// The production search ran out of nodes, counting the root.
     Nodes { limit: usize },
-    /// The independent replay needed more distinct unsigned images, including the root.
+    /// The replay needed more distinct unsigned images, including the root.
     Images { limit: usize },
 }
 

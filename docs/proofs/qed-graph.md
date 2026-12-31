@@ -183,7 +183,7 @@ to the product of the pairs $\psi_j\bar{\psi}_j$ of external fields.
 >
 > **⟨2⟩2.** If $\pi(w)=w$ then $\mathrm{sgn}(\pi')=\mathrm{sgn}(\pi)$. Otherwise $\pi'$,
 > extended by a fixed point $w$, is $\pi$ followed by the transposition of $w$
-> and $\pi(w)$. The sign changes (`bypass`).
+> and $\pi(w)$. The sign changes, as in the induction step of `reduce`.
 >
 > **⟨2⟩3.** In the first case one closed loop disappears. In the second case
 > every orbit keeps its other points and its first return to the external
@@ -288,8 +288,8 @@ result of `canonicalise` for that input.
 > is also computed from $\pi$ by ⟨1⟩11, and irreducibility by cutting
 > every propagator in turn. QED.
 
-Only ⟨2⟩2 uses the traversal, which it repeats with the same code. In ⟨2⟩5 the
-walk along the lines is also the same code, but the sign and the
+Only ⟨2⟩2 of ⟨1⟩17 uses the traversal, which it repeats with the same code.
+In ⟨2⟩5 the walk along the lines is also the same code, but the sign and the
 irreducibility are found in a different way.
 
 ## Cost

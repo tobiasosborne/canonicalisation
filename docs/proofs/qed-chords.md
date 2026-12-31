@@ -29,26 +29,27 @@ The incoming list is empty, so validity makes $s$ a permutation of the
 $N$ vertices (`Single.inside`, `Valid.succ_inj`).
 
 > **⟨2⟩1.** If $s^i v=s^j v$ with $i<j$, cancel $i$ applications
-> of $s$ to get $s^{j-i}v=v$ (`cancel`, `distinct`).
+> of $s$ to get $s^{j-i}v=v$.
 >
 > **⟨2⟩2.** Among $v,sv,\ldots,s^Nv$ two entries coincide. Otherwise
 > a list of $N+1$ distinct entries fits in $N$ places. By ⟨2⟩1 a
-> positive return exists by step $N$. Choose the first one (`period`).
+> positive return exists by step $N$. Choose the first one.
 
 **⟨1⟩2. Every vertex reaches zero.** By ⟨1⟩1 a vertex with no smaller
 successor iterate has a first return with all intermediate values
-strictly larger. The graph reader reports it by `QEDGraph.loopAt_iff`
-(`reports`). This applies to zero. A second such vertex would produce a
+strictly larger. The graph reader reports it by `QEDGraph.loopAt_iff`.
+This applies to zero. A second such vertex would produce a
 second list entry even if both lengths coincided. Sorting preserves
 length, contrary to `Single.one`. Hence every positive vertex reaches a
-smaller one. Induct on the vertex number (`smaller`, `to_zero`).
+smaller one. Induct on the vertex number, as in the proof of
+`Single.reaches`.
 
 **⟨1⟩3. Each tour visits all vertices exactly once before returning**
 (`Single.reaches`, `Single.tour_exact`).
 
 > **⟨2⟩1.** By ⟨1⟩1 a step along a cycle of length $m$ can be undone
 > by $m-1$ further forward steps. Induct on a path to undo the whole
-> path (`reverse`). By ⟨1⟩2, go from any vertex to zero and from zero to
+> path. By ⟨1⟩2, go from any vertex to zero and from zero to
 > any other vertex.
 >
 > **⟨2⟩2.** Before first return all visits are distinct by ⟨1⟩1.
@@ -68,7 +69,7 @@ $r$ carries photon zero (`Single.root`, `Single.canonical`).
 > first $i$ iterates and the fuel is $N-i$. The next iterate for $i<N$
 > is new by ⟨1⟩3. At exhaustion every photon leads to an external name
 > or an already visited vertex. Thus `across` cannot extend the list
-> (`lay_tour`, `Single.trace_eq`).
+> (`Single.trace_eq`).
 >
 > **⟨2⟩3.** By ⟨2⟩1 the chosen image is the inverse of this tour.
 > The image intertwines both ports by `QEDGraph.image_iso`, giving
@@ -91,8 +92,8 @@ agree at the contact, so rigidity gives equality (`Single.transport_unique`).
 $n$ fermion propagators, in positions $0$ through $n-1$, form the path
 tree rooted at zero with parent $v-1$ for $v>0$ (`Circle.edge`,
 `Circle.tree`). The propagator in position $n$ joins $n$ to zero.
-Its tree path contains every tree edge, by induction down from $n$
-(`climbs`). Apply `QEDGraph.irreducible_iff` (`Circle.proper`).
+Its tree path contains every tree edge, by induction down from $n$.
+Apply `QEDGraph.irreducible_iff` (`Circle.proper`).
 The argument uses edge positions, so it covers the two parallel arrows
 at $N=2$. At $N=1$ the tree has no edges.
 
@@ -131,7 +132,7 @@ one by injectivity. This proves validity and the label count
 > **⟨2⟩1.** At any remaining vertex, a target of zero would require a
 > return from zero, whose target is $N$. A target of $N$ would repeat
 > the name at zero. Every other target falls in one of the ranges of
-> ⟨1⟩1 by validity (`Rooted.bounds`, `Valid.mate_inj`).
+> ⟨1⟩1 by validity (`Valid.mate_inj`, `Valid.labels`).
 >
 > **⟨2⟩2.** Invert these ranges at the vertices. At an external name
 > find the position of its value in the photon table. This position
@@ -173,12 +174,13 @@ In that case its size is $n!/(2^c c!)$.
 **⟨1⟩1. Inserting a pair is injective in its data.** Relabel the old
 tips together with two new points. Keep the old involution on the old
 part and exchange the new points. The resulting matching determines
-the old one for any fixed relabelling (`extend_inj`).
+the old one for any fixed relabelling, by restricting to the
+old points. The two public injection results below use this fact.
 
 > **⟨2⟩1.** With $n+1$ positions and $p+1$ names remaining, choose
 > position $i$ for the last name. Increase every old position at or
 > above $i$ by one. This embeds the old positions in order and misses
-> exactly $i$ (`skip_lt`, `skip_cases`, `gap`). The added pair is
+> exactly $i$ (`skip_lt`, `skip_inj`, `skip_cases`). The added pair is
 > attached and the last name determines $i$ (`addLabel_at`,
 > `addLabel_mate`, `addLabel_inj`).
 >
@@ -214,7 +216,7 @@ the positive factor (`count_closed`). The factors remove endpoint
 order within a chord and order among chords. The arrow direction is
 fixed and there is no further division by two.
 
-**⟨1⟩5. QED.** Map ⟨1⟩2–4 through B. The resulting tables are
+**⟨1⟩5. QED for the list.** Map ⟨1⟩2–4 through B. The resulting tables are
 distinct and exactly the rooted tables (`tables_nodup`, `mem_tables`,
 `tables_length`). B supplies every input's unique transport. At
 $(0,0)$ the graph has successor $[0]$ and photon table $[1]$. At
@@ -228,7 +230,7 @@ $(7,3)$ and 45,360 at $(9,5)$ (`four_photons`, `six_photons`).
 [Circles](../../src/qed/chords.rs) accepts the **total** named photon
 count $P>0$ and $c$. It keeps the arrow table fixed throughout.
 
-**⟨1⟩1. Invariant.** At depth $k$ the ordered free list consists of
+**⟨1⟩6. Invariant.** At depth $k$ the ordered free list consists of
 the positions still available in C ⟨1⟩1. The occupied positions
 encode the $k$ chosen edges plus the root. Initially positions
 $1,\ldots,N-1$ are free. While names remain, remove the chosen
@@ -236,16 +238,17 @@ position and write the highest remaining name. Then remove the largest
 free position and its chosen partner at each step, writing both mates.
 These are exactly the two choices of C ⟨1⟩1 in reverse insertion order.
 
-**⟨1⟩2. QED.** At a leaf every entry has been written. On return,
-restore the chosen position at its saved index, then restore the
+**⟨1⟩7. QED for the traversal.** At a leaf every entry has been written.
+On return, restore the chosen position at its saved index, then restore the
 largest position if the partner was internal. Descendants used only
-free positions by ⟨1⟩1, so the partner read during undo is intact.
+free positions by ⟨1⟩6, so the partner read during undo is intact.
 Advance through each choice once and stop at exhaustion of the root.
-This finite traversal implements C's list order. A visitor break
-returns early with no completeness claim. Unrepresentable dimensions
+The tests compare sets of rooted tables and their skeleton bits.
+They do not require Rust and Lean to visit rows in the same order.
+A visitor break returns early with no completeness claim.
+Unrepresentable dimensions
 and a missing root are errors. The stack and tables take linear space,
 and ordered vector insertion or removal can move linearly many entries.
-Correspondence to the Rust implementation is tested.
 
 ## D. Two chords
 
@@ -294,10 +297,12 @@ other pair. The kernel checks all three lists (`four_tips`).
 **⟨1⟩3. Change the cut or numbering.** Moving the cut past one tip
 preserves the middle pattern and exchanges the other two
 (`Pattern.rotate`). Moving past an external contact changes nothing by
-⟨1⟩1. Thus the Rust walk may start at any vertex after checking validity,
-empty incoming and that it visits the entire circle before returning.
-In Lean `graphSplit` reads the least table. Directed isomorphisms
-between diagrams preserve that table by `QEDGraph.least_eq_iff`
+⟨1⟩1. Rust starts the walk at vertex zero. It checks validity, empty
+incoming, more than four vertices, no early return to zero and exactly
+four internal tips. The [cut test](../../tests/qed_chords.rs) moves
+each of the five vertices to zero in turn for all three patterns with
+one external photon. In Lean `graphSplit` reads the least table.
+Directed isomorphisms between diagrams preserve that table by `QEDGraph.least_eq_iff`
 (`graphSplit_invariant`). By B, reading the encoding gives the
 decoration's own split (`graphSplit_encode`). Combining with ⟨1⟩2
 classifies the original input (`Single.split_exact`).
@@ -348,7 +353,55 @@ their fields agree. Apply `QEDBatch.accepts` and its size theorem
 (`Replay.accepts`). Premature termination supplies no completeness
 claim. The checker stores the full set of graph keys.
 
+## F. Exhaustiveness in the general graph replay
+
+**Assume** no external fermions, $P=p+1$ fixed photon names and loop
+rank $L=c+1$. Choose connected or proper and `one` or `one-even`.
+Start the [general replay](qed.md#r-replay) with an empty set. Require
+all transitions to succeed and the final size to equal `oneCount p c b`,
+where $b$ requests even length. This check is in addition to the count
+supplied by the caller.
+
+**Prove** the canonical keys are a permutation of `oneTables p c b`.
+A diagram in any numbering passes the specified cuts exactly when it
+is isomorphic to a submitted input.
+
+**Lean** [Coverage](../../lean/Canon/QEDChords/Coverage.lean),
+`QEDReplay.accepted_one_complete`.
+
+**⟨1⟩1. Embed the classes in C's list.** For any matching diagram,
+`QEDReplay.Rule.one_iff` and the empty incoming list give `Single`.
+Since $L>0$, `QEDCoverage.rank` gives $N+2=2L+P$, hence $N=2c+p+1$.
+By A ⟨1⟩7 its cycle has length $N$ and the diagram is already 1PI.
+For an odd $N$ with $b$ set, there is no such diagram. Otherwise B
+⟨1⟩4 and `mem_tables` put the least graph in `tables (2*c+p) p`.
+Equal keys imply isomorphism by `QEDGraph.least_eq_iff`, so this
+embeds **graph classes into rooted tables**. This direction supplies
+the upper bound even when the submitted inputs use arbitrary names.
+
+**⟨1⟩2. Check the bound.** Take the empty list in the excluded parity
+case and C's list otherwise. By C ⟨1⟩4–5 its length is zero or
+$(2c+p)!/(2^c c!)$ respectively. The checker uses `QEDCounts.photons`
+via `tables_length`, without generating the tables. By ⟨1⟩1 and
+`QEDBatch.sound` the accepted keys form a distinct subset. Equality of
+sizes gives reverse inclusion by `QEDBatch.covers`. Both lists are
+duplicate-free, hence permutations.
+
+**⟨1⟩3. QED.** For any matching diagram find its key by ⟨1⟩1–2 and
+apply `QEDGraph.least_eq_iff`. Conversely, an isomorphism from a row
+preserves the incoming length, photon count and classification by
+`Iso.incoming`, `names_eq` and `QEDGraph.classify_eq`. Thus all request
+conditions transfer from that row. The theorem needs no assumption
+about producer coverage or the accuracy of the caller's estimate.
+
 ### Evidence and limits
+
+At $P=1,c=0$ the unique table of C passes `one` and fails `one-even`.
+[General replay tests](../../tests/qed_replay.py) compare the 630 keys
+with the eight-vertex single-cycle slice of a separate 744-row stream.
+Removing a middle row and supplying 629 as the expected count fails as
+incomplete for both selectors. Without a fixed photon, with external
+fermions or at zero loop rank, F gives no coverage guarantee.
 
 The hand example has successors $[1,2,3,4,5,0]$ and photon table
 $[6,3,4,1,2,7]$. The internal pairs $13,24$ alternate. The kernel
@@ -363,6 +416,6 @@ tip and permutes the other external names. It compares all words and
 skeleton bits, runs the [reader](../../lean/ChordMain.lean) and tests
 mutations of individual rows, lists and dimensions. The full run
 includes all 45,360 six-photon two-chord rows. These tests exercise
-the producer and the cross-language boundary. Theorems B–E concern
+the producer and the cross-language boundary. Theorems B–F concern
 typed Lean values. Parsing, I/O, native execution, resource availability
 and the Rust implementation remain outside the kernel proof.

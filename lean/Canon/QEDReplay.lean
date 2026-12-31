@@ -117,6 +117,50 @@ theorem checkMark_iff {g : Graph} {m : List Mark.Edge} {fields : List (List Nat)
       Mark.Marking g m ∧ fields = markDetails c (classify g) m := by
   cases h : canonicalise g <;> simp [checkMark, h]
 
+private def badEdge (g : Graph) : Mark.Edge → String
+  | .fermion a b =>
+    if a < g.size && g.succ a == b then "external fermion leg"
+    else if a < g.size && b < g.size && g.succ b == a then "reversed fermion edge"
+    else "absent fermion edge"
+  | .photon a b =>
+    if a < g.size && g.mate a == b then
+      if b < g.size then "reversed photon endpoints" else "external photon leg"
+    else "absent photon edge"
+
+private def badClaim (fields expected : List (List Nat)) : String :=
+  if fields.length != 13 || fields[12]?.map List.length != some 2 then "malformed marked claim"
+  else if fields.take 9 != expected.take 9 then "incorrect graph claim"
+  else if fields[9]? != expected[9]? then "incorrect least marked set"
+  else if fields[10]? != expected[10]? then "incorrect first marked transport"
+  else if fields[11]? != expected[11]? then "incorrect marked stabiliser roots"
+  else if fields[12]?.bind List.head? != expected[12]?.bind List.head? then
+    "incorrect placement multiplicity"
+  else "incorrect marked coefficient"
+
+/-- Diagnostic replay. The first bad field only selects an error message. -/
+def markError (g : Graph) (m : List Mark.Edge) (fields : List (List Nat)) : Option String :=
+  match canonicalise g with
+  | none => some "invalid input graph"
+  | some c =>
+    if Mark.Marking g m then
+      let expected := markDetails c (classify g) m
+      if fields = expected then none else some (badClaim fields expected)
+    else some (match m.find? (fun e => !decide (Mark.Internal g e)) with
+      | some e => badEdge g e
+      | none => "duplicate mark")
+
+theorem markError_none_iff {g : Graph} {m : List Mark.Edge} {fields : List (List Nat)} :
+    markError g m fields = none ↔ checkMark g m fields = true := by
+  cases h : canonicalise g with
+  | none => simp [markError, checkMark, h]
+  | some c =>
+    simp only [markError, checkMark, h, Bool.and_eq_true, decide_eq_true_eq]
+    split <;> rename_i v
+    · rw [and_iff_right v]
+      split <;> simp_all
+    · rw [iff_false_intro v]
+      simp
+
 /-- Every part of the accepted answer refers to these input tables and
 this mark. The key comparison also applies to a second, separately solved input. -/
 structure VerifiedMark (g : Graph) (m : List Mark.Edge) (fields : List (List Nat))
@@ -140,6 +184,7 @@ structure VerifiedMark (g : Graph) (m : List Mark.Edge) (fields : List (List Nat
     ∃ u ∈ Mark.stabiliser c m, compose u (Mark.witness c m) = s
   mass : Mark.multiplicity c m * (Mark.retained c m).length = c.order
   count : Mark.multiplicity c m = (Mark.placements c m).length
+  even : ∀ {s h n}, Mark.Carries s g m h n → odd (Mark.fieldOrder s) = false
   class_eq : classify c.graph = classify g
   character : ∀ bit, (∃ s, Mark.Carries s g m c.graph (Mark.key c m).2 ∧
     ((classify g).negative ^^ (classify c.graph).negative) = bit) ↔ Sign.positive.allows bit = true
@@ -156,7 +201,7 @@ theorem accepted_mark {g : Graph} {m : List Mark.Edge} {fields : List (List Nat)
   refine ⟨c, solved, d, valid, claim, reached, (Mark.witness_spec solved m).2,
     fun other b => Mark.marked_complete solved other valid b, nd, mem, id, inv, prod,
     ordered, roots, Mark.transport_coset solved valid reached, ?_, count,
-    classify_canonical solved, Mark.scalar_action d reached⟩
+    fun f => f.even, classify_canonical solved, Mark.scalar_action d reached⟩
   rw [count, len, mass]
 
 /-- Reusing the *same* claim on another caller input forces literal equality
@@ -185,4 +230,26 @@ theorem mark_bound {g h : Graph} {m n : List Mark.Edge} {fields : List (List Nat
   have back := e.map (Mark.push (inverse (Mark.witness c m)))
   exact (Mark.move_back left x.valid) ▸ (Mark.move_back right y.valid) ▸ back
 
+namespace MarkExamples
+
+private def crossed : Graph := ⟨[], [1,2,3,0], [2,3,0,1]⟩
+
+private def claim (multiplicity : Nat) : List (List Nat) :=
+  [[], [1,2,3,0], [2,3,0,1], [0,1,2,3], [0,1,2,3], [4,3,1,1], [], [], [4],
+    [1,0,2], [1,2,3,0], [0,2], [multiplicity,1]]
+
+example : markError crossed [.photon 1 3] (claim 2) = none := by decide +kernel
+example : markError crossed [.fermion 1 0] (claim 2) = some "reversed fermion edge" := by
+  decide +kernel
+example : markError crossed [.photon 1 3, .photon 1 3] (claim 2) = some "duplicate mark" := by
+  decide +kernel
+example : markError crossed [.photon 0 1] (claim 2) = some "absent photon edge" := by
+  decide +kernel
+example : markError ⟨[], [0], [1]⟩ [.photon 0 1]
+    [[], [0], [1], [0], [0], [1,1,1,1], [], [], [1], [], [0], [0], [1,1]] =
+    some "external photon leg" := by decide +kernel
+example : markError crossed [.photon 1 3] (claim 1) = some "incorrect placement multiplicity" := by
+  decide +kernel
+
+end MarkExamples
 end Canon.QEDReplay
