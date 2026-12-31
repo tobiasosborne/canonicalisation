@@ -6,6 +6,7 @@ import sys
 import unittest
 
 from subtraction import ROOT, lower, regulator
+from arcs import projection
 
 sys.path.insert(0, str(ROOT / "series"))
 from kernel import matching, minors, spin_routes
@@ -89,6 +90,25 @@ class Checks(unittest.TestCase):
                 regulator(bad, u, v)
         with self.assertRaisesRegex(ArithmeticError, "pole"):
             regulator(2, u, (0, *v[1:]))
+
+    def test_arcs(self):
+        target = {
+            2: ("544/15", "531193/540", "416/15"),
+            3: ("-2112/35", "29487467/5400", "-3328/63"),
+            4: ("5312/21", "3446554577243/203212800", "3328/15"),
+            5: ("-186880/99", "137184499120591/1341204480", "-53248/33"),
+        }
+        lines = (ROOT / "exchange" / "bare.txt").read_text().splitlines()
+        for n,(one,two,_) in lower(5).items():
+            dp,sp,r,z = projection(n,one,two)
+            expected = lines[n-2].split()
+            self.assertEqual(dp, Q(expected[1]))
+            self.assertEqual((sp,Q(expected[3])-r,-z),tuple(map(Q,target[n])))
+            wrong = projection(n,one,(*two[:2],0))
+            self.assertEqual(wrong[:2], (dp,sp))
+            self.assertNotEqual(wrong[2],r)
+            with self.assertRaisesRegex(ArithmeticError,"jet"):
+                projection(n,(*one[:2],one[2]+1),two)
 
     def test_trace(self):
         routes = spin_routes("X")

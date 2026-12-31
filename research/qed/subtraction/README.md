@@ -18,6 +18,9 @@ $I_n$ is an absolutely convergent **four-dimensional** integral
 defined in §1. The factor $1/(128\,4^n)$ for the stripped effective
 action, the two adjacent contractions and on-shell matching are separate.
 No three-loop master or pole cancellation is assumed.
+[The arc regulator](arcs.md) gives a second prescription adapted to
+the two arc coordinates. It converts the Laurent constant calculated in
+exactly four dimensions to the finite part of the same raw pairing.
 
 Run `bash research/qed/subtraction/check.sh` from the repository root.
 [The producer](subtraction.py) prints the three rational slots to add
