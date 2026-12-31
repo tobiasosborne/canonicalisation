@@ -13,6 +13,9 @@ the feasibility of computing $n=50$ with this implementation.
 
 Run `bash research/qed/exchange/check.sh` from the repository root.
 Add `--full` for the integrated comparison through twelve photons.
+[bare.txt](bare.txt) lists the exact rows. Orders seven and eight are
+predictions from this method. Use `--regenerate` for a fresh comparison
+through the last row, allowing time for exact rational reduction.
 In this directory `python3 -B exchange.py 4` prints rows $n=2,3,4$.
 Each row gives $n$ and the raw coefficients of
 $\epsilon^{-2},\epsilon^{-1},1,\zeta(3)$ in $[b^{2n}]X/\Gamma(1+\epsilon)^3$.

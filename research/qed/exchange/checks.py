@@ -17,13 +17,29 @@ def momentum(n):
                         values["0"]["1"],values["0"]["zeta3"])))
 
 
+def saved():
+    rows = {}
+    for n,line in enumerate(Path(__file__).with_name("bare.txt").read_text().splitlines(),2):
+        fields = line.split()
+        row = tuple(map(Q,fields[1:]))
+        if len(row)!=4 or line!=" ".join(map(str,(n,*row))):
+            raise ArithmeticError(f"malformed row at n={n}")
+        if n in BLIND and row!=tuple(map(Q,BLIND[n]["X"].split())):
+            raise ArithmeticError(f"changed reference at n={n}")
+        rows[n] = row
+    if len(rows)<7:
+        raise ArithmeticError("missing crossed predictions")
+    return rows
+
+
 def verify(rows,limit):
+    expected = saved()
     if set(rows)!=set(range(2,limit+1)):
         raise ArithmeticError("incomplete range")
     for n,row in rows.items():
         if n<=3 and row!=momentum(n):
             raise ArithmeticError(f"momentum mismatch at n={n}")
-        if row!=tuple(map(Q,BLIND[n]["X"].split())):
+        if row!=expected[n]:
             raise ArithmeticError(f"series mismatch at n={n}")
 
 
@@ -101,4 +117,7 @@ if __name__=="__main__":
     LIMIT = 6 if "--full" in sys.argv else 2
     if "--full" in sys.argv:
         sys.argv.remove("--full")
+    if "--regenerate" in sys.argv:
+        LIMIT = max(saved())
+        sys.argv.remove("--regenerate")
     unittest.main()
