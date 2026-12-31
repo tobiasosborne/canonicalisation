@@ -1,7 +1,7 @@
 # Three-loop spinor QED in a physical self-dual background
 
 The output here is a **regulated bare integrand** for the one-closed-electron-loop
-part of the local 1PI Lagrangian. Two independent field orders are ready for a
+part of the local 1PI Lagrangian. Three independent field orders are ready for a
 vacuum-integral reducer. The method is a formal generator at arbitrary order.
 It leaves the three-loop integrations and on-shell subtractions open.
 
@@ -9,6 +9,7 @@ It leaves the three-loop integrations and on-shell subtractions open.
 | --- | --- | ---: | ---: | ---: |
 | [z2.json](z2.json) | four photons | 1,293 | 3,637 | 2,048 |
 | [z3.json](z3.json) | six photons | 5,181 | 17,193 | 8,192 |
+| [z4.json](z4.json) | eight photons | 15,880 | 58,678 | 32,768 |
 
 ## Use the files
 
@@ -43,21 +44,58 @@ The gamma divisor disappears if the reducer already divides each
 loop integral by $\Gamma(1+\epsilon)$. The factor 2 belongs only on AABB.
 No external polarisation multiplicity has been applied.
 
+For example, the first AABB row of [z2.json](z2.json) is
+`[-1,3,4,0,1,1]`. It contributes the integrand
+$-64(d-2)(d-4)D_1/[d(d-1)(d+2)D_2^3 D_3^4 D_5 D_6]$.
+This term vanishes if one sets $d=4$ immediately. Integrated against
+a pole, its linear coefficient in $\epsilon$ can contribute to the
+finite part (`first_row_evanescent`, `shifted_finite`).
+
 ### Replay
 
 Use Bash, Python 3.10+ (standard library) and the repository's pinned Lean
 4.37.1 through elan. From any working directory pass the path to
 [check.sh](check.sh). It runs only this folder's Lean module and checks.
-The default regenerates the four-photon rows, checks both files' digests
+The default regenerates the four-photon rows, checks all files' digests
 and encoding, enumerates labelled words and runs the two-loop tests.
 `--full` also regenerates all six-photon rows and runs both independent
-momentum probes on them. The generator can write to a fresh destination.
+momentum probes on them. `--extended` does the same for eight photons.
+The flags are independent and can be combined. The generator can write
+to a fresh destination.
 
 ```bash
-bash /absolute/path/to/research/qed/background/check.sh --full
+bash /absolute/path/to/research/qed/background/check.sh --full --extended
 python3 /absolute/path/to/research/qed/background/generate.py 2 /tmp/four.json
 python3 /absolute/path/to/research/qed/background/generate.py 3 /tmp/six.json
+python3 /absolute/path/to/research/qed/background/generate.py 4 /tmp/eight.json
 ```
+
+### Scale of the computation
+
+Each skeleton uses four propagator symbols, with at most four spin powers
+each, before the radial series and the phase derivatives. The table counts
+nonzero terms after those derivatives. A key consists of a power of $d$,
+four electron powers and a sorted product of edges. The JSON files further
+combine rows at identical six-tuples. No labelled words enter that route.
+
+| Field power | AABB trace terms | ABAB trace terms | JSON bytes |
+| --- | ---: | ---: | ---: |
+| 4 | 16,011 | 17,779 | 389,652 |
+| 6 | 123,870 | 134,422 | 2,316,643 |
+| 8 | 642,079 | 687,119 | 10,762,098 |
+
+For resource planning, one eight-photon generation and both inverse
+checks used CPython 3.12.3 on an i7-1365U, Linux x86-64, a single process
+at nice 8 on a shared machine. The generator and oracle are those of
+`8d7788d`, the result is in `9cb9a10`. Cumulative elapsed seconds for the
+trace, six-dimensional check, scalar output and four-dimensional check
+were 78.4, 89.8, 131.8, 161.3 for AABB and 235.5, 261.1, 567.0, 590.2
+for ABAB. Peak process RSS was 1,187,524 KiB before JSON serialisation.
+This is one observation excluding Lean and final file I/O. Allow additional
+memory for the loaded file during a replay. The remaining large step is
+expanding the crossed dot products. The cycle recurrence removes the need
+to store all rank-16 pairings, while the number of momentum polynomials
+still grows quickly.
 
 ## Derivation
 
@@ -222,6 +260,7 @@ $$
  h=\tan(ws)/w,\quad A=\sec^2(ws).
 $$
 
+Theorem `scalar_heat` checks the resulting scalar polynomial identity.
 The spectator Gaussian retained its free width $s$. In particular the
 coefficient 8 here comes from the rank of $P$, independent of $d$.
 
@@ -342,8 +381,29 @@ $$
 
 The only degree-$s$ term in each equation is $\tau=\rho$. Thus the
 determinant is nonzero as a polynomial, and the reduced equations
-determine the average uniquely over $\mathbb Q(d)$. At $s=2$ this
-gives
+determine the average uniquely over $\mathbb Q(d)$.
+
+There is a useful safeguard here. For integer $d\ge\max(4,s)$, assign
+a distinct coordinate to each pair of a chosen matching. Only that
+matching evaluates to one on the assignment. This proves independence
+of all the metric tensors there. Orthogonal invariance supplies spanning.
+The rational solution agrees with the Haar moments at infinitely many
+such dimensions, and a nonzero polynomial has only finitely many roots.
+Consequently any other rational continuation of these tensor coefficients
+is identical. This argument applies to the **tensor algebra**. It does
+not infer a meromorphic Feynman integral from its integer samples.
+
+At exceptional integer dimensions, metric tensors can become dependent.
+We never invert a specialised singular matrix. Work over $\mathbb Q(d)$,
+cancel common factors, substitute $d=4-2\epsilon$ and expand as Laurent
+series, including possible spurious poles until the sum is formed.
+For the orders supplied here the cancelled common tensor denominators
+are nonzero at 4. For example, at six and eight nodes the denominators
+are the previous ones multiplied respectively by $(d+3)(d+4)$ and
+$d(d-1)(d+5)(d+6)$. A regular representative at $d=4$ need not be
+the only expansion of the tensor in four-dimensional metric products.
+
+At $s=2$ the solution gives
 $\langle J_{ij}J_{kl}\rangle=
 4(\delta_{ik}\delta_{jl}-\delta_{il}\delta_{jk})/[d(d-1)]$.
 At $s=4$ the two numerators for $(2,2),(4)$ are
@@ -513,13 +573,17 @@ pairing has $\binom{N+3}4 (N-1)!$ words. Enumeration finds 420 adjacent
 and 210 crossed at $N=4$, then 30,240 and 15,120 at $N=6$.
 This checks the weights independently of the field calculation. It
 does not assign a separate loop integral to each labelled word.
+As a separate cyclicity test we rotate AABB to ABBA at order $b^2$
+and rotate the derivative pairs to $(3,0),(1,2)$. The routed scalar
+tables agree exactly. Reversing just the first derivative pair must
+break the equality.
 The two four-photon inverse tests both detect removal of the phase.
 The checker also changes a numerator coefficient and requires a
 changed probe. QED.
 
 ### ⟨1⟩9. Check normalisation and the evanescent prescription at two loops
 
-**Claim.** The same projector and spin code reproduce two independently
+**Claim.** The same projector and spin code reproduce three independently
 known on-shell weak-field coefficients.
 
 **⟨2⟩1.** Use the two-letter word AA, $k_0=p+q,k_1=p$.
@@ -555,6 +619,7 @@ this finite mass convention see
 | --- | --- | --- |
 | $b^4$ | $-1/(5\epsilon)-3/20$ | $5/12$ |
 | $b^6$ | $8/(21\epsilon)+263/315$ | $-7/15$ |
+| $b^8$ | $-8/(5\epsilon)-7313/1575$ | $2221/1575$ |
 
 These agree with [Dunne and Schubert, Eqs. (5.17), (5.19) and (5.21)](https://arxiv.org/pdf/hep-th/0205004#page=18)
 after converting couplings and $z=4b^2$. In particular the four-photon
