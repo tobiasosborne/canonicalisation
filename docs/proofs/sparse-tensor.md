@@ -114,6 +114,9 @@ conclusion](signed.md) assumes no two-torsion in the interpretation. QED.
 
 ## What the Lean executable proves
 
+This section concerns the fast witness. For a checked full group and
+cancellation in both directions, see [exact signed coverage](#exact-signed-coverage).
+
 **Given** the actual caller's `tensor-v1` file and a `sparse-tensor-v1`
 witness. Replay targets commuting even kinds, no names and a common
 symmetric dummy type. Reconstruction is designed for simple graphs and
@@ -247,3 +250,181 @@ differ at a real row since each fixes all points outside the row range.
 This proves the claim without relying on the Rust graph encoder. For
 multiple edges the relation here records existence only. The full flag
 encoding and uniqueness of unsigned lifts use the paper proof. QED.
+
+## Exact signed coverage
+
+**Namespace** `Canon.Sparse.TensorCover`. See the [commands and
+format](../sparse-coverage.md#signed-tensor-coverage). This is a separate
+mode. Factor adjacency in the preceding section only records existence.
+For example two parallel lines can be exchanged while fixing both
+factors. Such an exchange is invisible on that vertex set. A second
+obstruction is a declared negative identity, invisible even on slots
+and labels. We must account for both.
+
+**Given** a typed term $x$ and a bundle $c$ with `check x c = true`.
+Validation, the frame, the generators, the incidence graph and the
+layout sign come from the caller. The producer targets full slot groups.
+Acceptance itself checks the necessary inclusions for this input.
+For comparisons assume two accepted terms in the same tensor context,
+including the dummy counts.
+
+**Prove** that the displayed signed maps generate the full stabiliser
+in the normal frame, its order is exact, and its products followed by
+the submitted route are exactly the transports to the displayed word.
+The word read in the graph convention, together with the normal kind
+list, classifies unsigned written equivalence. The sign is zero iff
+a negative written loop exists. Otherwise it is the unique written
+transport sign to the decoded product.
+
+**⟨1⟩1. Represent the action.** Use the [written model](tensor-replay.md)
+and [signed embedding](embedding.md). A frame has $n$ positions and $m$
+labels. The latter include one hidden occurrence label per factor. Each
+signed element is a pair of permutations and a bit. The position table
+in the file is a pullback. Write $p,q$ for the position and label
+**pushforwards**. The word $w$ changes to $q\circ w\circ p^{-1}$.
+With products applied left to right, the bits add modulo two.
+
+> **⟨2⟩1.** On $n+m$ vertices use $p$ on slots and $n+q(j)$ on label
+> vertex $n+j$. This respects identity and products
+> ([Action](../../lean/Canon/SparseTensorCover/Action.lean),
+> `push_slot`, `push_label`, `push_one`, `push_mul`).
+>
+> **⟨2⟩2.** An element projecting to the identity fixes both entire
+> tables, so is the identity or the pure negative identity (`kernel`).
+> Two lifts of the same map differ by one of these. In the absence of
+> the negative identity the sign of a lift is forced. If present, both
+> signs occur over every map and one kernel generator suffices.
+
+**⟨1⟩2. Build the [frame graph](../../lean/Canon/SparseTensorCover/Verify.lean).**
+Give slots the first colour. Next give each name a private colour,
+including unused components. Colour dummy ends by type and distinguish
+the two polarities precisely for types with no metric. Give the last
+colours to the hidden factor vertices in frame order. Only exchangeable
+copies share a colour. Join every slot to its owner and the two ends of
+each pair to one another (`shape`). Add the word edges $i$ to $n+w(i)$
+(`incidence`). The graph order is the [covered order](sparse-coverage.md)
+on this entire coloured graph.
+
+> **⟨2⟩1.** The checker verifies size, closure and preservation of the
+> static graph by **every** declared frame generator using
+> `Coverage.checkIso_iff`. By induction on generated elements, composition
+> and inverse preserve it (`preserve`). The added edges correspond
+> exactly because the new word at $p(i)$ is $q(w(i))$ (`link_map`).
+> The constructed rows filter a range, hence are closed and distinct
+> (`closed_incidence`, `distinct_incidence`). Apply
+> `Coverage.iso_iff_edges` in both directions to obtain `incidence_map`.
+> In particular every legal fixer projects to a graph automorphism.
+>
+> **⟨2⟩2.** For the full-slot fragment one can also see the lift on
+> paper. The colours separate the three sorts. The owner edges force
+> slot bijections over the factor map. Every such local bijection is
+> permitted by the full slot action. Pair edges and colours force
+> a typed pair permutation with exactly the permitted flips. Private
+> colours force each name. Word edges force the resulting substitution
+> on all slots. A loop uses two slots and two distinct ends. Parallel
+> lines, repeated components and empty factors retain their separate
+> slots or occurrences. Ordered factors cannot be exchanged. Thus both
+> permutation tables are determined. The only possible sign ambiguity
+> is ⟨1⟩1. When starting from `Graph::tensor`, the caller must still keep
+> its palette of (original colour, degree) pairs. The term's context
+> alone cannot recover forgotten numeric colours.
+
+**⟨1⟩3. Check every necessary lift.** Replay graph coverage on ⟨1⟩2.
+Build a [stabiliser chain](build-chain.md) for the caller's moves on
+the signed auxiliary points. The point space
+includes two sign points. The implementation tabulates permutation
+functions after multiplication by `CompactCoset.materialize`. Its
+pointwise identity gives equality of the group operations and of the
+chain before and after tabulation (`denseGroup_eq`, `chain_eq`).
+By `BuildChain.build_exact` sifting decides membership.
+
+> **⟨2⟩1.** Sift every proposed fixer in the caller's group and check
+> that it fixes the word. Require that every submitted graph generator
+> is the projection of one of these fixers (`Lifts`). By ⟨1⟩1, induction
+> on a graph generator word constructs a signed product projecting to
+> that word ([Lifts](../../lean/Canon/SparseTensorCover/Lifts.lean),
+> `Lifts.word`). By `Coverage.Verified.full`, this lifts **every** graph
+> automorphism (`Lifts.onto`, `Verified.automorphisms`). This discharges
+> the reverse inclusion for the checked input independently of the
+> producer's construction in ⟨1⟩2.
+>
+> **⟨2⟩2.** Take any legal signed fixer $a$. By ⟨1⟩2 and ⟨2⟩1 a product
+> $b$ of the submitted fixers has the same projection. The difference
+> $ab^{-1}$ lies in the kernel of ⟨1⟩1. Test membership of the negative
+> identity by the caller's chain and require it in the fixer list when
+> legal. Hence $ab^{-1}$ and $b$ are generated. This gives both subgroup
+> inclusions (`full`, `Verified.stabiliser`).
+>
+> **⟨2⟩3.** By ⟨2⟩1 and the [fibre argument](../../lean/Canon/SparseTensorCover/Order.lean)
+> (`difference`, `fibre`), a trivial kernel gives one signed fixer per
+> graph map. With a pure sign, toggling it gives exactly one lift of
+> each sign. In each case transport `Coverage.Verified.order` along the
+> bijection with the indicated set of lifts (`count_lifts`). In the
+> second case add the two disjoint counts. The checked signed order is
+> therefore the graph order or twice it, respectively (`Verified.order`).
+> No second chain is required.
+
+**⟨1⟩4. Read the canonical product.** In the canonical graph, read owner
+vertices in order and each owner's slots by increasing canonical number.
+The first neighbour of each such slot is its visible label. Read names
+in their fixed order. Number pairs by increasing smaller endpoint and
+let that end come first. The mate is the last neighbour of an endpoint.
+Type colours keep each type together, and distinct polarity colours put
+the required end first (`read`). The checker demands equality with
+this deterministic function of frame and representative. It separately
+sifts the submitted route and checks that it reaches this exact word.
+Thus even an unusual proposed reading cannot justify an illegal move.
+These facts and ⟨1⟩2–3 follow from `verify_sound` and
+[`sound`](../../lean/Canon/SparseTensorCover/Written.lean).
+
+> **⟨2⟩1.** A written equivalence gives equal frames and a frame move
+> by `Tensor.written_iff`, `Tensor.reaches_iff` and
+> `Embedding.unsigned_orbit_iff`. Apply ⟨1⟩2 and
+> `Coverage.Verified.canonical` to obtain identical graph representatives,
+> hence identical readings. Conversely equal frames and readings give
+> an allowed move by following the first route by the inverse of the
+> second (`Composition.relative_transport`). Convert it back to a
+> written equivalence, accounting for the two layout signs
+> (`Solution.canonical`).
+>
+> **⟨2⟩2.** For any other allowed route to the reading, composing with
+> the inverse submitted route gives a fixer. By ⟨1⟩3 the other route
+> is a product of submitted fixers followed by the submitted route.
+> All such products work (`Verified.transports`). This applies even to
+> a cancelling product.
+
+**⟨1⟩5. Recover every sign.** A product of positive generators is
+positive. Conversely a negative generator is itself a negative element
+(`Coset.any_negative_iff`, `Embedding.negative_mul`). Thus ⟨1⟩3 gives
+`Solution.zero`, including the sign kernel. By ⟨1⟩4 both signs occur
+at the image in this case. Otherwise all products have the route sign
+(`Verified.signs`). Convert through `Embedding.signed_orbit_iff` and
+`Tensor.reaches_iff`. Prepend the initial graded shuffle for the
+written sign (`Solution.reaches`). On a loop the two layout signs
+cancel, giving `Solution.cancel_iff` by `Tensor.written_iff`.
+
+**⟨1⟩6. QED.** Decode the word by one rank interval per frame occurrence.
+`Tensor.written_of_reach` and `Tensor.split_flat` recover that exact list
+for every attainable sign. Conversely the frame is already sorted,
+so any such written path gives the corresponding reachable state.
+This proves validity, the kind list, the literal word and the sign iff
+(`Solution.product`). The zero criterion concerns invertible signed
+moves. Its interpretation as vanishing requires no two-torsion. Further
+linear identities may still kill a surviving term.
+
+### Limits of signed coverage
+
+The proof concerns acceptance. It does not show that the
+[Rust encoder](../../src/tensor/sparse/coverage.rs) always produces
+an accepted file within any particular budget. The graph existence
+theorem alone does not construct signed lifts. The producer requires
+full local actions. The checker uses the caller's actual action and
+checks the needed lifts individually, so its soundness needs no
+full-action hypothesis. Both use the dense action size guard.
+The node limit bounds graph work as in [graph coverage](sparse-coverage.md),
+excluding chain construction and the costs of encoding, decoding and
+file handling. The [replay tests](../../tests/sparse_tensor_coverage.py)
+enumerate small signed map sets, including the hidden factor permutations,
+and remove a genuine negative identity while preserving a correct graph
+proof. The [Rust tests](../../tests/sparse_tensor.rs) additionally compare
+with compiled groups and bounded signed-state traversal.

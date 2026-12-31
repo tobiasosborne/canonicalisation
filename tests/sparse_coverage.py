@@ -1,11 +1,13 @@
 """Independent unpruned refinement oracle, graph replay and hostile edits."""
-from itertools import combinations
+from itertools import combinations, permutations
 from math import factorial
 from pathlib import Path
 import random
 import subprocess
 import sys
 import tempfile
+
+from sparse_tensor_coverage import check_tensors
 
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -42,7 +44,7 @@ def relabel(colours, rows, image):
 
 
 def unpruned(colours, rows):
-    """Use literal sorted signatures and list.index, visiting all children."""
+    """Implement the specified order literally, with no pruning or tie reuse."""
     n = len(rows)
 
     def visit(names, chosen, trace):
@@ -72,9 +74,35 @@ def unpruned(colours, rows):
     return list(visit(colours, [], []))
 
 
+def check_maps(colours, edges, data, image, order):
+    """Ignore refinement. Enumerate all maps on the original coloured edge set."""
+    n = len(colours)
+    target = list(map(int, data[3].split()[1:]))
+    rows = [list(map(int, line.split()[2:])) for line in data[4:4+n]]
+    out = {(i, j) for i, row in enumerate(rows) for j in row if i < j}
+    generators = [list(map(int, line.split()[1:])) for line in data if line.startswith("gen ")]
+    generated = set()
+    todo = [tuple(range(n))]
+    while todo:
+        p = todo.pop()
+        if p not in generated:
+            generated.add(p)
+            todo.extend(tuple(g[i] for i in p) for g in generators)
+    autos, transports = set(), set()
+    original = set(edges)  # all cases use i < j
+    for p in permutations(range(n)):
+        moved = {(min(p[i], p[j]), max(p[i], p[j])) for i, j in edges}
+        if moved == original and all(colours[i] == colours[j] for i, j in enumerate(p)):
+            autos.add(p)
+        if moved == out and all(colours[i] == target[j] for i, j in enumerate(p)):
+            transports.add(p)
+    assert generated == autos and order == len(autos)
+    assert {tuple(image[i] for i in p) for p in generated} == transports
+
+
 def run(args, ok=True):
     p = subprocess.run(args, text=True, capture_output=True, timeout=20)
-    assert (p.returncode == 0) == ok, (args, p.stdout[:300], p.stderr)
+    assert p.returncode == (0 if ok else 1), (args, p.stdout[:300], p.stderr)
     if not ok:
         assert not p.stdout, (args, p.stdout)
     return p
@@ -110,6 +138,7 @@ def check_small(producer, checker, graph, proof):
         data = raw.splitlines()
         image = list(map(int, data[2].split()[2:]))
         order = int(data[1].split()[1])
+        check_maps(colours, edges, data, image, order)
         trace = list(map(int, data[4 + n].split()[2:]))
         leaves = unpruned(colours, rows)
         best = min(key for key, _ in leaves)
@@ -125,7 +154,7 @@ def check_small(producer, checker, graph, proof):
     lines.extend("row 3 " + " ".join(map(str, row)) for row in adj)
     lines += [f"trace {len(tr)} " + " ".join(map(str, tr))] + data[5 + n:]
     proof.write_text("\n".join(lines) + "\n")
-    run([checker, graph, proof], False)
+    assert "invalid sparse coverage proof" in run([checker, graph, proof], False).stderr
     return len(cases)
 
 
@@ -141,8 +170,16 @@ def hostile(producer, checker, graph, proof):
         assert "inconclusive" in run([checker, graph, proof, limit], False).stderr
     run([producer, graph, "-1"], False)
     run([checker, graph, proof, "+1"], False)
-    for bad in (source + "n 2 1\n", source.replace("e 1 3", "e 2 3"),
-                source.replace("e 1 3", "e 2 1"), source.replace("e 1 3", "e 3 3"),
+    # Even an isomorphic graph with identical colours, size and edge count
+    # needs a different image and different generators in input coordinates.
+    graph.write_text(source.replace("e 1 3", "e 2 3"))
+    assert "invalid sparse coverage proof" in run([checker, graph, proof], False).stderr
+    other = run([producer, graph, "2"]).stdout
+    proof.write_text(other)
+    run([checker, graph, proof])
+    proof.write_text(raw)
+    for bad in (source + "n 2 1\n", source.replace("e 1 3", "e 2 1"),
+                source.replace("e 1 3", "e 3 3"),
                 source.replace("e 1 3", "e 1 4"), source.replace("e 1 3", "e 0 3"),
                 source.replace("3 2", "3 3"), source + "n 1 0\nn 1 0\n",
                 source.replace("3 2", "999999999999999999999999 2"), "e 1 2\n", "p edge 3 0\n"):
@@ -150,6 +187,23 @@ def hostile(producer, checker, graph, proof):
         run([checker, graph, proof], False)
     graph.write_text("c same graph\r\np edge 3 2\r\ne 3 1\r\nn 1 0\r\ne 2 1\r\n")
     run([checker, graph, proof])
+    # Truncate on either side of the syntax boundary, including an edited
+    # count that parses but leaves the visit without its leaf.
+    short = raw.removesuffix("leaf\n")
+    for incomplete in ("", short, short.replace("nodes 2", "nodes 1")):
+        proof.write_text(incomplete)
+        assert "inconclusive" in run([checker, graph, proof], False).stderr
+    # Visit both tied children. The second requires the submitted generator.
+    direct = raw.replace("nodes 2", "nodes 3").replace("copy 2 1 0", "visit 2") + "leaf\n"
+    proof.write_text(direct)
+    run([checker, graph, proof])
+    no_generator = direct.replace("generators 1\ngen 0 2 1", "generators 0")
+    # Claim the trivial subgroup and count just the first leaf. All maps
+    # and counts fit this lie, except that an equal trace cannot be cut.
+    false_cut = no_generator.replace("order 2", "order 1").removesuffix("leaf\n") + "cut\n"
+    for bad in (no_generator, false_cut):
+        proof.write_text(bad)
+        assert "invalid sparse coverage proof" in run([checker, graph, proof], False).stderr
     for old, new in (("order 2", "order 1"), ("order 2", "order 0"),
                      ("order 2", "order 3"), ("image 3 2 0 1", "image 3 2 0 0"),
                      ("image 3 2 0 1", "image 3 0 2 1"), ("colours 0", "colours 7"),
@@ -160,13 +214,15 @@ def hostile(producer, checker, graph, proof):
                      ("copy 2 1 0", "copy 1 1 0"), ("visit 1", "visit 0"),
                      ("copy 2 1 0", "copy 2 2 0"), ("copy 2 1 0", "copy 2 1 1"),
                      ("visit 1 copy 2 1 0", "copy 2 1 0 visit 1"),
-                     ("leaf", "cut"), ("leaf", ""), ("nodes 2", "nodes 1"),
-                     ("nodes 2", "nodes 3\nleaf"), ("leaf", "leaf trailing"),
-                     ("sparse-cover-v1", "sparse-cover-v2")):
+                     ("leaf", "cut"), ("nodes 2", "nodes 3\nleaf")):
         bad = raw.replace(old, new)
         assert bad != raw
         proof.write_text(bad)
-        run([checker, graph, proof], False)
+        assert "invalid sparse coverage proof" in run([checker, graph, proof], False).stderr
+    for old, new in (("nodes 2", "nodes 1"), ("leaf", "leaf trailing"),
+                     ("sparse-cover-v1", "sparse-cover-v2")):
+        proof.write_text(raw.replace(old, new))
+        assert "cannot parse proof" in run([checker, graph, proof], False).stderr
     proof.write_text(raw.replace("order 2", "order 1").replace(
         "split 2 visit 1 copy 2 1 0", "split 1 visit 1"))
     run([checker, graph, proof], False)
@@ -189,6 +245,7 @@ def main():
         graph, proof = Path(output) / "g.dimacs", Path(output) / "g.cover"
         cases = check_small(producer, checker, graph, proof)
         hostile(producer, checker, graph, proof)
+        check_tensors(producer, checker, Path(output))
         for n, edges, order, nodes in (
                 (48, [], factorial(48), 48),
                 (48, [(i, (i + 1) % 48) for i in range(48)], 96, 3),
@@ -198,8 +255,8 @@ def main():
             proof.write_text(raw)
             result = run([checker, graph, proof, str(nodes)]).stdout
             assert f"order {order}," in result
-    print(f"sparse coverage verified on {cases} independent small trees, "
-          "large orders, bound checks and hostile edits")
+    print(f"sparse coverage verified on {cases} small trees and exhaustive map sets, "
+          "three large orders, bound checks and hostile edits")
 
 
 if __name__ == "__main__":

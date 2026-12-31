@@ -1,5 +1,6 @@
 //! Independent permutation and subgroup oracles for the covered convention.
 
+use canonicalisation::answer::{self, Convention, OrderEvidence, Outcome, Subject, Support};
 use canonicalisation::order::Order;
 use canonicalisation::sparse::{Exhausted, Graph};
 use std::collections::{BTreeMap, HashSet};
@@ -110,6 +111,30 @@ fn all_graphs_through_five_and_seeded_coloured_samples() {
             );
         }
     }
+}
+
+#[test]
+fn coverage_is_separate_from_witness_evidence() {
+    let g = Graph::new(vec![0; 3], &[(0, 1), (0, 2)]).unwrap();
+    assert!(matches!(
+        answer::covered(&g, 1),
+        Outcome::Inconclusive(answer::Exhausted::Nodes { limit: 1 })
+    ));
+    let Outcome::Answer(proof) = answer::covered(&g, 2) else {
+        panic!("the fork takes two nodes")
+    };
+    assert_eq!(proof.canon().convention(), Convention::SparseCoverage);
+    assert_eq!(proof.canon().evidence().order(), OrderEvidence::Produced);
+    let view = proof.check_witnesses(&g).unwrap();
+    assert_eq!(view.convention(), Convention::SparseCoverage);
+    assert_eq!(view.evidence().checked_against(), Some(Subject::Sparse(&g)));
+    assert_eq!(view.evidence().order(), OrderEvidence::LowerBound);
+    assert_eq!(view.evidence().reachability(), Support::Checked);
+    assert_eq!(view.evidence().fixers(), Support::Checked);
+    assert_eq!(view.evidence().canonicality(), Support::Produced);
+    assert_eq!(view.evidence().completeness(), Support::Produced);
+    let moved = g.relabel(&[1, 0, 2]).unwrap();
+    assert!(proof.check_witnesses(&moved).is_none());
 }
 
 #[test]

@@ -111,6 +111,7 @@ import Canon.SparseIncidence
 import Canon.SparseOrder
 import Canon.SparsePlane
 import Canon.SparseSearch
+import Canon.SparseTensorCover.Protocol
 import Canon.Successor
 import Canon.TensorIntervals
 import Canon.TensorProtocol
