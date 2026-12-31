@@ -8,7 +8,7 @@ All stored coefficients are exact. No momentum routing until after dressing.
 from collections import defaultdict
 from fractions import Fraction
 from functools import cache, lru_cache
-from math import factorial
+from math import factorial, comb
 from itertools import product
 
 
@@ -80,42 +80,72 @@ def trace(word):
     return nonzero(result)
 
 
+def push_spin(r, power):
+    """Move B^r through one gamma(J^power v) using [B,/v]=2 /Jv."""
+    for j in range(r+1):
+        sign, (_, _, h) = edge(0, 1, power+j)
+        yield comb(r,j)*2**j*sign, h, r-j
+
+
+@cache
+def extend(r, entry):
+    """Push at most two B's through the next photon and propagator."""
+    result = defaultdict(int)
+    for vertex, u, rest in push_spin(r, 0):
+        for kind in (-1, 0, 1):
+            # -1 is the mass, 0 is /k and 1 is /Jk.
+            terms = ((1,-1,rest),) if kind<0 else tuple(push_spin(rest,kind))
+            for power, bs, c in ((0,0,2), (1,1,2), (2,0,2), (2,2,1)):
+                if power+(kind==1) != entry:
+                    continue
+                for vector,h,t in terms:
+                    # B^3 = -4B for a rank-four self-dual field.
+                    high = t+bs>2
+                    result[u,h,t+bs-2*high] += vertex*vector*c*(-4 if high else 1)
+    return nonzero(result)
+
+
+def terms(entries, r=0, slots=(), coeff=1):
+    if not entries:
+        yield slots, r, coeff
+    else:
+        for (u,h,t), c in extend(r, entries[0]).items():
+            yield from terms(entries[1:],t,slots+((u,h),),coeff*c)
+
+
+@lru_cache(maxsize=6000)
 def spin_trace(labels, entries):
     """Coefficient of prod tan(w*s_i)^entries_i in the spin trace.
 
     The numerator is [1-i(/k+t/Jk)][1+tB+t²(1+B²/2)].
-    B=J_ab gamma_a gamma_b/2. Build the word with photon dummies linked.
+    B=J_ab gamma_a gamma_b/2. Push all B's right before taking the trace.
     """
-    # (k type, # B factors, real coefficient in eighths); k type -1 = mass
-    choices = [[] for _ in range(4)]
-    for kind in (-1, 0, 1):
-        for power, bs, c in ((0,0,8), (1,1,4), (2,0,8), (2,2,1)):
-            choices[power+(kind==1)].append((kind, bs, c))
     result = defaultdict(int)
-    for terms in product(*(choices[t] for t in entries)):
-        slashes = sum(kind>=0 for kind, _, _ in terms)
+    for slots,r,c in terms(entries):
+        slashes = sum(h>=0 for _,h in slots)
         if slashes % 2:
             continue
-        c = (-1)**(slashes//2)
+        c *= (-1)**(slashes//2) * 2**(2-r)
         word, seen = [], {}
-        for i, (kind, bs, coef) in enumerate(terms):
+        for i, (u,h) in enumerate(slots):
             label = labels[i]
             if label in seen:
-                j = seen[label]
-                word[j] = (len(word), 0)
-                word.append((j, 0))
+                j, v = seen[label]
+                sign, (_, _, power) = edge(0,1,u+v)
+                c *= sign*(-1)**u
+                word[j] = (len(word), power)
+                word.append((j, power))
             else:
-                seen[label] = len(word)
+                seen[label] = len(word),u
                 word.append(None)
-            c *= coef
-            if kind >= 0:
-                word.append((~i, kind))
-            for _ in range(bs):
-                j = len(word)
-                word.extend(((j+1, 1), (j, 1)))
+            if h >= 0:
+                word.append((~i, h))
+        for _ in range(r):
+            j = len(word)
+            word.extend(((j+1, 1), (j, 1)))
         for key, v in trace(tuple(word)).items():
             result[key] += c*v
-    return {k: Fraction(v, 8**len(labels)) for k,v in result.items() if v}
+    return {k: Fraction(v, 2**(len(labels)+2)) for k,v in result.items() if v}
 
 
 def convolution(a, b, order):

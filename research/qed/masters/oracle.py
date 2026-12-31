@@ -3,6 +3,7 @@ from fractions import Fraction
 from itertools import product
 from math import factorial, comb
 from evaluate import laurent, evaluate
+import replay
 from random import Random
 
 from reduce import Z, T, M, N, integral, reduce_terms, solve, images
@@ -117,6 +118,27 @@ def check_corruptions():
         raise AssertionError(broken)
 
 
+def check_replay():
+    terms = [dict(powers=list(n), num=[2,-1], den=[1,1]) for n in
+             [(2,1,1,-1,1,1), (1,1,1,1,1,1), (-1,2,1,-1,2,1), (2,1,1,2,0,1)]]
+    import json
+    claim = json.loads(json.dumps(evaluate(terms)))
+    assert replay.verify(terms, claim) == claim['overGammaCubed']
+    for i in range(3):
+        changed = json.loads(json.dumps(evaluate(terms)))
+        if i == 0:
+            changed['terms'] -= 1
+        if i == 1:
+            changed['masters']['T']['num'][0] += 1
+        if i == 2:
+            changed['overGammaCubed']['0']['1'] = '12'
+        try:
+            replay.verify(terms, changed)
+        except ValueError:
+            continue
+        raise AssertionError('accepted corrupted replay')
+
+
 def check_field():
     rng = Random(541)
     point = Fraction(29,13)
@@ -132,6 +154,7 @@ def check_field():
 
 if __name__ == '__main__':
     check_field()
+    check_replay()
     check_fourier()
     check_masters()
     check_corruptions()
