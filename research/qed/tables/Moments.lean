@@ -126,6 +126,22 @@ theorem adjacent_scale (p i j z A T B : K)
   have := congrArg (fun w => z*j*w) ibp
   grind
 
+/-- The routed Gaussian determinant gives the sixteen marked shifts in
+    the independent dimensional check. -/
+theorem determinant (a b c d u v : K) :
+    (a+b+u)*(c+d+u)*(b+c+v)-2*u*b*c-(a+b+u)*c*c-
+      (c+d+u)*b*b-(b+c+v)*u*u =
+    (a+b+c+d)*u*v + (a+b)*(c+d)*v + (a+d)*(b+c)*u +
+      a*b*c+a*b*d+a*c*d+b*c*d := by grind
+
+/-- Eliminate a raised first electron by the total mass derivative.
+    The two photon marks, if present, multiply the entire equation. -/
+theorem remove_first (x a b c d M h weight : K)
+    (euler : (M+4-3*h)*x = a+b+c+d) :
+    weight*a = weight*(M+4-3*h)*x - weight*b - weight*c - weight*d := by
+  have := congrArg (fun w => weight*w) euler
+  grind
+
 end Algebra
 
 theorem massive_regular (M H : Nat) (large : 6 < M) (limit : H ≤ 4) :
@@ -141,8 +157,6 @@ theorem crossed_exception (H b c d e f : Nat)
     (he : 0 < e) (hf : 0 < f) (limit : H ≤ 4) :
     b ≤ 4 ∧ c ≤ 4 ∧ d ≤ 4 ∧ c < 2*(H-e)-1 ∧ c < 2*(H-f)-1 ∧
     b = 2*(H-f)-2-c ∧ d = 2*(H-e)-2-c ∧ b+c+d+e+f ≤ 10 := by omega
-
-
 
 /-- Count a gamma pole from its constant argument. All slopes here are
     nonzero. A denominator gamma with a pole contributes minus one. -/

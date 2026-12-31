@@ -1,4 +1,5 @@
 #include "moments.hpp"
+#include "dimension.hpp"
 #include <iostream>
 #include <string>
 
@@ -53,13 +54,14 @@ static void print_row(const Stream& t, int H, int b, int c, int d, int e, int f)
     std::cout << '\n';
 }
 
-static void run(int H, int degree, Projection channel) {
+static void run(int H, int degree, Projection channel, check::Dimension& dimension) {
     Stream t(H,degree,channel);
     require(t.scale() > 0);
     long long rows = 0;
     std::vector<Jet> previous[4][4];
     for (int M = 2; M <= degree+2*(H-1); ++M) {
         require(t.next() && t.degree() == M);
+        dimension.layer(t,H,degree);
         for (int e = 1; e < H; ++e) for (int f = 1; f < H; ++f) {
             int n = M-e-f;
             if (n < 0 || n > degree) continue;
@@ -101,15 +103,19 @@ static void run(int H, int degree, Projection channel) {
         }
     }
     require(!t.next());
+    dimension.finish(t);
     require(rows == 1LL*(H-1)*(H-1)*(degree+1)*(degree+2)*(degree+3)/6);
     std::cerr << (channel == Projection::zeta3 ? "zeta3 " : "rational ") << "H=" << H << " degree=" << degree << " rows=" << rows << '\n';
 }
 
 int main(int argc, char** argv) {
     invalid();
+    if (argc > 2) throw std::invalid_argument("expected [bound]");
+    int degree = argc == 2 ? std::stoi(argv[1]) : 12;
     for (auto channel : {Projection::rational, Projection::zeta3}) {
-        if (argc == 3) run(std::stoi(argv[1]), std::stoi(argv[2]), channel);
-        else if (argc == 1) for (int H = 2; H <= 4; ++H) run(H,12,channel);
-        else throw std::invalid_argument("expected [H bound]");
+        check::Dimension dimension;
+        for (int H = 2; H <= 4; ++H) run(H,degree,channel,dimension);
+        require(dimension.checked() == 5*std::max(0,degree-2));
+        std::cerr << dimension.checked() << " dimension identities checked." << '\n';
     }
 }
