@@ -93,3 +93,25 @@ fn invalid_flags_fail_before_search() {
         Err(FlagError::Mate(0))
     );
 }
+
+#[test]
+fn same_topology_and_colours_do_not_bind_a_proof_to_the_input_slots() {
+    let graph = |mates: [usize; 8]| {
+        let flags: Vec<_> = mates
+            .into_iter()
+            .enumerate()
+            .map(|(i, j)| at(i / 4, 0, Some(j)))
+            .collect();
+        Graph::from_flags(&[0, 1], 2, &flags).unwrap()
+    };
+    let a = graph([4, 5, 6, 7, 0, 1, 2, 3]);
+    let b = graph([5, 4, 6, 7, 1, 0, 2, 3]);
+    assert_eq!(a.colours(), b.colours());
+    let first = a.canonicalise_covered(100).unwrap();
+    let second = b.canonicalise_covered(100).unwrap();
+    assert_eq!(first.representative(), second.representative());
+    assert_eq!(first.labelling().order, second.labelling().order);
+    assert!(first.check_witnesses(&a).is_some());
+    assert!(first.check_witnesses(&b).is_none());
+    assert!(second.check_witnesses(&a).is_none());
+}

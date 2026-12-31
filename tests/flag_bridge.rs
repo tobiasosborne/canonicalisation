@@ -154,3 +154,61 @@ fn flag_counts_larger_than_a_machine_word_survive_the_common_view() {
     assert_eq!(view.stabiliser_order().to_string(), order.to_string());
     assert_eq!(view.coefficient().scalar_weight.denominator as u128, order);
 }
+
+#[test]
+fn the_loop_flips_survive_in_the_marked_boundary_kernel() {
+    let diagram = Gluing::cut(&[1, 0, 6, 7, 5, 4, 2, 3], 1).unwrap();
+    for piece in [diagram.left(), diagram.right()] {
+        assert_eq!(piece.order(), 4);
+        assert_eq!(piece.kernel_order(), 2);
+        assert_eq!(piece.image_order(), 2);
+        compare_piece(piece);
+    }
+    let kernel = diagram.left().kernel_order() * diagram.right().kernel_order();
+    assert_eq!(kernel, 4);
+    let answer = diagram.analyse().unwrap();
+    assert_eq!(answer.marked_order(), kernel * 2);
+    assert_eq!(answer.canon().stabiliser_order().to_string(), "16");
+    for cut in [0, 2] {
+        let diagram = Gluing::cut(diagram.mates(), cut).unwrap();
+        for piece in [diagram.left(), diagram.right()] {
+            assert!(piece.legs().is_empty());
+            assert_eq!(piece.graph(), piece.pinned_graph());
+            assert_eq!(piece.order(), piece.kernel_order());
+            assert_eq!(piece.image_order(), 1);
+            compare_piece(piece);
+        }
+    }
+}
+
+#[test]
+fn equal_boundary_orders_can_hide_different_leg_ranks() {
+    // One edge joins a vertex with three legs to a loop vertex with
+    // one leg. Reversing the vertices changes the distinguished rank.
+    let a = Piece::new(&[Some(4), None, None, None, Some(0), None, Some(7), Some(6)]).unwrap();
+    let b = Piece::new(&[Some(4), None, Some(3), Some(2), Some(0), None, None, None]).unwrap();
+    let exchange = [1, 0, 6, 7, 8, 9, 2, 3, 4, 5];
+    assert_eq!(a.graph().relabel(&exchange).unwrap(), b.graph());
+    assert_ne!(
+        a.pinned_graph().relabel(&exchange).unwrap(),
+        b.pinned_graph()
+    );
+    for (piece, fixed) in [(&a, 3), (&b, 0)] {
+        assert_eq!(piece.order(), 12);
+        assert_eq!(piece.kernel_order(), 2);
+        assert_eq!(piece.image_order(), 6);
+        for i in 0..4 {
+            assert_eq!(piece.boundary_generators().all(|p| p[i] == i), i == fixed);
+        }
+        let free = piece.graph().canonicalise_covered(100).unwrap();
+        let pinned = piece.pinned_graph().canonicalise_covered(100).unwrap();
+        assert!(free.check_witnesses(&piece.pinned_graph()).is_none());
+        assert!(pinned.check_witnesses(&piece.graph()).is_none());
+        compare_piece(piece);
+    }
+    let first = a.pinned_graph().canonicalise_covered(100).unwrap();
+    let second = b.pinned_graph().canonicalise_covered(100).unwrap();
+    assert_ne!(first.representative(), second.representative());
+    assert!(first.check_witnesses(&b.pinned_graph()).is_none());
+    assert!(second.check_witnesses(&a.pinned_graph()).is_none());
+}

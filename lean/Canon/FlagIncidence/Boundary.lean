@@ -175,7 +175,7 @@ theorem pin_iso_iff {p : Nat → Nat} :
       exact fixed i _ e ((h _ (by omega)).symm.trans (t.push_flag i))
     exact ⟨t.pin fix, h⟩
 
-private theorem same_boundary (a t : Transport D D) :
+theorem same_boundary (a t : Transport D D) :
     (t.trans a.symm).FixesBoundary ↔ t.boundary = a.boundary := by
   rw [Transport.fixesBoundary_iff]
   constructor
