@@ -239,7 +239,7 @@ def add_claim(terms):
 
 
 def alternate(total):
-    """Grozin, Smirnov, Smirnov (3.1)-(3.3) with the leading B4 constant."""
+    """Grozin, Smirnov, Smirnov (3.1)-(3.3) with Broadhurst B4 through first order."""
     t,m,n = total
     t = t + n*(affine(-4)*affine(2,-2)*affine(2,-2)*affine(1,-6)
                / (affine(1,-2)*affine(4,-6)*affine(2,-6)))
@@ -249,7 +249,7 @@ def alternate(total):
     tadpoles = t*gamma_ratio([(-1,1,3)])
     gamma_args = [(1,-1,1), (-1,1,1), (-1,2,2), (-2,3,1), (-2,4,-1), (1,1,-3)]
     mixed = m*affine(-1)*gamma_ratio(gamma_args)
-    if remainder.lo < 0 or mixed.lo < -5:
+    if remainder.lo < -1 or mixed.lo < -6:
         raise ArithmeticError("need higher B4 or Gamma coefficients for alternate replay")
     for x in (tadpoles,mixed,remainder):
         x.get(0)
@@ -257,14 +257,22 @@ def alternate(total):
     for k in range(min(tadpoles.lo, mixed.lo, 0),1):
         out[k]['1'] = tadpoles.get(k) + mixed.get(k)
     for k,monomial,factor in [(1,'Euler',1), (2,'pi^2',Q(1,6)), (3,'zeta3',1),
-                              (4,'pi^4',Q(1,90)), (5,'zeta5',1)]:
+                              (4,'pi^4',Q(1,90)), (5,'zeta5',1), (6,'pi^6',Q(1,945))]:
         coefficient = Q(sum(sign*(-slope)**k for _,slope,sign in gamma_args),k)*factor
         if k <= 2 and coefficient:
             raise ArithmeticError("unexpected low-order Gamma term")
         for i in range(mixed.lo,1-k):
             out[i+k][monomial] += mixed.get(i)*coefficient
-    for name,val in [('a4',16), ('L^4',Q(2,3)), ('pi^2*L^2',Q(-2,3)), ('pi^4',Q(-13,180))]:
-        out[0][name] += remainder.get(0)*val
+    # Exponentiate the Gamma logarithm. Its first term is at order 3.
+    cubic = Q(sum(sign*(-slope)**3 for _,slope,sign in gamma_args),3)
+    out[0]['zeta3^2'] += mixed.get(-6)*cubic*cubic/2
+    # Broadhurst hep-th/9604128 (18),(40),(43), same normalization as (3.2).
+    b4 = [{'a4':16, 'L^4':Q(2,3), 'pi^2*L^2':Q(-2,3), 'pi^4':Q(-13,180)},
+          {'zeta5':Q(-239,2), 'a5':96, 'L^5':Q(-4,5), 'pi^2*L^3':Q(4,3), 'pi^4*L':Q(17,15)}]
+    for k,entry in enumerate(b4):
+        for i in range(remainder.lo,1-k):
+            for name,val in entry.items():
+                out[i+k][name] += remainder.get(i)*val
     return {str(k): {key: str(v) for key,v in part.items() if v}
             for k,part in out.items() if any(part.values())}
 

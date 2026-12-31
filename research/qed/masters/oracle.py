@@ -78,14 +78,23 @@ def check_masters():
     assert integral(1,1,1,0,1,1) == (T*((d-2)*(d-2)/(4*(d-3)*(d-3)))
                                       + M*((3*d-8)/(4*(d-3))))
     assert integral(2,1,1,1,0,0) == N*((8-3*d)/8)
-    # Substitute (6.27) in (6.26) of hep-ph/0503209 and collect by master.
+    # Closed IBP result. Eq. (6.26) in hep-ph/0503209 groups N and M.
     j = integral(1,1,1,1,1,1)
     f = (3*d-10)*(3*d-8)
-    assert j == (N*(f/(16*(d-4)*(d-4))) + M*(f/(4*(2*d-7)*(d-4)))
+    assert j == ((N + M*(4*(d-4)/(2*d-7)))*(f/(16*(d-4)*(d-4)))
                  + T*((d-2)*(d-2)*(5*d-18)/(8*(d-4)*(d-4)*(d-3))))
     assert laurent(j) == {-1: {'zeta3': 2},
                           0: {'zeta3': 6, 'pi^4': q(-11,45), 'L^4': q(4,3),
                               'pi^2*L^2': q(-4,3), 'a4': 32}}
+    # Deliberately omit the common factor on M to test pole detection.
+    wrong = j - M*j[1] + M*(4*(d-4)/(2*d-7))
+    assert laurent(wrong)[-4] == {'1': q(1,3)}
+    # Multiplication by e^-3 tests all 7 stored orders of M/T and N/T.
+    for n in [(0,1,1,0,1,1),(1,1,1,1,0,0)]:
+        terms = [dict(powers=list(n),num=[8],den=[64,-48,12,-1])]
+        computed = evaluate(terms)
+        assert replay.alternate(replay.add_claim(terms)) == {
+            str(k): v for k,v in computed['overGammaCubed'].items()}
     assert laurent(integral(1,1,1,0,1,1))[0] == {'zeta3': q(8,3), '1': q(-139,3)}
 
 
