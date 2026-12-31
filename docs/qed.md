@@ -430,3 +430,5 @@ independent integer test above verified all four counts in each row.
 - [Canonical form, stabilisers, Wick sign and bridges](proofs/qed-graph.md)
 - [Generation, mass, network transport, coverage and reference identities](proofs/qed.md)
 - [Exact series by component, branch and loop weight](proofs/qed-counts.md)
+- [Propagator marks, transport cosets and placement counts](proofs/qed-mark.md)
+- [One electron circle, exact counts, the two-chord split and replay](proofs/qed-chords.md)
