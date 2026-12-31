@@ -17,7 +17,8 @@ from glued_reference import FIXTURES
 def run(*args, reject=False):
     p = subprocess.run(list(map(str, args)), text=True, capture_output=True, timeout=30)
     if reject:
-        if p.returncode != 1 or p.stdout or "invalid " not in p.stderr:
+        expected = f"canon-flag-check: invalid {args[1]} mate word or sparse coverage proof"
+        if p.returncode != 1 or p.stdout or p.stderr.strip() != expected:
             raise ValueError(f"expected a rejected check for {args}, got {p}")
     elif p.returncode:
         raise ValueError(f"{args} failed with {p.stderr}")
