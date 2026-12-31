@@ -63,7 +63,7 @@ class Worldline(TestCase):
     def test_spectators_and_sign(self):
         good = wl.batch(2)[2]
         _, v = good
-        det, delta, (a, b, d) = wl.traces(2, 2)
+        det, delta, (a, b, _) = wl.traces(2, 2)
         zeros = [wl.Row(())]*3
         with patch.object(wl, 'traces', return_value=(det, delta, (a, zeros, zeros))):
             wrong = wl.batch(2)[2]
@@ -75,6 +75,20 @@ class Worldline(TestCase):
         self.assertNotEqual(omitted[1][1], v[1])
         with self.assertRaises(ArithmeticError):
             wl.finite(2, (good[0], tuple(-x for x in v)))
+
+    def test_quadratic_spectator(self):
+        # Drop only the square of d-4 after interpolating the unintegrated traces.
+        sample = oracle.sample
+
+        def linear(*args):
+            a, b, _ = sample(*args)
+            return oracle.Series((a, b, 0))
+
+        for n in (2, 3):
+            u, v = wl.batch(n)[n]
+            with patch.object(oracle, 'sample', linear):
+                _, wrong = oracle.raw(n, 1, 1)
+            self.assertEqual(tuple(x/4**n for x in wrong), (*v[:2], v[2]-u[0]))
 
     def test_invalid_requests(self):
         for args in ((1,), (2, 3), (2, True), (2, 1, -1), (2.5,), (3, 2, 1.5)):
