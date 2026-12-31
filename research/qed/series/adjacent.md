@@ -126,6 +126,10 @@ Projection preserves it by ⟨1⟩2. This is precisely the adjacent
 triangle recurrence. Its boundary with no photon is killed, and its
 boundary with no central propagator is retained by ⟨1⟩3.
 The rank $c+e$ decreases, so induction gives the desired component.
+`Adjacent.projection_unique` proves this implication for any common
+triangle operation and matching boundary values. In using it, index
+the first argument by the massive power minus one, so even index
+zero corresponds to a positive massive power.
 $G$ has poles at all positive integral $\epsilon$ by inspection, hence
 is not rational. The two-channel decomposition over rational functions
 is unique. QED.
@@ -394,7 +398,10 @@ See `Adjacent.add_blocks` and `Adjacent.geometric` for the rational
 algebra and the recurrence. By sections 1–3 this gives the cubic
 coefficient of $Q_n$ at every $n\ge2$. There are at most three poles
 by the same argument. The expansion $G=1+8\zeta(3)\epsilon^3+
-O(\epsilon^4)$ now yields the stated multiplier. QED.
+O(\epsilon^4)$ now yields the stated multiplier. Given this geometric
+recurrence, `Adjacent.adjacent_weight` and
+`Adjacent.hundred_photon_adjacent` check the pairing and field
+normalisation at all relevant indices and at $n=50$. QED.
 
 **Limits and a check against overextension.** The unrenormalised
 vacuum term has an extra contribution at infinity. Direct reduction

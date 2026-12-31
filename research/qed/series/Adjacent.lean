@@ -108,4 +108,51 @@ theorem geometric (q : Nat → Rat) (seed : q 1 = 16)
     rw [step, Rat.pow_succ]
     grind
 
+/-- The central triangle rule, in a codomain such as meromorphic functions
+    of the regulator. "step a c e" combines the two lowered integrals
+    with their signed coefficients. The other side indices are held fixed. -/
+def Triangle {R : Type} (step : Nat → Nat → Nat → R → R → R)
+    (value : Nat → Nat → Nat → R) : Prop :=
+  ∀ a c e, value a (c+1) (e+1) =
+    step a (c+1) (e+1) (value (a+1) (c+1) e) (value (a+1) c (e+1))
+
+/-- If the selected double branch has the massless-bubble boundary and
+    kills tadpoles, the triangle rule forces equality with the G channel.
+    No assumption about the analytic representation occurs in the induction. -/
+theorem projection_unique {R : Type} (step : Nat → Nat → Nat → R → R → R)
+    (selected channel : Nat → Nat → Nat → R)
+    (s : Triangle step selected) (g : Triangle step channel)
+    (noCenter : ∀ a e, selected a 0 e = channel a 0 e)
+    (noPhoton : ∀ a c, selected a c 0 = channel a c 0) :
+    selected = channel := by
+  funext a c e
+  induction c generalizing a e with
+  | zero => exact noCenter a e
+  | succ c ih =>
+    induction e generalizing a with
+    | zero => exact noPhoton a (c+1)
+    | succ e inner =>
+      rw [s a c e, g a c e, inner (a+1), ih (a+1) (e+1)]
+
+/-- With two adjacent pairings, the loop weight 1/128 and z = 4 b²,
+    this is the stripped multiplier of z^(n+2) zeta(3). -/
+theorem adjacent_weight (q : Nat → Rat) (seed : q 1 = 16)
+    (step : ∀ n, q (n+2) = 4*q (n+1)) (n : Nat) :
+    2 * (8 * q (n+2)) / (128 * 4^(n+2)) = (1:Rat)/2 := by
+  rw [geometric q seed step (n+1)]
+  have p : (4:Rat)^(n+2) ≠ 0 := by
+    induction n with
+    | zero => decide +kernel
+    | succ n ih =>
+      rw [Rat.pow_succ]
+      grind
+  have nz : 128 * (4:Rat)^(n+2) ≠ 0 := by grind
+  have eq := Rat.div_mul_cancel (a := 2 * (32 * 4^(n+2))) nz
+  grind
+
+theorem hundred_photon_adjacent (q : Nat → Rat) (seed : q 1 = 16)
+    (step : ∀ n, q (n+2) = 4*q (n+1)) :
+    2 * (8 * q 50) / (128 * 4^50) = (1:Rat)/2 :=
+  adjacent_weight q seed step 48
+
 end Adjacent
