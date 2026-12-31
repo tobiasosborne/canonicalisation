@@ -142,4 +142,3 @@ if __name__ == "__main__":
             for extra in range(2*r+1):
                 assert evaluate_moments(data, point, u, extra) == evaluate(table, extra)[n]
             print(sector, n, sum(map(len, data[1].values())), "moment monomials")
-
