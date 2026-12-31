@@ -9,11 +9,24 @@ from unittest.mock import patch
 
 from checks import saved
 import generate
+import hundred
 import simplex as sx
 from exchange import edge_rows, lower, minors
 
 
 class ScalarChecks(unittest.TestCase):
+    def test_archive(self):
+        parts=Path(__file__).with_name("hundred.parts").read_text()
+        row=hundred.check(parts)
+        hundred.check_poles({**saved(),50:row})
+        with self.assertRaisesRegex(ArithmeticError,"pole check"):
+            hundred.check_poles({2:(Q(0),Q(0))})
+        with self.assertRaisesRegex(ArithmeticError,"three ranks"):
+            hundred.check(parts.split("\n",1)[1])
+        rows=parts.splitlines(keepends=True)
+        with self.assertRaisesRegex(ArithmeticError,"changed 100-photon"):
+            hundred.check("".join(rows[:-1])+hundred.line(-Q(rows[-1])))
+
     def test_rows(self):
         # No access to the separately supplied periods on this path.
         with patch.object(generate,"periods",side_effect=AssertionError):

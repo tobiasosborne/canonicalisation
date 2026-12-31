@@ -2,8 +2,8 @@ import Std
 
 /-! Algebra of the projected, integer-scaled crossing recurrence. The two
     Euler derivatives, gamma recurrence and integral interpretations are
-    inputs. No formal differentiation or analytic integration is assumed
-    of the kernel. -/
+    inputs. Formal differentiation and analytic integration are outside
+    these proofs. -/
 set_option autoImplicit false
 namespace Projective
 
@@ -172,6 +172,29 @@ theorem inverse_shift (r e a b c d : Rat) :
 theorem stream_finite (m3 m2 m1 m0 x y z a b c d : Rat) :
     (m0*x+m1*y+m2*z)*a + (m1*x+m2*y+m3*z)*b + (m2*x+m3*y)*c + m3*x*d =
     m0*(x*a)+m1*(x*b+y*a)+m2*(x*c+y*b+z*a)+m3*(x*d+y*c+z*b) := by grind
+
+/-- In the low scalar layers Γ(1+3ε)/Γ(z+3ε) has a simple zero.
+    Adding its order removes both possible exceptional master powers. -/
+theorem admissible_periods (s k p q H M z g v : Int)
+    (dimension : H = k+2) (layer : M = s+(k+1-p)+(k+1-q))
+    (argument : z = s-k-p-q)
+    (gamma : -3 - (if M ≤ 3*H-4 then 1 else 0) ≤ g)
+    (banana : -(if M ≤ 3*H-4 then 1 else 0) ≤ v) :
+    (M ≤ 3*H-4 ↔ z ≤ 0) ∧
+    -3 ≤ g+(if z ≤ 0 then 1 else 0) ∧ 0 ≤ v+(if z ≤ 0 then 1 else 0) := by
+  have h : M ≤ 3*H-4 ↔ z ≤ 0 := by omega
+  simp only [h] at gamma banana
+  exact ⟨h,by omega,by omega⟩
+
+/-- Clear 64 from the leading two coefficients of the single insertion
+    p₁ z₂ + p₁ (p₁-1) z₁²/2.  Here p₁ = p - 2ε. -/
+theorem insertion (p : Rat) :
+    18*p + 18*p*(p-1) = 18*p*p ∧
+    45*p - 36 + 48*p*(p-1) - 36*(2*p-1) = 48*p*p - 75*p := by grind
+
+/-- Clear 4 from the other insertion p₂ z₁ C₂. Here p₂ = p - 4ε. -/
+theorem double_insertion (p v w : Rat) :
+    p*(-3*w-4*v) + (-4)*(-3*v) = -3*p*w + 4*(3-p)*v := by grind
 
 /-- The extra four-edge test is strictly positive even at k = p = q = 2,
     where the two complementary marks force the missing degree. -/

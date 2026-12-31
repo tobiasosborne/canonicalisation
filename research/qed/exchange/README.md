@@ -327,3 +327,47 @@ by parts, boundary estimates, spin trace and the Python implementation
 are outside those proofs. No resource-exhausted or valuation-failing
 run supplies a coefficient. The number of electron exponents still grows,
 and the reference implementation stores many rational functions.
+
+## 5. One hundred photons
+
+[hundred.txt](hundred.txt) is the same five-column format as
+[bare.txt](bare.txt) at $n=50$. [hundred.parts](hundred.parts) gives the
+three rational Laurent projections in order of Wick rank. Each line
+starts with $n,k,-1$ where $-1$ selects all photon power differences.
+Then come the coefficients from $\epsilon^{-3}$ through $\epsilon^0$,
+including the photon boundaries. The last line is the signed sunset
+correction of §2. To reproduce this result directly from the two
+scalar streams use `bash research/qed/exchange/check.sh --hundred`.
+This includes the quick checks, then computes each rank, compares the
+rational records and correction separately and verifies the total
+row. The quick checks alone reassemble those records using the separate
+[period table](../crossed/coefficients.csv). They also reject a sign
+change in the correction and a missing rank. See
+[the scalar valuation argument](simplex.md#5-why-two-scalar-channels-suffice)
+for the hypotheses on this extraction.
+
+**Pole check.** Assume the on-shell insertions and cancellation of poles
+from [series §7](../series/README.md). Neither pole prediction below uses
+the crossed row as an input.
+
+⟨1⟩1. Write $p=4-4n$, $C_1=u_0+u_1\epsilon+\cdots$ and
+$C_2=v/\epsilon+w+\cdots$. The two poles of
+$p_1 z_2+p_1(p_1-1)z_1^2/2$ have coefficients
+$D=9p^2/32$ and
+$S=45p/64-18/32+3p(p-1)/4-9(2p-1)/16$
+by Laurent multiplication (`insertion` in [Simplex.lean](Simplex.lean)).
+The other insertion $p_2 z_1 C_2$ gives $-3pv/4$ and
+$-3pw/4+(3-p)v$ (`double_insertion`).
+
+⟨1⟩2. Subtract the insertions, restore the normalisation and remove
+both adjacent pairings. Thus the raw crossed poles are
+
+$$
+ -128\,4^n\left(-3pv/4+D u_0,\;
+ -3pw/4+(3-p)v+S u_0+D u_1\right)-2(A_{-2},A_{-1}).
+$$
+
+[hundred.py](hundred.py) uses the [two lower loops](../twoloop/diagonal.py)
+and [adjacent graph](../adjacent/bare.txt) for this comparison at
+$n=2,\ldots,8,50$. Both poles agree. This checks no finite component.
+QED.

@@ -250,3 +250,36 @@ boundaries contribute to the finite rational channel alone.
 these steps. The raw scalar moments may contain poles in a nonrational
 channel. Every projection is interpreted in its own Laurent basis.
 QED.
+
+## 5. Why two scalar channels suffice
+
+**Claim.** Under the [scalar layer bounds](../tables/README.md) and
+[series §6](../series/README.md), no higher terms of either master are
+needed by the projective method, including at the exceptional low indices.
+
+⟨1⟩1. Write $s=i+j+l$, $H=k+2$ and let $M'=s+e+f$ be the layer
+number in the scalar stream. In the decomposition
+$P+QG+V\mathcal B$ supplied by those recurrences assume
+
+$$
+ \operatorname{ord}(P+Q)\ge-3,\quad
+ \operatorname{ord}Q\ge-3-\eta,\quad
+ \operatorname{ord}V\ge-\eta,\qquad
+ \eta=[M'\le 3H-4].
+$$
+
+Here $G$ is the scalar gamma product, unrelated to the mass factor
+of §1. With $e=k+1-p$, $f=k+1-q$ we have
+$M'-(3H-4)=s-k-p-q$. Thus the inverse gamma ratio of §4 has a
+simple zero precisely when $\eta=1$, and otherwise a nonzero constant.
+Adding its valuation leaves $Q$ with at most a triple pole and $V$
+regular (`admissible_periods`). The projected numerators have no
+negative Laurent powers.
+
+⟨1⟩2. Now use $G=1+8\zeta(3)\epsilon^3+O(\epsilon^4)$ and
+$\mathcal B=7\zeta(3)+O(\epsilon)$. Hence the two streams of
+$P+Q$ and $8\epsilon^3Q+7V$ suffice. In particular at low layer
+the second stream may have a simple pole. Its value at that pole
+must be retained when multiplying by the gamma zero. No independence
+of periods is needed for this implication. A statement about a different
+decomposition would require its own valuation bounds. QED.
