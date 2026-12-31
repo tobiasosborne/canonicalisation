@@ -23,4 +23,4 @@ The producer time is the search and the writing of the proof. The replay
 time is dominated by the stabiliser chain that Lean builds for the
 declared group. Nothing bounds that step. The size guard limits table
 entries only. See the [limits](../proofs/sparse-tensor.md#limits-of-signed-coverage).
-[Reproduce](../../benches/baseline.md#signed-coverage-sample)
+The [baseline method page](../../benches/baseline.md) gives the commands.
