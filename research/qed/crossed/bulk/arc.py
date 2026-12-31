@@ -126,7 +126,22 @@ def base(a, b, L, source):
 
 @cache
 def form(a, b, odd, L=None):
-    """(polynomial times psi'(lambda+unit), rational times gamma ratio)."""
+    """Polynomial times trigamma, and rational times gamma ratio."""
+    if L is None and a < 0 and b > -a:
+        # p^a is a finite sum of exponentials. Its convolution with
+        # p^b converges on the whole line since b > -a.
+        z = {}
+        for i in range(int(-2 * a) + 1):
+            d = -a - i
+            z[0, -d, 1] = (
+                comb(int(-2 * a), i)
+                * Q(
+                    factorial(int(b + d - 1)) * factorial(int(b - d - 1)),
+                    factorial(int(2 * b - 1)),
+                )
+                * (d * d / (a * b) if odd else 1)
+            )
+        return {}, z
 
     def calc(source):
         row = base(a, b, L, source)
@@ -145,6 +160,8 @@ def form(a, b, odd, L=None):
     if a.denominator == 1:
         rat = add(rat, mul(coef, HALF), mul(dx(coef, L), -1))
         coef = dx(dx(coef, L), L)
+    if any(r < -2 for r, s, i in rat):
+        raise ArithmeticError("unexpected boundary pole")
     if any(s is not None for r, s, i in coef):
         # Polynomial terms at each pole should have cancelled exactly.
         raise ArithmeticError(("non-polynomial", a, b, odd, L, coef))

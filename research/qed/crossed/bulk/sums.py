@@ -22,7 +22,7 @@ def scale(row, c):
 
 @cache
 def pole(a, i):
-    if a <= 0:
+    if a <= 0 or i not in (1, 2, 3):
         raise ValueError((a, i))
     if a == 1:
         return {4: Q(1)} if i == 1 else {i: Q(1)}
