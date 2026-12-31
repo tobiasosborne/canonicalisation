@@ -251,3 +251,19 @@ There is precedent for generating unrenormalised spinor kernels in
 [Huet, Rausch de Traubenberg and Schubert](https://arxiv.org/abs/1812.08380)
 give two three-loop representations in **1+1** dimensions. The result
 here concerns the stated $4+(d-4)$ split. No priority claim is intended.
+
+## 4. Blind predictions from dimension-shifted scalar integrals
+
+The first evaluation, before comparison to counterterm predictions, gives
+the following coefficients after integrating and dividing by the common
+factor in §1. The rows already include the conversion to $z$ and the
+weights $(2A+X)/128$. They **still need on-shell mass counterterms**.
+
+| $n$ | double pole | simple pole | finite rational | finite multiplier of $\zeta(3)$ |
+|---|---:|---:|---:|---:|
+| 2 | $3/160$ | $7/256$ | $-24203/221184$ | $2703/81920$ |
+| 3 | $-1/56$ | $-727/13440$ | $-1513777/103219200$ | $-75143/2752512$ |
+
+Reproduce with `python3 predictions.py 2 3`. The two individual sector
+rows in [predictions.py](predictions.py) are raw integrated $b^{2n}$
+coefficients with only $\Gamma(1+\epsilon)^{-3}$ applied.
