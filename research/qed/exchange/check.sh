@@ -6,6 +6,7 @@ ELAN_TOOLCHAIN="$(cat ../../../lean/lean-toolchain)"
 export ELAN_TOOLCHAIN
 lean --version
 lean -DwarningAsError=true Exchange.lean
+lean -DwarningAsError=true Faces.lean
 lean -DwarningAsError=true Simplex.lean
 hundred=no
 if [[ ${1:-} == --hundred ]]; then

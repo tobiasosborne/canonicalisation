@@ -112,6 +112,26 @@ class Checks(unittest.TestCase):
         pentads = {tuple(sorted(all_legs-{i})) for i in range(4)}
         self.assertEqual(possible,triangles|pentads)
 
+    def test_face_model(self):
+        # Compare the inputs to Faces.lean directly with the signed minors.
+        for orders in product(range(2),repeat=6):
+            def cost(mark=None,phase=False):
+                skip=set(mark or ())
+                return min(sum(orders[i] for i in range(6) if i not in skip and i not in tree)
+                           for _,g,tree in impl.minors("X",mark) if bool(g)==phase)
+            a,b,c,d,u,v=orders
+            cubic=min(a+b+min(c,d),c+d+min(a,b))
+            self.assertEqual(cost(),min(u+v+min(a,b,c,d),v+min(a,b)+min(c,d),
+                                        u+min(a,d)+min(b,c),cubic))
+            self.assertEqual(cost(phase=True),u+v+cubic)
+            for i,j,r,s,x,y in [(0,1,c,d,u,v),(2,3,a,b,u,v),(1,2,d,a,v,u),
+                                (0,3,b,c,v,u),(0,2,b,d,u,v),(1,3,a,c,u,v)]:
+                w=min(x+y,r+s)
+                if j-i!=2:
+                    w=min(w,y+min(r,s))
+                self.assertEqual(cost((i,j)),w)
+                self.assertEqual(cost((i,j),True),x+y+min(r,s))
+
 
 if __name__=="__main__":
     LIMIT = 6 if "--full" in sys.argv else 2
