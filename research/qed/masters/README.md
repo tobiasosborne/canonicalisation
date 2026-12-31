@@ -41,3 +41,39 @@ separate. No subtractions are performed.
 The expansion of N/T uses [Schröder and Vuorinen, Eq. (6.13)](https://arxiv.org/pdf/hep-ph/0503209#page=14).
 In the output L means $\log 2$, a4 and a5 mean
 $\operatorname{Li}_{4,5}(1/2)$ and zeta3 and zeta5 denote zeta values.
+
+## First blind four-photon calculation
+
+The unweighted $b^4$ inputs from the background calculation include the
+spin trace. Their SHA-256 is in [z2.first.sha256](z2.first.sha256).
+[z2.first.json](z2.first.json) contains the three full rational
+coefficients as well as these results after division by
+$\Gamma(1+\epsilon)^3$. Both cubic poles vanish.
+
+| skeleton | terms | distinct signed square orbits | $\epsilon^{-2}$ | $\epsilon^{-1}$ | finite |
+| --- | ---: | ---: | ---: | ---: | --- |
+| AABB | 1,293 | 663 | $112/5$ | $332/15$ | $-281026/405 + 512\zeta(3)$ |
+| ABAB | 3,637 | 717 | $-32/5$ | $176/15$ | $1885163/1620 - 38257\zeta(3)/40$ |
+
+Here $b=eB/m^2$ and $z=4b^2$ on the self-dual slice. The conversion
+from $b^4$ to $z^2$ contributes $1/16$, independently of the diagram
+weights. Each row is a bare scalar sum.
+
+To repeat both routes with the same external input, run
+
+```sh
+python3 evaluate.py /path/to/z2.json | diff -u z2.first.json -
+python3 replay.py /path/to/z2.json z2.first.json
+```
+
+[replay.py](replay.py) is an independent finite-part check. It imports
+no producer modules. It reconstructs the Cartesian rows, chooses another
+pivot order, computes two-mass moments via a tensor source, and propagates
+exact Laurent series with explicit precision. It checks each reduced
+coefficient through $\epsilon^3$ and the Laurent result through the finite
+part. It does not certify rational-function equality at higher orders.
+Its master input is [Grozin, Smirnov and Smirnov,
+Eqs. (3.1)–(3.3)](https://arxiv.org/pdf/hep-ph/0609280#page=8).
+The two methods share the physical master conventions and mathematical
+IBP identities. Agreement checks the scalar integration step conditional
+on the input and those identities.
