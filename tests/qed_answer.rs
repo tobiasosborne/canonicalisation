@@ -399,6 +399,8 @@ fn four_pinned_photons_on_one_fermion_cycle() {
 
 #[test]
 fn replay_binds_both_inputs_and_keeps_wick_sign_separate() {
+    use canonicalisation::answer::QedMarkCheckError as Error;
+
     let g = crossed();
     let edges = [photon(1, 3)];
     let solved = QedAnswer::solve(&g).unwrap();
@@ -437,12 +439,18 @@ fn replay_binds_both_inputs_and_keeps_wick_sign_separate() {
             let mut bad = claim.clone();
             bad.image = image.to_vec();
             bad.coefficient = sign;
-            assert!(check_qed_mark(&g, &edges, &bad).is_err());
+            assert_eq!(
+                check_qed_mark(&g, &edges, &bad).err(),
+                Some(Error::Coefficient)
+            );
         }
         let mut bad = claim.clone();
         bad.image = image.to_vec();
         bad.canonical.class.negative = false;
-        assert!(check_qed_mark(&g, &edges, &bad).is_err());
+        assert_eq!(
+            check_qed_mark(&g, &edges, &bad).err(),
+            Some(Error::Graph(CertificateError::Class))
+        );
     }
     for image in [
         vec![0, 1, 2, 3], // graph transport outside the marked coset
@@ -453,7 +461,10 @@ fn replay_binds_both_inputs_and_keeps_wick_sign_separate() {
     ] {
         let mut bad = claim.clone();
         bad.image = image;
-        assert!(check_qed_mark(&g, &edges, &bad).is_err());
+        assert_eq!(
+            check_qed_mark(&g, &edges, &bad).err(),
+            Some(Error::Transport)
+        );
     }
     for roots in [
         vec![0],
@@ -464,39 +475,67 @@ fn replay_binds_both_inputs_and_keeps_wick_sign_separate() {
     ] {
         let mut bad = claim.clone();
         bad.roots = roots;
-        assert!(check_qed_mark(&g, &edges, &bad).is_err());
+        assert_eq!(check_qed_mark(&g, &edges, &bad).err(), Some(Error::Roots));
     }
     for multiplicity in [0, 1, usize::MAX] {
         let mut bad = claim.clone();
         bad.multiplicity = multiplicity;
-        assert!(check_qed_mark(&g, &edges, &bad).is_err());
+        assert_eq!(
+            check_qed_mark(&g, &edges, &bad).err(),
+            Some(Error::Multiplicity)
+        );
     }
     let mut bad = claim.clone();
     bad.edges = edges.to_vec();
     bad.image = vec![0, 1, 2, 3]; // attained but not least
-    assert!(check_qed_mark(&g, &edges, &bad).is_err());
+    assert_eq!(
+        check_qed_mark(&g, &edges, &bad).err(),
+        Some(Error::Representative)
+    );
     bad.edges = vec![photon(0, 1)]; // unattained lower bound
-    assert!(check_qed_mark(&g, &edges, &bad).is_err());
-    for wrong in [
-        vec![photon(0, 2)],
-        vec![photon(3, 1)],
-        vec![fermion(1, 0)],
-        vec![photon(1, 3); 2],
-        vec![],
-    ] {
-        assert!(check_qed_mark(&g, &wrong, &claim).is_err());
+    assert_eq!(
+        check_qed_mark(&g, &edges, &bad).err(),
+        Some(Error::Representative)
+    );
+    for edge in [photon(3, 1), fermion(1, 0), photon(0, 1), fermion(0, 2)] {
+        assert_eq!(
+            check_qed_mark(&g, &[edge], &claim).err(),
+            Some(Error::Mark(QedMarkError::NotInternal(edge)))
+        );
     }
+    assert_eq!(
+        check_qed_mark(&g, &[photon(1, 3); 2], &claim).err(),
+        Some(Error::Mark(QedMarkError::Duplicate))
+    );
+    assert_eq!(
+        check_qed_mark(&g, &[photon(0, 2)], &claim).err(),
+        Some(Error::Transport)
+    );
+    assert_eq!(
+        check_qed_mark(&g, &[], &claim).err(),
+        Some(Error::Representative)
+    );
     let other = graph(&[], &[1, 0, 3, 2], &[2, 3, 0, 1]);
-    assert!(check_qed_mark(&other, &edges, &claim).is_err());
-    let pinned = graph(&[0], &[1, 2], &[1, 0]);
-    let empty = QedAnswer::solve(&pinned)
-        .unwrap()
-        .canon()
-        .mark(&[])
-        .unwrap()
-        .claim();
-    assert!(check_qed_mark(&pinned, &[], &empty).is_ok());
-    assert!(check_qed_mark(&pinned, &[fermion(1, 2)], &empty).is_err());
+    assert_eq!(
+        check_qed_mark(&other, &edges, &claim).err(),
+        Some(Error::Graph(CertificateError::Transport))
+    );
+    for (pinned, leg) in [
+        (graph(&[0], &[1, 2], &[1, 0]), fermion(1, 2)),
+        (graph(&[], &[0], &[1]), photon(0, 1)),
+    ] {
+        let empty = QedAnswer::solve(&pinned)
+            .unwrap()
+            .canon()
+            .mark(&[])
+            .unwrap()
+            .claim();
+        assert!(check_qed_mark(&pinned, &[], &empty).is_ok());
+        assert_eq!(
+            check_qed_mark(&pinned, &[leg], &empty).err(),
+            Some(Error::Mark(QedMarkError::NotInternal(leg)))
+        );
+    }
 }
 
 // Enumerate labelled tables without using the QED generator, traversal,

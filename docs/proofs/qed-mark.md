@@ -195,7 +195,11 @@ answer, validate the marking, and compare the entire list of fields
 with `markDetails`. By `checkMark_iff` the test succeeds precisely for
 these data. Thus every well-formed input has an accepting record by
 `QEDGraph.canonicalise_isSome`. Apply ⟨1⟩1–8 to the recomputed result
-to obtain `VerifiedMark` (`accepted_mark`).
+to obtain `VerifiedMark` (`accepted_mark`). Its `even` field applies
+⟨1⟩8 to every marked transport, including each stabiliser member.
+The reader reports the first bad edge or field. Splitting on graph
+validity, marking validity and exact field equality gives
+`markError_none_iff`, so a missing diagnostic is precisely acceptance.
 
 > **⟨2⟩1.** Suppose the same fields pass for two inputs. The target
 > graph and marked witness agree literally. The inverse witness
@@ -265,4 +269,10 @@ joint keys (11,196 inputs with marks, 538 classes). Larger subsets on selected
 graphs also have an independent coloured-flag test. The
 [cross-language tests](../../tests/qed_replay.py) exercise the example,
 alternate numberings, mixed marks and rejection of changed claims or
-caller inputs. These tests check implementations on finite cases.
+caller inputs. Kernel examples and the reader test distinguish the
+reversed arrow $1\to0$, a repeated $13$ photon, the absent $01$ photon
+and a multiplicity of one in the hand example. On the singleton
+$[0],[1]$, the photon at zero is external and cannot be marked. Rust
+checks the precise offending edge in `NotInternal` and separately
+identifies duplicates, root and multiplicity errors. These tests check
+implementations on finite cases.

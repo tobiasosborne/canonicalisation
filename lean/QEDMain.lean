@@ -33,8 +33,9 @@ private def marked (input : String) : IO UInt32 := do
   let line ← stream.getLine
   let some fields := (line.trimAsciiEnd.toString.splitOn "|").mapM field
     | throw (IO.userError "malformed marked claim")
-  unless (← stream.getLine).isEmpty && checkMark g m fields do
-    throw (IO.userError "expected one correct marked claim")
+  unless (← stream.getLine).isEmpty do
+    throw (IO.userError "expected one marked claim")
+  if let some reason := markError g m fields then throw (IO.userError reason)
   IO.println "verified marked QED class"
   return 0
 
