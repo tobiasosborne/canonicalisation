@@ -1,4 +1,4 @@
-import Canon.QEDChords.Orbit
+import Canon.QEDChords.Decoration
 
 /-!
 # QED photon diagrams with exactly one oriented fermion circle

@@ -429,8 +429,10 @@ theorem equal_fibres {X Y : Type} [DecidableEq Y] {us : List X} {r : Nat}
   rw [List.length_flatMap, lengths, List.map_const', List.sum_replicate_nat] at h
   exact h
 
-def placements (p : Canonical) (m : List Edge) :=
-  ((inputGroup p).map (label m)).eraseDups
+/-- Distinct sorted images of the mark. Equality of labels is decided, the
+same test `equal_fibres` uses to group the list. -/
+def placements (p : Canonical) (m : List Edge) : List (List (List Nat)) :=
+  @List.eraseDups _ instBEqOfDecidableEq ((inputGroup p).map (label m))
 
 def multiplicity (p : Canonical) (m : List Edge) := p.order / (stabiliser p m).length
 

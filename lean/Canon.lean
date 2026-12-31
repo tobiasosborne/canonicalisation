@@ -41,6 +41,7 @@ import Canon.FibonacciModular
 import Canon.FibonacciProjective
 import Canon.Fixed
 import Canon.FlagIncidence
+import Canon.FlagIncidence.Glued
 import Canon.FusionBudget
 import Canon.FusionGauge
 import Canon.FusionSpace
@@ -86,6 +87,7 @@ import Canon.QEDCounts
 import Canon.QEDCoverage
 import Canon.QEDCuts
 import Canon.QEDDiscovery
+import Canon.QEDGraphMark
 import Canon.QEDInsertion
 import Canon.QEDPorts
 import Canon.QEDReferences

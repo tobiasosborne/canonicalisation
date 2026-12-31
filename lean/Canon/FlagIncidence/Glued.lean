@@ -141,8 +141,24 @@ def marked (M : Matching n) (C : Glued.Side n) :
       right _ := Subtype.ext (Move.ext (fun i => toMove_apply _ i)) }
   mul := toMove_trans
 
+/-- The cut after the first `left` vertices, stated on the same coloured
+diagram the sparse checker reads. No cast is needed. The two colourings
+agree as functions, so the fields are those of `marked`. -/
 def prefixFrame (M : Matching n) (left : Nat) :
-    Framing (quartic M left) (Glued.marked M (Glued.initial n left)) :=
-  initial_colour n left ▸ marked M (Glued.initial n left)
+    Framing (quartic M left) (Glued.marked M (Glued.initial n left)) where
+  equiv :=
+    { toFun t := ⟨toMove t, Glued.marked_iff.mpr ⟨toMove_maps t,
+        preserves_iff.mp (by rw [initial_colour]; exact toMove_carry t)⟩⟩
+      inv g := ofMove (Glued.marked_iff.mp g.property).1
+        (by rw [← initial_colour]; exact preserves_iff.mpr (Glued.marked_iff.mp g.property).2)
+      left t := Transport.ext (toMove_on t) (toMove_apply t)
+      right _ := Subtype.ext (Move.ext (fun i => toMove_apply _ i)) }
+  mul := toMove_trans
+
+/-- The prefix frame projects every transport to the same move as the
+frame for the equal side colouring. -/
+theorem prefixFrame_project (M : Matching n) (left : Nat)
+    (t : Transport (quartic M left) (quartic M left)) :
+    (prefixFrame M left).project t = toMove t := rfl
 
 end Canon.FlagIncidence
