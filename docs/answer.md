@@ -254,7 +254,8 @@ that it is the whole stabiliser.
 | `check_sparse` | Checked | Claimed | Lower bound | Checked (always positive) |
 | `glued::Analysis::canon` | Produced | Produced | Produced | Produced |
 | `QedAnswer::canon`, `QedMarked::canon` | Produced | Produced | Produced | Produced |
-| `QedAnswer::check`, `check_qed` | Checked | Checked, see below | Exact | Checked (always positive) |
+| `QedAnswer::check`, `check_qed` | Checked | Checked, see below | Exact | Checked (positive by convention, no claim examined) |
+| `check_qed_mark` | Checked | Checked, see below | Exact | Checked (always positive) |
 
 **These are Rust checks.** The complete check for words uses fresh stabiliser
 chains and lists the orbit, with none of the search code. It does share the
@@ -389,8 +390,10 @@ allowed group.
 - **Sparse checks give a lower bound.** Only the Lean replay of a `Coverage`
   shows that a graph is canonical and that no symmetry is missing. The ordinary
   sparse solver has no such replay and no node budget.
-- **Marked QED answers have no checker.** Checking the diagram does not check
-  the mark.
+- **`QedMarked::canon` stays at `Produced`**, even on a checked diagram.
+  Checking the diagram does not check the mark. Use `check_qed_mark` with
+  the caller's graph and edges, or [replay the claim in Lean](qed.md#marking-propagators).
+  The Rust check repeats the producer's traversal. The Lean replay is independent.
 - **A complete check of a word lists its orbit.** For a large orbit use a
   [coset certificate](coset.md) and `canon-check`. The Rust view of a
   certificate still says `Produced`.

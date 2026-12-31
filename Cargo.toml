@@ -5,7 +5,7 @@ edition = "2024"
 rust-version = "1.85"
 description = "Exact canonicalisation and symmetry for tensors and diagrams, with replayable certificates"
 repository = "https://github.com/tobiasosborne/canonicalisation"
-include = ["/src/**", "/README.md", "/LICENSE", "/examples/**", "/tests/**/*.rs", "/benches/**/*.rs"]
+include = ["/src/**", "/README.md", "/LICENSE", "/docs/answer.md", "/examples/**", "/tests/**/*.rs", "/benches/**/*.rs"]
 license = "AGPL-3.0-or-later"
 
 [lints.rust]

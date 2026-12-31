@@ -420,11 +420,17 @@ and the diagram sign by separate methods, but tests leastness by running
 an independent check of that traversal. For the diagrams of an enumeration,
 `canon-qed-check` recomputes the representative, transport, root orbit and
 order with the Lean model (`QEDReplay.accepted`). No Rust function writes a
-single `QedAnswer` in that format. The character of a relabelling is
-trivial, and the Wick sign of the diagram is `Class::negative`. The
-stabiliser of a marked diagram is exact in the model
-(`QEDGraph.Mark.stabiliser_exact`, `marked_complete`). Rust reports marked
-answers as `Produced`.
+single unmarked `QedAnswer` in that format. Every relabelling permutes the
+ordered fermion fields evenly (`QEDGraph.Mark.Carries.even`), so its
+character is trivial. The Wick sign of the diagram is `Class::negative`,
+a property of the class that no transport changes
+(`QEDGraph.Mark.Carries.classification`). The stabiliser of a marked
+diagram is exact in the model (`QEDGraph.Mark.stabiliser_exact`,
+`marked_complete`). `QedMarked::canon` reports `Produced`. `check_qed_mark`
+rechecks a marked claim against the caller's graph and edges with the
+producer's traversal. `canon-qed-check --mark` recomputes the whole marked
+answer in Lean and accepts only an equal claim
+(`QEDReplay.accepted_mark`, `mark_bound`). See the [mark proof](qed-mark.md).
 
 ## Comparing answers
 
