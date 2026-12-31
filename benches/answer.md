@@ -29,8 +29,9 @@ stabiliser order `2^6` and sign zero.
 The wide-alphabet case fixes a constant 32-slot word over 24,000 labels.
 A transposition and the long cycle generate all slot permutations, so
 there is one image and the stabiliser order is `32!`. The label tables
-still need validation. Carrying all their fixed entries through a dense
-stabiliser chain would dominate this request.
+still need validation. The common solver builds its stabiliser chain on
+34 points, the 32 positions and two sign points. None of the 24,000
+fixed labels needs a place in its transversals.
 
 Fixture construction and cross-checks run before timing. Each method uses
 discarded calibration batches followed by 21 recorded batches. Each CSV

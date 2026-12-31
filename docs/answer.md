@@ -72,9 +72,10 @@ $x$ followed by $t$. In written order the set is $G_x\,t$. The same set is
 $t\,G_c$, with symmetries of the representative acting last. Mixing the two up
 gives wrong moves without any error, as the word example below shows.
 
-**A zero sign is an answer.** Some symmetry of $x$ is odd, so the term equals
-minus itself. The representative, the transport and the whole group are still
-there, and are needed when the term becomes part of something larger.
+**A zero sign is an answer.** An odd fixer makes a scalar term equal to
+minus itself. A complete answer still supplies the representative, a transport
+and the whole group. A witness check can establish zero even if some
+transports are missing.
 
 ## Five kinds of input
 
@@ -135,9 +136,12 @@ the same mathematics in each case.
 ### An open network
 
 `answer::open` is shown above. Use `Boundary::Pinned` if the legs keep their
-names. `with_legs` returns the sign for one permutation of the legs, or `None`
-if no symmetry has that effect. It returns zero only if an odd symmetry fixes
-**every** leg. The [open network guide](open-networks.md) covers gluing.
+names. `with_legs` returns the sign of transports **to the representative**
+with the requested leg permutation, or `None` if there is no such transport.
+For example, if the only transport exchanges two legs, asking for the identity
+returns `None`. A reachable leg permutation gives zero exactly when an odd
+symmetry fixes **every** leg. The [open network guide](open-networks.md)
+covers gluing.
 
 ### A sparse graph
 
@@ -244,18 +248,18 @@ that it is the whole stabiliser.
 |---|---|---|---|---|
 | `coset::canonicalise`, `coset::certify`, then `canon` | Produced | Produced | Produced | Produced |
 | `Word::solve` without a check | Produced | Produced | Produced | Produced |
-| `Word::solve` with `Check::Witnesses` | Checked | Produced | Lower bound | Checked if zero |
+| `Word::solve` with `Check::Witnesses` | Checked | Produced | Lower bound | Checked if zero, otherwise Produced |
 | `Word::solve` with `Check::Complete` | Checked | Checked | Exact | Checked |
-| `Word::check` with `Check::Witnesses` | Checked | Claimed | Lower bound | Checked if zero |
+| `Word::check` with `Check::Witnesses` | Checked | Claimed | Lower bound | Checked if zero, otherwise Claimed |
 | `Word::check` with `Check::Complete` | Checked | Checked | Exact | Checked |
 | `answer::open`, `OpenAnalysis::canon` | Produced | Produced | Produced | Produced |
 | `SparseAnswer::canon`, `Coverage::canon` | Produced | Produced | Produced | Produced |
 | `SparseAnswer::check`, `Coverage::check_witnesses` | Checked | Produced | Lower bound | Checked (always positive) |
 | `check_sparse` | Checked | Claimed | Lower bound | Checked (always positive) |
 | `glued::Analysis::canon` | Produced | Produced | Produced | Produced |
-| `QedAnswer::canon`, `QedMarked::canon` | Produced | Produced | Produced | Produced |
-| `QedAnswer::check`, `check_qed` | Checked | Checked, see below | Exact | Checked (positive by convention, no claim examined) |
-| `check_qed_mark` | Checked | Checked, see below | Exact | Checked (always positive) |
+| `QedAnswer::solve` or `mark`, then `canon` | Produced | Produced | Produced | Produced |
+| `QedAnswer::check`, or `check_qed` then `canon` | Checked | Checked, see below | Exact | Checked (positive by convention, no character field) |
+| `check_qed_mark` then `canon` | Checked | Checked, see below | Exact | Checked (always positive) |
 
 **These are Rust checks.** The complete check for words uses fresh stabiliser
 chains and lists the orbit, with none of the search code. It does share the
@@ -295,11 +299,12 @@ for rejected or malformed and 2 for inconclusive.
 
 ### When a budget runs out
 
-`Outcome::Inconclusive` means that nothing was decided. You get no partial
-answer. `Exhausted::Nodes` refers to the search. `Exhausted::Images` refers to
-the replay, which counts distinct unsigned words including the input. Its exact
-requirement is the orbit size, and symmetries that fix the word cost nothing.
-A bad claim can be inconclusive if the budget is too small to refute it.
+`Outcome::Inconclusive` gives no answer at the requested level and no partial
+view. `Exhausted::Nodes` refers to the search. `Exhausted::Images` means the
+word witnesses passed but the replay needed more distinct unsigned words.
+The exact requirement is the orbit size, including the input. A fixer needs
+no extra image slot. A nonminimal image or an incomplete stabiliser can still
+give an inconclusive verdict.
 
 ## Reuse an answer
 
@@ -309,10 +314,11 @@ through a stabiliser chain. Open and QED answers have `contains_transport`.
 `false` rules out a transport only if the displayed group is complete. With a
 lower bound it means "not in the displayed set".
 
-**Are two inputs equivalent?** Solve both under the same moves and convention,
-and compare representatives. If $x\cdot t=c$ and $y\cdot u=c$, then $tu^{-1}$
-takes $x$ to $y$, and all other moves are $G_x\,tu^{-1}$. No new search is
-needed.
+**Are two inputs equivalent?** Use the same frame, allowed moves and convention.
+If $x\cdot t=c$ and $y\cdot u=c$, then $tu^{-1}$ takes $x$ to $y$. This
+direction needs only verified transports. Different images rule out equivalence
+only when both are canonical. To describe all moves as $G_x\,tu^{-1}$ using
+the first answer, its displayed group must be the full input stabiliser.
 
 | Input | Method |
 |---|---|
@@ -350,10 +356,13 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
 }
 ```
 
-**Do two algorithms agree?** Compare what they say about the *input*. Check that
-the orders are equal and that each fixer $k$ from one answer gives a transport
-$kt$ of the other, as in the graph example. **Do not compare representatives
-from different conventions.** `Convention::Sparse` and
+**Do two algorithms give the same stabiliser?** In the same action and input
+coordinates, check that the orders are equal and that each fixer $k$ from
+one answer gives a transport $kt$ of the other, as in the graph example.
+With verified subgroup orders this proves equality of the displayed groups.
+Two equal lower bounds can still miss the same symmetries.
+**Do not compare representatives from different conventions.**
+`Convention::Sparse` and
 `Convention::SparseCoverage` order graphs differently, and neither order is
 that of a signed word. Even equal conventions do not show that two inputs were
 given the same moves.
@@ -373,10 +382,12 @@ order 1
 
 `result` gives the sign `+`, `-` or `0` and the word. Each move is a sign, the
 position table and the label table, as in an [action file](protocol.md#actions).
-`fixers` gives a count and then one move per line. `order` is the decimal order
-of the group generated by those fixers. The signs of the moves are essential
-data. The claim fixes the input word, since $x=c\cdot t^{-1}$, but **not** the
-allowed group.
+`fixers` gives a count and then that many moves. Duplicate generators are
+allowed. `order` is the decimal order of the group generated by those fixers.
+The Lean reader uses the [same token rules](protocol.md#encoding-and-failure)
+as the action file, including optional leading zeros. The signs of the moves
+are essential data. The claim fixes the input word, since $x=c\cdot t^{-1}$,
+but **not** the allowed group.
 
 ## Limits
 
@@ -386,11 +397,12 @@ allowed group.
 - **Open and quartic answers have no Rust checker** and stay at `Produced`.
   The Lean checker for an open network sees the
   [compiled word action](open-networks.md#what-is-proved-checked-and-tested).
-  A leg exchange always enters with positive sign.
+  The generator exchanging only leg names has positive sign. A simultaneous
+  slot exchange can contribute a minus sign.
 - **Sparse checks give a lower bound.** Only the Lean replay of a `Coverage`
   shows that a graph is canonical and that no symmetry is missing. The ordinary
   sparse solver has no such replay and no node budget.
-- **`QedMarked::canon` stays at `Produced`**, even on a checked diagram.
+- **`mark` creates a fresh `Produced` answer**, even on a checked diagram.
   Checking the diagram does not check the mark. Use `check_qed_mark` with
   the caller's graph and edges, or [replay the claim in Lean](qed.md#marking-propagators).
   The Rust check repeats the producer's traversal. The Lean replay is independent.
