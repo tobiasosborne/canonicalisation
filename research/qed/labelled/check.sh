@@ -7,4 +7,8 @@ lean --version
 for proof in Trace Projection Diagram; do
     lean -DwarningAsError=true "$here/$proof.lean"
 done
+build=$(mktemp -d)
+trap 'rm -rf -- "$build"' EXIT
+(cd "$here/../matching" && lean -o "$build/Matching.olean" Matching.lean)
+LEAN_PATH="$build" lean -DwarningAsError=true "$here/Quartic.lean"
 python3 -B -u "$here/check.py" "$@"

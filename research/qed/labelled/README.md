@@ -7,6 +7,10 @@ ABAB integral once**. Each statement holds on every master coefficient
 as a rational function of $d$, before Laurent expansion. No background
 propagator, phase or field-dependent kernel enters the construction.
 
+Changing two external polarisations gives a separate **++−−** sum.
+Together the projections determine [both local quartic operators](#a-second-local-operator-from-mixed-helicities).
+Their one- and two-loop values recover the known independent corrections.
+
 The [programme](../../../docs/qed-programme.md) selects the local 1PI term
 with one directed electron circle. The [master basis](../masters/README.md)
 and [helicity convention](../selfdual/README.md) are shared with the
@@ -24,15 +28,23 @@ nice -n 12 bash check.sh --emit /tmp/labelled-output
 nice -n 12 bash certify.sh /tmp/labelled-output
 ```
 
-The first command checks the three Lean modules, the full word inventory
-and literal lower-loop sums. The second runs the complete calculation
-and writes `z2.json` and `z2.first.json` to a **new** directory. Omit
-`--emit` to run the same checks without writing. The files are the actual
-labelled sums, including the factor two on AABB. The last command builds
+The first command checks the four Lean modules, the full word inventory,
+literal lower-loop sums and mass matching against saved three-loop claims.
+The second recomputes both helicity projections. It writes the scalar inputs
+`z2.json` and `mixed.json`, their `.first.json` reduction claims and
+`lower.json` to a **new** directory. Omit `--emit` for the same checks
+without writing. Each input contains the full sum, including all
+multiplicities. The last command builds
 the [Lean IBP checker](../ibpcert/Main.lean) in a temporary directory,
-generates common scales and replays both lists. A failed or interrupted
-run establishes no claim. The generated inputs are completely specified
-by [check.py](check.py), [diagrams.py](diagrams.py) and [project.py](project.py).
+generates common scales and replays all four lists. A failed or interrupted
+run establishes no claim. To check the mixed finite part with different pivots, gamma ratios and
+Laurent arithmetic run
+
+```bash
+nice -n 12 python3 -B ../masters/replay.py /tmp/labelled-output/mixed.json inputs/mixed.first.json
+```
+
+The generated inputs are completely specified by [check.py](check.py), [diagrams.py](diagrams.py) and [project.py](project.py).
 
 | Three-loop channel | Words | Orbits of size 2, 4, 8, 16 | Taylor terms | Constant rows | Quartic rows | Quartic square orbits |
 |---|---:|---|---:|---:|---:|---:|
@@ -42,8 +54,8 @@ by [check.py](check.py), [diagrams.py](diagrams.py) and [project.py](project.py)
 Count each nonzero representative monomial once after the numerator and
 denominator series are multiplied, with orders zero and four retained.
 A scalar row combines all contributions with the same six signed powers.
-The square acts only on these final powers. The independent enumeration
-saves 569 of 630 symbolic traces. The [background calculation](../background/README.md)
+The square acts only on these final powers. The orbit reduction
+saves 569 of 630 symbolic traces in the all-plus calculation. The [background calculation](../background/README.md)
 has two skeletons and 1,293 and 3,637 quartic rows, respectively.
 These are counts of different representations, not timing comparisons.
 
@@ -276,3 +288,149 @@ master against ⟨2⟩2 over $\mathbb Q(d)$ and rejects the missing adjacent
 factor. The actual scalar reduction is shared. These comparisons test
 the numerator, diagram weights and external normalisation, conditional
 on the listed analytic inputs. **QED.**
+
+## A second local operator from mixed helicities
+
+Let $X=F_{\mu\nu}F^{\mu\nu}$ and $Y=F_{\mu\nu}\widetilde F^{\mu\nu}$
+in Minkowski signature. In the same single-electron-loop sector, with
+the pole mass and Thomson charge, write
+
+$$
+\mathcal L_4 = \frac{e^4}{\pi^2m^4}
+ \sum_{j=0}^2 a^j \left(\mathcal A_j X^2+\mathcal B_j Y^2\right)+O(a^3).
+$$
+
+Write $Z=\zeta(3)$, $P=\pi^2$, $H=\pi^2\log 2$. The results of the two
+physical projections are
+
+| Loops | $\mathcal A_j$ | $\mathcal B_j$ |
+|---|---|---|
+| 1 | $1/1440$ | $7/5760$ |
+| 2 | $(1/1440)(40/9)$ | $(7/5760)(1315/252)$ |
+| 3 | $286213/2211840-452303 Z/4423680+P/1152-H/720$ | $1164733/8847360-1708583 Z/17694720+7P/4608-7H/2880$ |
+
+These are conditional research results. The ++−− numerator has one
+production method here. The exact all-plus comparison, lower-loop
+controls and mixed pole cancellations test different parts of the
+calculation. A separate derivation of the mixed bare numerator would
+provide an additional check of its finite term.
+
+### ⟨1⟩6. Separate the two invariant couplings
+
+**Assume** the same physical hypotheses as above, locality of the
+leading quartic, parity and the four-dimensional decomposition into
+$X^2,Y^2$ after restricting the external states. For instance, for a
+constant field the two skew blocks give a symmetric quadratic in their
+squares as in [the two-plane derivation](../twoloop/README.md).
+Use the [forest reduction](../forests/README.md) and
+[on-shell input](../matching/README.md) there for mass matching.
+The helicity projection is made with the external states kept in four
+dimensions even when the internal regulator differs from four.
+
+**Claim.** With these hypotheses the table follows from the raw labelled
+inputs in [inputs](inputs) and the mass and integral conventions above.
+[Quartic.lean](Quartic.lean) checks the conditional matching algebra.
+
+**⟨2⟩1.** Keep the momenta of ⟨1⟩1 and change the polarisations to
+$(E,F,F,E)$. The last two wedges now lie in the opposite Hodge
+eigenspace. The only surviving matching is $(01)(23)$ and contributes
+$8(-2xy)^2=32x^2y^2$. The product of Hodge eigenvalues is
+$(-i)(+i)=+1$, so $Y^2$ has the **same** labelled coefficient as
+$X^2$. In contrast the all-plus product is $-1$ (`mixed_frame`).
+This forward point has nonzero projections on two linearly independent
+rows. No division by a vanishing transfer invariant occurs.
+
+**⟨2⟩2.** Denote the two stripped on-shell coefficients by $D_+,D_m$ at
+the chosen loop order. By ⟨1⟩1, ⟨1⟩5 and ⟨2⟩1,
+$D_+=-8(\mathcal A_j-\mathcal B_j)$,
+$D_m=-8(\mathcal A_j+\mathcal B_j)$.
+Consequently (`two_invariants`)
+
+$$
+\mathcal A_j=-(D_++D_m)/16,\qquad
+\mathcal B_j=(D_+-D_m)/16 .
+$$
+
+The 64 in the all-plus divisors becomes 32. Hence the bare ++−− sums
+are divided by $64,256,1024$ respectively besides the gamma factors
+(`mixed_units`).
+
+**⟨2⟩3.** In ⟨1⟩2 restrict label permutations to ones preserving the
+partition $(03)(12)$, allowing a simultaneous $E,F$ swap. Besides the
+identity these are $(01)(23),(02)(13),(03)(12)$. They preserve $xy$,
+so there is no odd cancellation argument by reversal of one beam.
+Calculate all three bidegrees directly. Both lower orders vanish
+separately on each of the three masters in both chord patterns.
+For one and two loops all literal sums agree with their 3 and 15
+representatives through order four. The ordinary trace test uses the
+changed polarisations too.
+
+| Mixed channel | Words | Orbits of size 2, 4, 8 | Taylor terms | Rows of orders 0, 2, 4 | Corresponding square orbits |
+|---|---:|---|---:|---|---|
+| AABB | 420 | 12, 27, 36 | 521,418 | 390, 1,330, 3,589 | 243, 715, 1,828 |
+| ABAB | 210 | 9, 18, 15 | 1,193,396 | 618, 3,265, 11,550 | 255, 781, 2,240 |
+
+Thus 117 traces stand for the 630 directed diagrams, saving 513
+evaluations. The compiled quartic replays have the same counts and scale
+degrees as all-plus, with different scalar coefficients.
+
+**⟨2⟩4.** Use the [separate lower-loop inputs](inputs/lower.json),
+with numerator and denominator coefficients in ascending powers of $d$.
+The mixed results after ⟨2⟩2 are
+
+$$
+U_m=-\frac{11}{720}(1+\epsilon),\qquad
+V_m=\frac{11}{240\epsilon}+\frac{1411}{25920}
+    -\frac{721}{77760}\epsilon+O(\epsilon^2).
+$$
+
+Let $p=-4-2\epsilon$, $q=-4-4\epsilon$ be the mass powers at fixed $eF$
+and fixed scales. Write $m_0/m=1+aR u+a^2R^2 v+\cdots$ with
+
+$$
+ u=-\frac{3}{4\epsilon}-\frac1{1-2\epsilon},\qquad
+ v=\frac9{32\epsilon^2}+\frac{45}{64\epsilon}+\frac{199}{128}
+       -\frac34 Z-\frac5{16}P+\frac12 H+O(\epsilon).
+$$
+
+Then $V_m+p u U_m$ is regular with limit $-391/5184$. With the
+all-plus value $5/192$, ⟨2⟩2 gives the two known shifts shown in the
+table (`lower_controls`). This check uses the two separate bare sums.
+
+**⟨2⟩5.** The three-loop [mixed master claim](inputs/mixed.first.json)
+gives the following directed sums after removing $\Gamma(1+\epsilon)^3$.
+
+| Channel | $\epsilon^{-2}$ | $\epsilon^{-1}$ | Finite |
+|---|---:|---:|---|
+| AABB | $-1232/15$ | $-61988/405$ | $-254186/135+40960 Z/27$ |
+| ABAB | $176/15$ | $-4552/405$ | $-4421/24+342371 Z/2160$ |
+
+Their sum divided by 1024 is $W_m$. By the fixed-field Taylor rule in
+[Matching.lean](../matching/Matching.lean) (`insertions`, `truncation`)
+the mass term is $C_m=q u V_m+[p v+p(p-1)u^2/2]U_m$. Substitution gives
+(`mixed_bare`, `mixed_ct`)
+
+$$
+\begin{aligned}
+W_m &= -\frac{11}{160\epsilon^2}-\frac{1109}{6912\epsilon}
+       -\frac{2232433}{1105920}+\frac{3619171}{2211840}Z+O(\epsilon),\\
+C_m &=  \frac{11}{160\epsilon^2}+\frac{1109}{6912\epsilon}
+       -\frac{2411}{34560}-\frac{11}{576}P-\frac{11}{240}Z+\frac{11}{360}H
+       +O(\epsilon).
+\end{aligned}
+$$
+
+The common $R^3$ tends to one after both poles cancel. The result is
+
+$$
+D_m=-\frac{461917}{221184}+\frac{703559}{442368}Z
+     -\frac{11}{576}P+\frac{11}{360}H.
+$$
+
+Combine with the [all-plus inputs](inputs/z2.first.json) by ⟨2⟩2 to
+obtain the three-loop row (`mixed_matching`, `invariant_values`).
+[quartic.py](quartic.py) carries out the rational mass algebra before
+taking Laurent coefficients and checks the period coefficients
+separately. A fast replay with `python3 -B quartic.py` uses saved
+inputs. The complete run replaces them by fresh calculations first.
+**QED.**
