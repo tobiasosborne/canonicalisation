@@ -356,6 +356,21 @@ theorem all_orders_pole (m : Moments) (n : Nat) (s P b c : Rat) (ts : List Term)
   simp only [Rat.div_def, Rat.inv_mul_rev]
   grind
 
+/-- Dropping only h² when h=-2ε adds 16P ε² at i=j=0. Higher
+i give no contribution in the matching window. -/
+theorem spectator_regular (i j : Nat) (c : Rat) :
+    angular ⟨i+1,j,⟨0,0,c⟩⟩ = embed 0 := by
+  simp only [angular, over, mul, regular_rows, embed, Jet.mk.injEq]
+  grind
+
+theorem spectator_shift (n : Nat) (s P : Rat) (z : Jet) :
+    let U := scale (P/s) (radial 1 (2*n-3))
+    normalize n s (add z (angular ⟨0,0,⟨0,0,16*P⟩⟩)) =
+      add (normalize n s z) ⟨0,0,-U.a⟩ := by
+  simp only [normalize, scale, add, angular, over, mul, beta, embed, radial_constant,
+    Jet.mk.injEq, Rat.div_def, Rat.inv_mul_rev]
+  grind
+
 /-- Convert the three stripped rows at (i,j) to an epsilon polynomial.
 The unreduced weights are a(A+hB)+b(h(B+D)-h²D), h = h0-2ε. -/
 def cell (two : Bool) (i j : Nat) (A B D : Rat) : Term :=
