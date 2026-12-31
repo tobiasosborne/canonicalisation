@@ -137,9 +137,16 @@ def check_claim(path, mates, children, representative, actions, mask, coefficien
     claim.tag("right")
     equal(claim.integers(3), right_orders, "right orders")
 
-    # For these two singleton sides the marked orbit also reaches the scalar
-    # representative. Compute a side-preserving transport for its characters.
-    marked_transport = min(p for p, image in images.items() if p[0] < 4 and image == representative)
+    # Compare boundary effects in common coordinates, retaining both kernels.
+    free = [i for i in SLOTS if mates[i] >= 4]
+    image_left = {tuple(p[i] for i in free) for p in left}
+    image_right = {tuple(mates[4 + p[mates[i] - 4]] for i in free) for p in right}
+    equal(len(marked), left_orders[2] * right_orders[2] * len(image_left & image_right),
+          "boundary intersection")
+
+    # A marked transport must reach the same placement of the cut.
+    marked_transport = min(p for p, image in images.items()
+                           if p[0] // 4 == transport[0] // 4 and image == representative)
 
     def sign(group, move_to_rep, character):
         if any(actions[p][character] for p in group):

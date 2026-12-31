@@ -2,6 +2,7 @@
 
 import argparse
 from collections import Counter
+from fractions import Fraction
 from itertools import permutations
 from math import factorial, prod
 from pathlib import Path
@@ -11,7 +12,7 @@ from tempfile import TemporaryDirectory
 from glued_reference import (characters, check_claim, check_input, check_pinned,
                              check_specialised, equal, reference_cases)
 from quartic_compact import wired
-from quartic_reference import CYCLE, SLOTS, flag_move, moved
+from quartic_reference import CYCLE, SLOTS, at, flag_move, moved
 
 
 def problem(mates, cut):
@@ -71,7 +72,8 @@ def wick_routes(quartic):
                     continue
                 for q in permutations(range(n)):
                     if all((i < cut) == (j < cut) for i, j in enumerate(q)):
-                        seen.add(tuple(sorted(edges(moved(candidate, flag_move(q, [SLOTS] * n))).items())))
+                        image = moved(candidate, flag_move(q, [SLOTS] * n))
+                        seen.add(tuple(sorted(edges(image).items())))
                 yield candidate, cut, order, dimension
 
 
@@ -101,12 +103,13 @@ def check_larger(quartic, mates, cut, rows):
         full = symmetry(mates, 0, n)[0]
         marked = symmetry(mates, 0, n, cut)[0]
         left, right = symmetry(mates, 0, cut), symmetry(mates, cut, n)
-    elif mates[0] == 1:  # Twelve double loops.
+    elif mates == tuple(i ^ 1 for i in range(48)):  # Twelve double loops.
         full = 8**12 * factorial(12)
         piece = 8**6 * factorial(6)
         left = right = (piece, 1, piece)
         marked = piece**2
     else:  # Six four-line components with their ends on opposite sides.
+        equal(mates, tuple(reversed(range(48))), "six reversed components")
         marked = 24**6 * factorial(6)
         full = 2**6 * marked
         left = right = (marked, marked, 1)
@@ -181,6 +184,27 @@ def check_ranks(case, pinned):
     equal(rows[6], "right 12 6 2", "image and kernel")
 
 
+def check_relations(samples):
+    """Apply local equations on each piece, carrying the attached endpoints."""
+    def value(word):
+        rows = samples[word][1]
+        _, a, b = map(int, rows[-1].split())
+        return Fraction(a, b)
+
+    def alternating(word):
+        return {"+": 1, "-": -1, "0": 0}[samples[word][1][7].split()[1]]
+
+    for word in samples:
+        for side in (0, 1):
+            for p, sign in (((1, 0, 2, 3), -1), ((0, 1, 3, 2), -1), ((2, 3, 0, 1), 1)):
+                image = moved(word, at(side, p))
+                equal(value(image), sign * value(word), "pair symmetry")
+                equal(alternating(image), sign * alternating(word), "alternating symmetry")
+            step = at(side, CYCLE)
+            first = moved(word, step)
+            equal(value(word) + value(first) + value(moved(first, step)), 0, "cyclic identity")
+
+
 def corruptions(replay, source, rows):
     def change(i, j, value):
         changed = rows.copy()
@@ -194,6 +218,11 @@ def corruptions(replay, source, rows):
             change(i, j, ("+" if field != "+" else "-") if i == 7 else int(field) + 1)
     # Syntactically valid permutation with the wrong image.
     replay.reject("fields", "wrong transport", source, [*rows[:3], "transport 1 0 2 3 4 5 6 7", *rows[4:]])
+    # Valid matching and transport, but the paired slots are no longer in
+    # standard order. Pair exchange on the right preserves all five signs.
+    noncanonical = rows.copy()
+    noncanonical[2:4] = ["representative 6 7 4 5 2 3 0 1", "transport 0 1 2 3 6 7 4 5"]
+    replay.reject("fields", "noncanonical image", source, noncanonical)
     for i, line in enumerate(rows):
         if "-generators" not in line:
             continue
@@ -223,6 +252,9 @@ def corruptions(replay, source, rows):
                 source + "junk", problem(tuple(i ^ 1 for i in range(52)), 6),
                 problem(double_ring(16), 8)):
         replay.reject("malformed", bad, bad, rows)
+        result = subprocess.run([replay.args.glued, "certify", replay.source, replay.claim],
+                                capture_output=True, timeout=20)
+        equal(result.returncode, 1, "producer rejected malformed problem")
     for bad in (["glued-v2", *rows[1:]], rows[:-1], [*rows, "junk"],
                 [*rows[:-1], "1 -_2 1"], [*rows[:-1], "1 -2 -1"]):
         replay.reject("malformed", bad[0], source, bad)
@@ -241,6 +273,7 @@ def exercise(replay):
         counts[children[0].count(4)] += 1
         samples[mates] = (source, rows)
     equal(counts, {4: 24, 2: 72, 0: 9}, "all cuts")
+    check_relations(samples)
     print(f"Replayed {sum(counts.values())} labelled pairings by boundary size {dict(counts)}.")
 
     def extra(mates, cut):
@@ -254,7 +287,7 @@ def exercise(replay):
         equal(int(rows[4].split()[1]), order, "atlas flag order")
         equal(f"basis {dimension}" in rows, True, "atlas dimension")
         routes[len(mates) // 4] += 1
-    equal(routes[4], 58, "four-vertex Wick routes")
+    equal(routes, {2: 3, 3: 11, 4: 58}, "Wick routes")
     for mates, cut in seeded_words():
         extra(mates, cut)
     extra(tuple(reversed(range(48))), 6)

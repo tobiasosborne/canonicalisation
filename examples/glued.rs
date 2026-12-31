@@ -1,12 +1,12 @@
-//! One gluing, three readings. Run with no arguments, or export any
-//! small closed quartic word and its ordered cut for independent replay.
+//! One gluing, three readings. `certify INPUT CLAIM` reads caller-owned slots.
+//! `export INPUT CLAIM CUT MATE ...` starts with a closed quartic word.
 //! The graph command emits the incidence graph in DIMACS format.
 
 use canonicalisation::{Sign, glued::Gluing};
 use std::error::Error;
-use std::str::SplitWhitespace;
+use std::str::SplitAsciiWhitespace;
 
-fn number(tokens: &mut SplitWhitespace<'_>) -> Result<usize, Box<dyn Error>> {
+fn number(tokens: &mut SplitAsciiWhitespace<'_>) -> Result<usize, Box<dyn Error>> {
     let token = tokens.next().ok_or("missing integer")?;
     if !token.bytes().all(|b| b.is_ascii_digit()) {
         return Err("expected unsigned decimal integer".into());
@@ -14,7 +14,7 @@ fn number(tokens: &mut SplitWhitespace<'_>) -> Result<usize, Box<dyn Error>> {
     Ok(token.parse()?)
 }
 
-fn expect(tokens: &mut SplitWhitespace<'_>, label: &str) -> Result<(), Box<dyn Error>> {
+fn expect(tokens: &mut SplitAsciiWhitespace<'_>, label: &str) -> Result<(), Box<dyn Error>> {
     if tokens.next() != Some(label) {
         return Err(format!("expected {label}").into());
     }
@@ -22,7 +22,7 @@ fn expect(tokens: &mut SplitWhitespace<'_>, label: &str) -> Result<(), Box<dyn E
 }
 
 fn from_slots(text: &str) -> Result<Gluing, Box<dyn Error>> {
-    let mut tokens = text.split_whitespace();
+    let mut tokens = text.split_ascii_whitespace();
     expect(&mut tokens, "quartic-gluing-v1")?;
     let l = number(&mut tokens)?;
     let r = number(&mut tokens)?;
