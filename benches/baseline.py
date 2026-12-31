@@ -18,7 +18,8 @@ import sys
 
 
 ROOT = Path(__file__).resolve().parents[1]
-REFERENCE = Path('/home/tobias/Projects/canonicalisation/target/frontier/reference/usr')
+# The local nauty installation. Override with --reference.
+REFERENCE = ROOT / 'target/frontier/reference/usr'
 CHECKERS = ('canon-sparse-cover-check', 'canon-glued-check', 'canon-answer-check', 'canon-flag-check')
 SMOKE_CASES = ('parallel-four', 'loops-and-parallels')
 FULL_CASES = (*SMOKE_CASES, 'double-ring-3', 'double-ring-8', 'double-ring-16', 'double-loops-12')
@@ -227,6 +228,8 @@ class Run:
         self.record(f'load_{stage}', ' '.join(Path('/proc/loadavg').read_text().split()[:3]))
 
     def metadata(self, smoke, cases, repeats, timeout, nodes):
+        self.record('root', ROOT)
+        self.record('reference', REFERENCE)
         self.record('utc', datetime.now(timezone.utc).isoformat())
         self.record('smoke', json.dumps(smoke))
         self.record('cases', json.dumps(cases))
@@ -506,6 +509,17 @@ def replace_block(page, name, content):
     return before + start + '\n\n' + content + '\n\n' + end + after
 
 
+def redact(meta):
+    """Replace the directories of the measuring machine by symbolic names."""
+    for key, name in (('reference', '$REFERENCE'), ('root', '$ROOT')):
+        prefix = key + ': '
+        for line in meta.splitlines():
+            if line.startswith(prefix) and line[len(prefix):].startswith('/'):
+                meta = meta.replace(line[len(prefix):], name)
+                break
+    return meta.replace(str(Path.home()), '$HOME')
+
+
 def report(source, csv_out, page):
     meta = (source / 'meta.txt').read_text(encoding='utf-8')
     need(meta_value(meta, 'complete') == 'true', 'the run did not complete')
@@ -547,22 +561,25 @@ def report(source, csv_out, page):
     csv_out.mkdir(parents=True, exist_ok=True)
     for name in FILES:
         shutil.copyfile(source / name, csv_out / f'stabilisation-{name}')
-    shutil.copyfile(source / 'meta.txt', csv_out / 'stabilisation.meta')
+    (csv_out / 'stabilisation.meta').write_text(redact(meta), encoding='utf-8')
     page.write_text(text, encoding='utf-8')
 
 
 def main():
+    global REFERENCE
     parser = argparse.ArgumentParser(description=__doc__)
     mode = parser.add_mutually_exclusive_group(required=True)
     mode.add_argument('--out', type=Path, help='new directory for the raw run')
     mode.add_argument('--report', type=Path, help='completed raw run to report')
     parser.add_argument('--smoke', action='store_true', help='one process sample on two small fixtures')
     parser.add_argument('--cpu', type=int, help='pin instrument executions to this CPU')
+    parser.add_argument('--reference', type=Path, help='nauty installation prefix containing bin/dreadnaut')
     parser.add_argument('--csv-out', type=Path, help='directory for the report data files')
     parser.add_argument('--page', type=Path, help='measurement page with the generated block markers')
     args = parser.parse_args()
     if args.report is not None:
-        if args.smoke or args.cpu is not None or args.csv_out is None or args.page is None:
+        if (args.smoke or args.cpu is not None or args.reference is not None
+                or args.csv_out is None or args.page is None):
             parser.error('--report requires --csv-out and --page')
         report(args.report, args.csv_out, args.page)
     else:
@@ -570,6 +587,10 @@ def main():
             parser.error('--csv-out and --page require --report')
         if args.cpu is not None and args.cpu not in os.sched_getaffinity(0):
             parser.error('--cpu must select a CPU in the current affinity mask')
+        if args.reference is not None:
+            REFERENCE = Path(os.path.abspath(args.reference))
+        if not (REFERENCE / 'bin/dreadnaut').is_file():
+            parser.error(f'no dreadnaut under {REFERENCE}; pass --reference')
         directory = Path(os.path.abspath(args.out))
         try:
             directory.mkdir(parents=True)

@@ -1,11 +1,12 @@
 # Reproduce the stabilisation measurements
 
 Run from the repository root on Linux with the installed Rust and Lean
-toolchains, Python with SymPy, and GNU time. The driver uses the cached
-nauty installation under
-`/home/tobias/Projects/canonicalisation/target/frontier/reference/usr`.
-It records the binary and library digests and sets the library search path
-for its subprocesses. Choose an allowed CPU from `taskset -pc $$`.
+toolchains, Python with SymPy, and GNU time. The driver uses the local
+nauty installation under `target/frontier/reference/usr`, as prepared
+for the [glued reference](glued_reference.md). Pass `--reference PREFIX`
+to use a copy elsewhere. It records the binary and library digests and
+sets the library search path for its subprocesses. Choose an allowed CPU
+from `taskset -pc $$`.
 
 ```sh
 export PATH="$HOME/.elan/bin:$HOME/.cargo/bin:$PATH"
@@ -56,8 +57,10 @@ can vary, and the report gives their observed spread where applicable.
   completion flag is written after the instruments and comparisons pass.
 
 Regenerate the checked-in page and its adjacent raw data from a completed
-run. The report copies each CSV byte-for-byte, copies the metadata and
-replaces the generated blocks. The smoke flag supplies the provisional
+run. The report copies each CSV byte-for-byte and replaces the generated
+blocks. In the published metadata it writes `$ROOT`, `$REFERENCE` and
+`$HOME` for the directories of the measuring machine. The raw run keeps
+the original paths. The smoke flag supplies the provisional
 banner and a full run removes it.
 
 ```sh
