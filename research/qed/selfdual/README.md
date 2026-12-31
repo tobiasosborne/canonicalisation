@@ -88,7 +88,14 @@ The vertex with its Feynman-rule phase is $i\mathcal M_{\rm loc}$.
 **Assumptions.** Use four-dimensional massive spinor QED, the leading term
 when all external invariants are small compared with $m^2$, and analytic
 continuation of the constant Euclidean self-dual field to the complex
-Minkowski helicity eigenspace. The following analytic results are inputs.
+Minkowski helicity eigenspace. Fix $x^0=-ix^4$, so $F^E_{34}=iF_{03}$.
+With the orientation in ⟨1⟩4, the Euclidean representative
+$F^E_{12}=F^E_{34}=f$ continues to the $+i$ eigenspace. Reflect the
+third axis before continuing to the $-i$ waves of ⟨1⟩5. Indeed
+$F_{03}=if$, $F_{12}=f$ then give $\widetilde F_{03}=f$ and
+$\widetilde F_{12}=-if$. Parity invariance of massive spinor QED
+preserves the scalar coefficient and $F\cdot F=4f^2$.
+The following analytic results are inputs.
 
 * The spinor determinant and the on-shell renormalised two-loop self-dual
   function in [Dunne and Schubert, (1.1), (1.5)–(1.7), (2.7)–(2.9)](https://arxiv.org/pdf/hep-th/0205004).

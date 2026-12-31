@@ -12,8 +12,12 @@ import sys
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / 'twoloop'))
 sys.path.insert(0, str(ROOT / 'series'))
-from sunset import self_dual
+from diagonal import batch
 from predictions import BLIND
+
+# These degrees must have BOTH calculations. A missing file is a failed
+# check, never an implicit downgrade to one method.
+MOMENTUM = (2, 3, 4)
 
 # u = ε z_1 / R, v = ε² z_2 / R². See OnShell.lean.
 U = (Q(-3, 4), Q(-1), Q(-2))
@@ -111,8 +115,14 @@ def on_shell(n, rows, lower):
 def heat(n):
     """Unweighted snapshots from the coordinate-space kernel."""
     data = BLIND[n]
-    return {key: tuple(map(Q, data[name].split()))
+    rows = {key: tuple(map(Q, data[name].split()))
             for key, name in (('AABB', 'A'), ('ABAB', 'X'))}
+    expected = tuple(map(Q, data['combined'].split()))
+    weighted = project(n, rows)
+    if expected != tuple(weighted.get(k, 0) for k in
+                         ((-2,'1'),(-1,'1'),(0,'1'),(0,'zeta3'))):
+        raise ArithmeticError("the separately recorded skeleton sum does not agree")
+    return rows
 
 
 def load(n):
@@ -120,18 +130,26 @@ def load(n):
     return read_claim(json.loads(path.read_text(), object_pairs_hook=distinct))
 
 
+def matched(n):
+    """Return all three finite coefficients in stripped units for 2n photons."""
+    if type(n) is not int or n not in BLIND:
+        raise ValueError(f"no complete pair of skeletons at n={n}")
+    raw = heat(n)
+    if n in MOMENTUM and load(n) != raw:
+        raise ArithmeticError("coordinate and momentum results disagree")
+    one, two, finite = batch(n)[n]
+    return one[0], finite, on_shell(n, raw, (one,two))
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('n', type=int, nargs='?', choices=sorted(BLIND), default=2)
     n = parser.parse_args().n
-    raw = heat(n)
-    if n in (2, 3):
-        if load(n) != raw:
-            parser.error("coordinate and momentum results disagree")
+    _, _, result = matched(n)
+    if n in MOMENTUM:
         print("Bare input checked against both stored derivations")
     else:
         print("Bare input from the stored heat-kernel calculation only")
-    result = on_shell(n, raw, self_dual(n))
     print(f"n={n}  multiply by −a²/(8π²) for [z^{n}] L³/m⁴")
     for term in sorted(result):
         print(f"  {term:>8}  {result[term]}")

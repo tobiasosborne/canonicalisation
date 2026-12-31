@@ -5,7 +5,9 @@ import hashlib
 import json
 from unittest import TestCase, main
 
-from match import ROOT, U, correction, distinct, heat, load, mul, on_shell, project, read_claim
+from match import (BLIND, MOMENTUM, ROOT, U, correction, distinct, heat, load,
+                   matched, mul, on_shell, project, read_claim)
+import bridge
 from diagonal import batch
 from sunset import self_dual
 
@@ -15,9 +17,13 @@ EXPECTED = {
     2: (Q(2209, 122880), Q(1, 192), Q(3727, 81920), Q(-1, 120)),
     3: (Q(272707, 20643840), Q(-5, 2016), Q(-30509, 917504), Q(1, 252)),
     4: (Q(-10583339089, 317089382400), Q(1, 384), Q(31480259, 671088640), Q(-1, 240)),
+    5: (Q(429455735143, 4650644275200), Q(-5, 1056), Q(-629164579, 5905580032), Q(1, 132)),
+    6: (Q(-4999302981873437, 14773828504780800), Q(691, 52416),
+        Q(11074367664103, 31267361914880), Q(-691, 32760)),
 }
 POLES = {2: (Q(3, 160), Q(7, 256)), 3: (Q(-1, 56), Q(-727, 13440)),
-         4: (Q(9, 320), Q(9677, 89600))}
+         4: (Q(9, 320), Q(9677, 89600)), 5: (Q(-3,44), Q(-44003,147840)),
+         6: (Q(691,2912), Q(30301891,26906880))}
 LABELS = '1', 'pi^2', 'zeta3', 'pi^2*L'
 
 
@@ -46,7 +52,7 @@ class Matching(TestCase):
             self.assertEqual((-ct[-2,'1'], -ct[-1,'1']), (double, simple))
 
     def test_inputs(self):
-        for n in (2, 3):
+        for n in MOMENTUM:
             self.assertEqual(load(n), heat(n))
             src = ROOT / 'background' / f'z{n}.json'
             digest = ROOT / 'masters' / f'z{n}.first.sha256'
@@ -57,7 +63,29 @@ class Matching(TestCase):
             for name in terms:
                 self.assertEqual(claim[name]['terms'], len(terms[name]))
 
+    def test_exact_bridge(self):
+        for n in MOMENTUM:
+            data = read(n)
+            for name, key in bridge.SECTORS.items():
+                masters = data[key]['masters']
+                weights = [(masters[k]['num'], masters[k]['den']) for k in "TMN"]
+                row = bridge.fetch(n)[name]
+                bridge.compare(weights, row)
+                for i,(p,d) in enumerate(row):
+                    # Perturb the numerator well above the leading denominator
+                    # power. This leaves both poles and the finite term intact.
+                    altered = list(row)
+                    altered[i] = (p+[0]*(len(d)+7)+[1],d)
+                    self.assertEqual(bridge.project(altered),bridge.project(row))
+                    with self.assertRaises(ArithmeticError):
+                        bridge.compare(weights,altered)
+        with self.assertRaises(ZeroDivisionError):
+            bridge.checked(([1],[0]))
+        with self.assertRaises(ArithmeticError):
+            bridge.jet(([1],[0,0,1]),-1)
+
     def test_poles_and_finite(self):
+        self.assertEqual(set(BLIND), set(EXPECTED))
         for n, expected in EXPECTED.items():
             raw, lower = heat(n), self_dual(n)
             bare = project(n, raw)
@@ -65,6 +93,7 @@ class Matching(TestCase):
             self.assertEqual((bare[-2,'1'], bare[-1,'1']), POLES[n])
             self.assertEqual((-ct[-2,'1'], -ct[-1,'1']), POLES[n])
             self.assertEqual(on_shell(n, raw, lower), dict(zip(LABELS, expected)))
+            self.assertEqual(matched(n)[2], dict(zip(LABELS, expected)))
 
     def test_poles_do_not_certify_finite_terms(self):
         for n in EXPECTED:
@@ -80,7 +109,9 @@ class Matching(TestCase):
             self.assertEqual(bad['1']-good['1'], Q(1,128*4**n))
 
     def test_bad_inputs(self):
-        for n in (2, 3):
+        with self.assertRaises(ValueError):
+            matched(50)
+        for n in MOMENTUM:
             one, two = self_dual(n)
             raw = load(n)
             with self.assertRaises(ArithmeticError):

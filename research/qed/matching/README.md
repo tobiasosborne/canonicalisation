@@ -11,6 +11,10 @@ one- and two-loop expansions. The [full replay](../check.sh) also rebuilds
 the integrals. The [research overview](../README.md) defines the observable
 and summarises where the two three-loop methods agree.
 
+The [basis comparison](bridge.md) checks the regulated answer before
+expanding in $\epsilon$. It compares all three master coefficients
+at four, six and eight photons in Lean and in Python.
+
 ## Hypotheses and claim
 
 Take the leading local term at $N=2n\ge4$, all outgoing positive
@@ -170,8 +174,8 @@ Applying either factor twice would spoil both pole tests.
 
 **⟨2⟩2.** Here are the finite parts before and after the mass addition,
 with $P,Z,H$ defined in ⟨1⟩2. The [momentum reduction](../masters/README.md)
-and [position-space integration](../series/README.md) supplied the first
-two bare rows independently.
+and [position-space integration](../series/README.md) supplied all three
+bare rows independently.
 
 | $n$ | Bare $W_0$ | Mass addition $C_0$ |
 | --- | --- | --- |
