@@ -108,7 +108,14 @@ def adversarial(producer, checker, inp, out):
         (full.replace("answer-v1", "answer-v2"), "2", 1, "invalid"),
         (full, "2x", 1, "invalid"),
     ]
+    # Even a complete claim can fit two actions. The word is already least
+    # and has a trivial stabiliser in both, but their orbit sizes differ.
+    least = "answer-v1 result + 0 1 transporter + 0 1 0 1 fixers 0 order 1"
+    swap = "action-v1 2 2 1  0 1  - 1 0 0 1"
     tests = [(action, *case) for case in mutations] + [
+        ("action-v1 2 2 0  0 1", least, "1", 0, "verified +"),
+        (swap, least, "1", 2, "inconclusive"),
+        (swap, least, "2", 0, "verified +"),
         (wrong_group, full, "witnesses", 1, "rejected"),
         (wrong_character, partial, "witnesses", 1, "rejected"),
         (action.replace("  1 0  ", "  0 1  "), full, "witnesses", 1, "rejected"),

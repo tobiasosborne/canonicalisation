@@ -419,6 +419,42 @@ fn a_claim_is_bound_to_its_word_and_budget() {
 }
 
 #[test]
+fn one_complete_claim_can_be_rechecked_under_different_allowed_groups() {
+    // Both groups have the same least word and trivial input stabiliser.
+    // Only the second group also reaches [1, 0].
+    let flip = [g(&[1, 0], &[0, 1], true)];
+    let trivial = Word {
+        input: &[0, 1],
+        label_count: 2,
+        generators: &[],
+    };
+    let larger = Word {
+        generators: &flip,
+        ..trivial
+    };
+    let solved = answered(trivial.solve(request(1)).unwrap());
+    let first = solved.canon();
+    let claim = first.submission();
+    assert!(matches!(
+        larger.check(&claim, Check::Complete { image_budget: 1 }),
+        Ok(Outcome::Inconclusive(Exhausted::Images { limit: 1 }))
+    ));
+    let second = answered(
+        larger
+            .check(&claim, Check::Complete { image_budget: 2 })
+            .unwrap(),
+    );
+    assert_eq!(first.submission(), second.submission());
+    for (view, subject) in [(first, trivial), (second, larger)] {
+        assert!(view.evidence().complete_replay());
+        assert_eq!(
+            view.evidence().checked_against(),
+            Some(Subject::Word(subject))
+        );
+    }
+}
+
+#[test]
 fn exhaustion_is_explicit_and_never_waives_validation() {
     let no_nodes = Request {
         node_budget: 0,
