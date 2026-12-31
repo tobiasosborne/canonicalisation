@@ -1,6 +1,7 @@
 """Generate exceptional rows via the earlier, full rational-function reduction."""
 
 from collections import defaultdict
+from fractions import Fraction
 from math import factorial, prod
 from pathlib import Path
 import sys
@@ -32,6 +33,9 @@ def reference(H, a, b, c, d, e, f, mixed=True):
     if (out["spurious"] or min(p, default=0) < -3 or min(q, default=0) < -3-low
             or min(v, default=0) < -low):
         raise ArithmeticError((H, a, b, c, d, e, f, p, q, v))
+    if (H, a, b, c, d, e, f) == (2, 0, 0, 0, 0, 1, 1):
+        if p or (q[-4], q[-3], v[-1], v[0]) != (Fraction(-1, 3), -1, Fraction(2, 3), 2):
+            raise ArithmeticError("changed unit crossed projection")
     return tuple(p.get(i, 0) for i in range(-3, 1))
 
 
