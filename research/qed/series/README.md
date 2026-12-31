@@ -8,9 +8,12 @@ convolution, with a nonzero constant pivot, gives *every* multiplicity at
 fixed times. At order $b^{2n}$ only powers of the zero-field graph polynomial
 survive in denominators. The trace retains every power of $d-4$.
 
-This solves a coefficient problem **before integration**. A value at one
-point, even through $N=100$, is neither a renormalised amplitude nor
-evidence for the proposed large-order ratio.
+**After integration**, sections 4–6 reduce the bare coefficient at every
+order to three meromorphic functions with rational coefficients in the
+regulator. Section 7 checks on-shell matching under explicit inputs and
+explains the obstruction to a linear recurrence at one and two loops.
+Section 8 gives the cost and a lower bound for this implementation.
+The $N=100$ calculation here is at a parameter point only.
 
 Run `bash research/qed/series/check.sh` from the repository root or pass its
 absolute path from anywhere. It uses Python 3 standard library and the
@@ -263,7 +266,446 @@ weights $(2A+X)/128$. They **still need on-shell mass counterterms**.
 |---|---:|---:|---:|---:|
 | 2 | $3/160$ | $7/256$ | $-24203/221184$ | $2703/81920$ |
 | 3 | $-1/56$ | $-727/13440$ | $-1513777/103219200$ | $-75143/2752512$ |
+| 4 | $9/320$ | $9677/89600$ | $5621299481/45298483200$ | $5457191/134217728$ |
+| 5 | $-3/44$ | $-44003/147840$ | $-60383042548259/125567395430400$ | $-562055715/5905580032$ |
 
-Reproduce with `python3 predictions.py 2 3`. The two individual sector
+Reproduce with `python3 -B predictions.py 2 3 4 5` from this directory.
+The initial rows were recorded in commits `1526d2b` (two and three),
+`abcd6c2` (four) and `6b9824f` (five). The two individual sector
 rows in [predictions.py](predictions.py) are raw integrated $b^{2n}$
 coefficients with only $\Gamma(1+\epsilon)^{-3}$ applied.
+
+## 5. Integrating a whole coefficient without a new master family
+
+**Claim.** With the hypotheses below, at *any* $n$ each raw three-loop
+coefficient, divided by $\Gamma(1+\epsilon)^3$, is in
+
+$$
+ \mathbb Q(\epsilon) + \mathbb Q(\epsilon)\,G(\epsilon)
+                     + \mathbb Q(\epsilon)\,\mathcal B(\epsilon).
+$$
+
+$G$ is a gamma quotient and $\mathcal B$ is the equal-mass four-line
+vacuum integral in $2-2\epsilon$ dimensions, normalised the same way.
+This is a spanning statement, with an explicit triangular algorithm.
+It does not assert independence. It applies to the single-circuit
+sectors in section 1. The proof gives a three-component rational recurrence
+after integration, in auxiliary integer indices. It does not imply a
+fixed-length recurrence in $n$.
+
+**Additional hypotheses.** Use meromorphic continuation of Euclidean
+massive vacuum integrals with massless edges, invariance under unit
+Jacobian momentum reroutings, and the zero integral of an IBP total
+derivative in dimensional regularisation. Set scaleless integrals to
+zero. These assumptions allow additional analytic regulators followed
+by continuation when separate terms have incompatible convergence strips.
+The coefficient integral is the dimensionally regulated termwise
+weak-field expansion. No interchange of an infinite series with an
+unregulated integral is required.
+
+⟨1⟩1. **Shift the dimension.** For a route with $k$ Wick pairs and
+$p$ physical pairs expand the physical denominator by
+
+$$
+ U^{-2-p}=\sum_{j=0}^n (-1)^j {1+p+j\choose j}
+ (U-U_0)^j U_0^{-2-p-j} + O(b^{2n+2}).
+$$
+
+By section 2 this gives a polynomial times $U_0^{-h}$, with
+$h=2+k+j-\epsilon$. Integrate each scalar loop using
+$d^{2h}p/\pi^h$. For a monomial of exponents $m_i$, the Gaussian
+Schwinger formula gives the scalar integral with propagator powers
+$m_i+1$, multiplied by $\prod_i m_i!$. One can check the determinant
+directly by setting $b=0$ in section 1 and completing momentum squares with the
+routings below. [moments.py](moments.py) uses the integer substitution
+$b\mapsto D b$, $D=\prod_{p\text{ prime}\le 2n+1} p$ and an extra $2^r$ to clear Taylor and Wick
+denominators. For $j>0$, the valuation of $(j+1)!$ at each prime
+is at most $j$ by the digit sum formula. Thus the scaled coefficients
+of $C$, $S$ and the exponentials are integers. The code undoes this
+scaling on extraction. Packed exponents
+are guarded by the total degree bound and a failed bound is an error.
+
+⟨1⟩2. **Open an alternating circuit.** Write $D(x)=x^2+1$.
+Define $X(a,b,c,d,e,f)$ by denominators
+
+$$
+  D(x),\ D(x-z),\ D(y-z),\ D(y),\ (x-y)^2,\ z^2
+$$
+
+in this order, raised to the indicated powers. Here $z$ is a dummy
+momentum local to this proof. Denote an index shift by $b^+$ or $f^-$.
+The IBP derivative $\partial_z\cdot z$ gives
+
+$$
+ (2h-2f-b-c)X =
+ b\,b^+(f^- - a^-)X + c\,c^+(f^- - d^-)X .
+$$
+
+Indeed $2z\cdot(z-x)=z^2+D(x-z)-D(x)$ and similarly for $y$.
+The sum $a+d+f$ decreases. Reflections exchange the ends of the
+massless line, and an interchange of the two photons allows the smaller
+power as $f$. Choosing the smaller of $a+d,b+c$ next can only improve
+the descent after a step. At $f=0$ one has two massive bubbles sharing
+the momentum $x-y$. At $a=0$ use the three massive momenta
+$x-z,y-z,y$ for an adjacent graph, with $y-z$ central. At $d=0$ reflect.
+This exhausts the generated boundary.
+
+⟨1⟩3. **Reduce adjacent graphs to gamma products.** Use the three massive
+momenta $x,y,z$ with powers $a,b,c$ and massless differences
+$x-y,z-y$ with powers $e,f$. For the original A pairing, consecutive
+indices give $a,b,c,d$ around the circuit, so the central exponent here
+is $b+d$. Acting with $\partial_x\cdot(x-y)$ gives
+
+$$
+ (2h-2e-a)A = a\,a^+(e^- - b^-) A.
+$$
+
+By the same scalar product identity as ⟨1⟩2, $b+e$ decreases until either
+$e=0$ or $b=0$.
+
+* ⟨2⟩1. For $e=0$ obtain the tadpole
+  $T_h(a)=\Gamma(a-h)/\Gamma(a)$ and a two-mass sunset.
+  The latter with powers $a,c$ and massless power $k$ is
+  $$
+  S_h(a,c,k)=\frac{\Gamma(h-k)\Gamma(a+c+k-2h)
+  \Gamma(a+k-h)\Gamma(c+k-h)}
+  {\Gamma(h)\Gamma(a)\Gamma(c)\Gamma(a+c+2k-2h)} .
+  $$
+  Integrate the massless time against the affine determinant
+  $s t+(s+t)u$, then separate $s+t$ and $s/(s+t)$. The beta and scale
+  integrals give the displayed factors. With $k=0$ this gives two
+  tadpoles. For integer $k$ the gamma recurrence reduces the normalised
+  result to a rational function.
+* ⟨2⟩2. For $b=0$ perform the massless $y$ bubble first. Feynman
+  combination of its two powers gives the factor
+  $\Gamma(h-e)\Gamma(h-f)\Gamma(e+f-h)/
+  (\Gamma(e)\Gamma(f)\Gamma(2h-e-f))$ multiplying
+  $S_h(a,c,e+f-h)$. Substitute ⟨2⟩1 and shift every gamma argument to
+  $1+\ell\epsilon$. The remaining common quotient after normalising is
+  $$
+  G=\frac{\Gamma(1-\epsilon)\Gamma(1+3\epsilon)
+           \Gamma(1+2\epsilon)^2}
+          {\Gamma(1+4\epsilon)\Gamma(1+\epsilon)^2}.
+  $$
+
+⟨1⟩4. **Reduce the shared-momentum case without extra poles at $t=-4$.**
+Put $t=(x-y)^2$, $v=x'(1-x')$ for a Feynman parameter $0<x'<1$
+and write $B_\lambda(t)=\Gamma(2-\lambda)\int_0^1(1+tv)^{\lambda-2}dx'$.
+No normalising $\Gamma(1+\epsilon)$ is included in this notation.
+
+* ⟨2⟩1. A bubble of powers $a\ge b>0$ in dimension $2h$ has the
+  integrand of $B_{h+2-a-b}$ times
+  $x'^{a-1}(1-x')^{b-1}/(\Gamma(a)\Gamma(b))$. Average over reflection
+  to replace the numerator by $v^{b-1}P_{a-b}(v)/2$, where
+  $P_0=2$, $P_1=1$, $P_{i+2}=P_{i+1}-vP_i$. This follows by the
+  quadratic equation for $x'$ and $1-x'$.
+* ⟨2⟩2. Multiply by $tv=(1+tv)-1$ under the integral. One factor of
+  $v$ is removed, with $B_\lambda$ replaced by
+  $((1-\lambda)B_{\lambda+1}-B_\lambda)/t$ inside any remaining moment.
+  The dimensions reached never exceed $h$, because the initial power
+  of $v$ is at most $(a+b-2)/2$. Repeated use on both bubbles leaves
+  the two indices $\lambda,\mu\in h-\mathbb N$ and a radial exponent $e$.
+* ⟨2⟩3. With measure $t^{h-e-1}dt/\Gamma(h)$ on the positive half-line
+  write $I_e(\lambda,\mu)$ for the integral of $B_\lambda B_\mu$ and
+  $J_e(\mu)$ for that of $B_\mu$. Integrating $t$ first, then $x'$,
+  gives
+  $$
+  J_e(\mu)=\frac{\Gamma(h-e)\Gamma(2-\mu-h+e)\Gamma(1-h+e)^2}
+                 {\Gamma(h)\Gamma(2-2h+2e)} .
+  $$
+  The normalised value is rational by gamma recurrence.
+* ⟨2⟩4. Integrate $\partial_{x'}[(x'-1/2)(1+tv)^{\lambda-2}]$
+  and the analogue with exponent $\lambda-1$. With
+  $\beta_\lambda=B_\lambda(0)=\Gamma(2-\lambda)$ this yields
+  $$
+  t(t+4)B'_\lambda=2\beta_\lambda+((\lambda-2)t-2)B_\lambda,\qquad
+  (2\lambda-1)B_{\lambda+1}=T_\lambda(1)-(t+4)B_\lambda/2 .
+  $$
+* ⟨2⟩5. Differentiate $t^{h-e}(t+4)B_\lambda B_\mu$ using ⟨2⟩4.
+  With $A=h-e+\lambda+\mu-3$ obtain
+  $$
+  A I_{e-1}+4(h-e-1) I_e+
+  2\beta_\lambda J_e(\mu)+2\beta_\mu J_e(\lambda)=0 .
+  $$
+  This lowers positive $e$. Eliminate $I_{e-1}$ by the dimension
+  relation in ⟨2⟩4 to get
+  $$
+  2(\lambda+\mu-2) I_e =
+  (A T_\lambda(1)+\beta_\lambda)J_e(\mu)+\beta_\mu J_e(\lambda)
+   -A(2\lambda-1)I_e(\lambda+1,\mu).
+  $$
+  At $e=0$, repeatedly increase the smaller dimension until both reach
+  $h$. Every pivot is a nonzero polynomial in $\epsilon$.
+
+⟨1⟩5. **Leave only one non-elementary master.** Let
+$D_h=I_0(h,h)$ where the radial dimension is also $2h$. Denote the
+moments in that dimension by $I_e,J_e$ without arguments. Square the
+dimension shift in ⟨1⟩4 ⟨2⟩4, remembering that the new measure gains
+$t/h$. The term containing just $T_h(1)^2$ is scaleless. Thus
+
+$$
+ 4h(2h-1)^2D_{h+1}=I_{-3}+8I_{-2}+16I_{-1}
+       -4T_h(1)(J_{-2}+4J_{-1}).
+$$
+
+Generate the three negative moments by running ⟨1⟩4 ⟨2⟩5 backwards
+from $D_h$. Starting at $h=1-\epsilon$ constructs every required
+dimension from $\mathcal B=D_{1-\epsilon}/\Gamma(1+\epsilon)^3$.
+Together with ⟨1⟩1–4 this proves the claim. QED.
+
+**Second algorithm for the bubble step.** The original blind calculation
+used `finish_b` in [reduce.py](reduce.py). For $D(x)^a D(x-p)^b$ at
+fixed $p^2=t$, let $I$ be the bubble, $X,Y$ its two raised versions
+and $U,V$ the shifts $(a-1,b+1),(a+1,b-1)$.
+The two derivatives $\partial_x\cdot x$ and $\partial_x\cdot(x-p)$ give
+
+$$
+ 2aX+(t+2)bY=(2a+b-2h)I+bU,\qquad
+ (t+2)aX+2bY=(a+2b-2h)I+aV.
+$$
+
+⟨1⟩1. Elimination gives $at(t+4)X=t[(a+2b-2h)I+aV]+
+2(b-a)I+2aV-2bU$. Each new bubble has smaller total power. An absent
+line leaves a tadpole.
+
+⟨1⟩2. For $j=1,2$ bubbles of unit powers define $M_j(e,f)$ by the
+same radial measure as above with factor $(t+4)^{-f}B_h^j$.
+The derivative of $t^{h-e}(t+4)^{1-f}B_h^j$ yields
+$A M_j(e-1,f)+(4(h-e)-2j)M_j(e,f)+2j\beta_h M_{j-1}(e,f)=0$,
+where $A=h-e+1-f+j(h-2)$. Replace the first moment by
+$M_j(e,f-1)-4M_j(e,f)$ if $f>0$, otherwise lower $e$.
+The $j=0$ integral is an elementary beta integral for $f>0$,
+and scaleless for $f=0$. This route retains a formal $4^{-\epsilon}$
+term until its exact cancellation is checked. QED.
+
+**Proof boundary.** [Reduction.lean](Reduction.lean) proves the general
+rank-decreasing reduction and uniqueness given local identities,
+the triangle and bubble rank decreases, the linear elimination, the
+radial and mixed shifts, the dimension square and the reflection
+recurrence. Analytic premises are external. [mixed.py](mixed.py)
+implements the mixed-dimension algorithm. [rational.py](rational.py)
+carries exact numerator polynomials and factored denominators in
+$\epsilon$. No numeric sampling or interpolation of the regulator enters.
+
+## 6. Extracting the finite part
+
+⟨1⟩1. From the Taylor series of $\log\Gamma(1+x)$, linear and
+quadratic terms cancel in $\log G$. The cubic term is $8\zeta(3)\epsilon^3$.
+
+⟨1⟩2. At $h=1$ the bubble integral in section 5 gives
+$B_1(4\sinh^2 u)=2u/\sinh(2u)$. Hence
+$\mathcal B(0)=16\int_0^\infty u^2/\sinh(2u)\,du=7\zeta(3)$
+by the positive geometric expansion of the inverse hyperbolic sine.
+Use analyticity of the convergent master near dimension two.
+
+⟨1⟩3. For $P+QG+V\mathcal B$ take the finite rational part of $P+Q$
+and multiply $\zeta(3)$ by $8[\epsilon^{-3}]Q+7[\epsilon^0]V$.
+This step requires $Q$ to have pole order at most three and $V$ to be
+regular. [predictions.py](predictions.py) checks these conditions on
+the actual rational functions and stops if they fail. An all-order
+master reduction need not imply those Laurent bounds term by term. QED.
+
+## 7. Matching and the obstruction to a short linear recurrence
+
+**On-shell map.** Write $C_L$ for a bare coefficient of $z^n$ after
+dividing by the common loop factor, and $p_L=4-4n-2L\epsilon$.
+Assume the Ward identity fixing $eF$, charge renormalisation contributions
+outside the one-circuit sector or confined to the subtracted local terms,
+and the single-circuit on-shell mass relation
+$m_0/m=1+aRz_1+(aR)^2z_2+\cdots$. Use the Abelian, no-extra-fermion
+terms in [Melnikov and van Ritbergen, (39)–(40) and the following
+$d_1^{(2)}$](https://arxiv.org/pdf/hep-ph/0005131#page=11),
+
+$$
+ z_1=-\frac{3}{4\epsilon}-\frac1{1-2\epsilon},\qquad
+ z_2=\frac{9}{32\epsilon^2}+\frac{45}{64\epsilon}+\frac{199}{128}
+ -\frac34\zeta(3)+\frac{\pi^2}2\log2-\frac{5\pi^2}{16}+O(\epsilon).
+$$
+
+⟨1⟩1. A fixed-$eF$ term has mass dependence $m^{p_L}$, including
+the mass power in $R^L$. Expand $(m_0/m)^{p_L}$ binomially, with the
+$R$ in the mass relation evaluated at the pole mass. The order $a^2$
+coefficient in units $-m^4a^2/(8\pi^2)$ is the finite part of
+
+$$
+ C_3+p_2 z_1 C_2+[p_1 z_2+\tfrac12 p_1(p_1-1)z_1^2]C_1 .
+$$
+
+⟨1⟩2. [shell.py](shell.py) computes $C_1=(1-2n)[x^{2n}]h(x)
+\,\Gamma(2n-2+\epsilon)/(4^n\Gamma(1+\epsilon))$ using
+$h=x\coth x$. Indeed $xh'=h+x^2-h^2$, so the square in the one-loop
+spinor trace has this coefficient for $n\ge2$.
+The initial value $h_0=1$ gives
+$(2n+1)h_n=[n=1]-\sum_{j=1}^{n-1}h_j h_{n-j}$,
+where $h_n=[x^{2n}]h$. The convolution therefore fixes every term.
+The two-loop integral is computed afresh by sections 1–5 including
+the regulator. The code checks the finite value of $C_2+p_1z_1 C_1$
+against [Dunne and Schubert I, (1.5)](https://arxiv.org/pdf/hep-th/0205004#page=3),
+both pole cancellations in ⟨1⟩1 and rejection of a changed simple pole.
+This is a conditional matching calculation, with no separate proof here
+of the Ward identity or gauge-parameter cancellation. QED.
+
+**Why a fixed-order polynomial-coefficient linear recurrence is too
+restrictive already at two loops.** The following argument concerns
+the self-dual renormalised spinor formula. It assumes the cited closed
+form, the standard equivalence of P-recursion and D-finiteness and ordinary
+point theory for linear complex differential equations.
+
+⟨1⟩1. A P-recursive sequence remains so after a finite shift, geometric
+rescaling or division by $(2n+c)!$ with fixed integer $c$. Substitute
+in the recurrence and clear the finite products of linear factors.
+A convergent generating function of such coefficients is D-finite by
+[Stanley, Theorem 1.5](https://math.mit.edu/~rstan/pubs/pubfiles/45.pdf#page=2).
+Inserting zeros between coefficients, or multiplying by a power of
+the variable, preserves D-finiteness by the chain rule. Singularities
+of a continued germ are confined to the finite zero set of the leading
+ODE coefficient. At one loop the rescaled series for $h^2$ has double
+poles at every nonzero $i\pi k$. This precludes P-recursion by the
+one-loop formula above.
+
+⟨1⟩2. Put $\kappa=1/(2b)$ and use the Borel map
+$\kappa^{-j}\mapsto t^{j-1}/(j-1)!$ for $j>0$. The weak expansion of
+$\xi(\kappa)=-\kappa(\psi(\kappa)-\log\kappa+1/(2\kappa))$ has coefficients
+$B_{2n}/(2n)$ at $\kappa^{1-2n}$. Thus its Borel image is
+
+$$
+ L(t)=\frac{d}{dt}\left(\frac12\coth(t/2)-\frac1t\right)
+     =\frac1{t^2}-\frac1{4\sinh^2(t/2)} .
+$$
+
+By the beta integral products become convolution. Differentiating in
+$\kappa$ multiplies the transform by $-t$. Removing constant factors
+and $\kappa^{-2}$ from the two-loop spinor formula leaves
+$H(t)=3\int_0^t L(s)L(t-s)\,ds+tL(t)$.
+The straight segment gives a regular continuation to $\Re t>0$.
+This uses the precise digamma formula, independently of any large-order
+interpretation of [Dunne and Schubert II](https://arxiv.org/abs/hep-th/0205005).
+
+⟨1⟩3. Fix an integer $N\ge2$, $\Omega=2\pi N$ and $t=i\Omega+\eta$,
+$\eta\downarrow0$ real. Then
+
+$$
+ \lim_{\eta\downarrow0}\eta^3 H(i\Omega+\eta)=12\pi i(N-1).
+$$
+
+* ⟨2⟩1. Set $s=xt$. Each interior $a=k/N$, $1\le k<N$ is a collision
+  of two double poles with principal parts $-1/(s-2\pi ik)^2$ and
+  $-1/(t-s-2\pi i(N-k))^2$. The endpoints have just one singular
+  factor since $L(0)=1/12$. Their integrated contributions are
+  $O(\eta^{-1})$. The explicit $tL(t)$ is $O(\eta^{-2})$.
+* ⟨2⟩2. In disjoint small fixed neighbourhoods of each $a$, set
+  $x=a+\eta v/\Omega$. After scaling by $\eta^3$ each integrand is
+  bounded by $C(1+v^2)^{-2}$ since $x$ and $1-x$ are bounded below
+  there. Dominated convergence gives the contribution per collision
+  $$
+    i\int_{\mathbb R}
+    \frac{dv}{(a+iv)^2(1-a-iv)^2}=4\pi i .
+  $$
+  Close upwards, where the only pole is $v=ia$ with residue $-2i$.
+  Outside the chosen neighbourhoods the interior is uniformly bounded.
+  Sum $N-1$ equal contributions and include the factor 3.
+
+⟨1⟩4. By ⟨1⟩3 infinitely many singularities survive convolution,
+contradicting ⟨1⟩1 for any hypothesised P-recursion of the two-loop
+coefficients. [Borel.lean](Borel.lean) proves uniqueness of the Riccati
+recurrence and the finite-bound contradiction given the individual
+scaled limits in units of $\pi i$. The residue calculation and the
+analytic finite-singularity implication remain paper proofs. QED.
+
+**Scope at three loops.** A rational span of master integrals as in
+section 5 controls which analytic constants can occur. It provides
+no implication of P-recursion in $n$. Nor does the two-loop obstruction
+prove the corresponding impossibility at three loops. The conjecture
+$c_n^{(3)}/c_n^{(1)}\to(\alpha\pi)^2/2$ concerns integrated on-shell
+coefficients [Dunne and Schubert, discussion of the quenched prediction](https://arxiv.org/pdf/hep-th/0409021#page=14).
+Pointwise analyticity, the low orders computed here and the Borel argument
+above do not justify that limit.
+
+## 8. Compression, checks and where this route stops
+
+**Claim.** One can transport an integrated numerator to symmetry
+representatives *before* multiplying by any power of $U-U_0$. An
+obstruction remains for explicit expansion through $n=50$.
+
+⟨1⟩1. Put $T=\sum s_i$ and $S_x=\sinh(bx)/b$, now indexed by duration.
+Define $P,Q$ as forward arc times between the two endpoints of the
+first and second photon respectively. For both pairings
+
+$$
+ U = uv S_T+v S_P S_{T-P}+u S_Q S_{T-Q}+C,
+$$
+
+where $C_A=S_{s_0}S_{s_2}S_{s_1+s_3}$ and
+$C_X=\sum_i\cosh(bs_i)\prod_{j\ne i}S_{s_j}$.
+To see this, expand the affine determinant in the photon edge weights.
+Selecting an edge identifies its two endpoints in the quadratic form,
+as follows by using their difference as a coordinate of unit Jacobian.
+With neither or one selected, compose the remaining segment heat kernels
+by the semigroup law around one or two loops. With both selected, A
+leaves two self-edges and a two-edge loop. X leaves four parallel edges
+with cancelling phases, giving $\prod S_{s_i}\sum H_i$. These are exactly
+the four coefficients above. `short_u` checks the resulting Laurent
+polynomial against the rooted determinant in [kernel.py](kernel.py).
+
+⟨1⟩2. The dihedral permutations of X act on the two photon times as
+induced by the chords. For A use the subgroup independently exchanging
+the central segments and exchanging the two branches with their photons.
+All preserve $U,U_0$ by ⟨1⟩1. Relabelling the times preserves the mass
+exponential and the measure. Thus for an invariant multiplier $D$,
+$\int (gP)D=\int P(g^{-1}D)=\int PD$ with the common invariant weight
+understood. Sum the coefficients of *all* terms in a numerator orbit
+onto its minimum packed exponent. The numerator need not itself be
+invariant. This works separately for each spectator count and Wick rank.
+Do not evaluate such a folded polynomial at an asymmetric parameter point.
+
+⟨1⟩3. [moments.py](moments.py) uses ⟨1⟩2 before and after the product.
+It also combines the different $p$ weights of section 5 ⟨1⟩1 before
+multiplication and keeps only one current power of $U-U_0$.
+[reduce.py](reduce.py) groups equal scalar indices, processes a
+strictly descending rank at a time and sums terminal rational functions
+by a binary carry tree. The invariant of a bin of height $j$ is the
+sum of $2^j$ inputs. Merging two occupied bins preserves that invariant
+by associativity. This limits repeated alignment to a large common
+denominator. All operations are exact.
+
+⟨1⟩4. A homogeneous row in six variables of total degree $O(n)$ has
+$O(n^5)$ possible exponents by stars and bars. There are $O(n)$ shifts
+per target order. Dense multiplication of such rows by nested loops
+costs up to $O(n^{10})$ coefficient products per row pair. This coarse
+upper bound excludes the cost of integer arithmetic and later rational
+IBP. More decisively, the first positive coefficient $\Delta_1=[b^2]U_X$
+contains $uvT^3/6$, a term in $u$ alone among the photon variables, and
+one in $v$ alone, with all coefficients nonnegative by ⟨1⟩1. Select
+$r$ factors of $uvT^3/6$ in $\Delta_1^n$ and split the rest between
+one fixed term of each other type. The photon exponents distinguish
+all these choices. The remaining electron exponents contain all
+compositions of $3r$ shifted by a fixed vector. Thus even the last
+denominator power explicitly constructed has at least
+
+$$
+ \sum_{r=0}^n(n-r+1){3r+3\choose3}
+$$
+
+monomials. At $n=50$ this gives 82,775,771. With the prime product $D$
+from section 5, each nonzero integer coefficient is at least
+$(D^2/6)^{50}$, with 12,617 bits. Ordinary unshared binary storage for
+the coefficients alone would exceed 120 GiB. Merely changing the packed
+exponent width cannot make this fit the 3 GB budget. The bound applies
+to the explicit polynomial route used here. It leaves open a method
+acting directly on integrated functionals or using another representation.
+QED.
+
+**Reproduction.** The short check includes recomputation of the integrated
+$n=2$ coefficient, rational comparison of both bubble reductions at 21
+sets of indices, comparison of the folded and unfolded weighted integrals
+at $n=2$, and on-shell pole checks against the stored rows. Use
+`/usr/bin/time -v python3 -B predictions.py 4` for the separate
+eight-photon run. To exercise the original bubble step on the same
+inputs use `integrate("X", 4, mixed=False)` from [reduce.py](reduce.py).
+On a Core i7-1365U, Linux x86-64, CPython 3.12.3, both raw sectors and
+their combination at $n=4$ took a single observed 221.61 user CPU seconds
+and 201,864 KiB maximum RSS before orbit folding, mixed reduction and
+balanced summation (code at `abcd6c2`). The optimized run took 69.85 user
+CPU seconds and 53,432 KiB maximum RSS. These are exploratory observations
+on a shared host, excluding Lean, with no speedup estimate for other
+inputs. The local script is the separate proof and regression check.

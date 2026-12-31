@@ -98,4 +98,39 @@ theorem adjacent_descends (b e : Nat) (hb : 0 < b) (he : 0 < e) :
 theorem bubble_descends (a b : Nat) (ha : 0 < a) (hb : 0 < b) :
     a+b < (a+1)+b ∧ (a+1)+(b-1) < (a+1)+b ∧ (a-1)+(b+1) < (a+1)+b := by omega
 
+/-- Solve one mixed dimension shift directly from the radial IBP and
+    the one-bubble parameter boundary term. -/
+theorem mixed_shift (h l m e t b c I prev J K higher : Rat)
+    (radial : (h-e+l+m-3)*prev + (4*(h-e)-4)*I + 2*b*J + 2*c*K = 0)
+    (shift : (2*l-1)*higher = t*J - (prev+4*I)/2) :
+    2*(l+m-2)*I = ((h-e+l+m-3)*t+b)*J + c*K -
+      (h-e+l+m-3)*(2*l-1)*higher := by
+  have eq := congrArg (fun z => (h-e+l+m-3)*z) shift
+  grind
+
+/-- Feynman reflection, including the k=0 and k=1 seeds. -/
+def reflected (v : Rat) : Nat → Rat
+  | 0 => 2
+  | 1 => 1
+  | k+2 => reflected v (k+1) - v*reflected v k
+
+theorem reflected_exact (x : Rat) (k : Nat) :
+    reflected (x*(1-x)) k = x^k + (1-x)^k := by
+  induction k using Nat.strongRecOn with
+  | ind k ih =>
+    match k with
+    | 0 => simp [reflected, Rat.pow_zero] <;> grind
+    | 1 => simp [reflected, Rat.pow_one] <;> grind
+    | n+2 =>
+      rw [reflected, ih (n+1) (by omega), ih n (by omega)]
+      simp only [Rat.pow_succ]
+      grind
+
+/-- The order-independent master projection uses only 1, G and B.
+    The analytic hypotheses are the indicated truncated product rules. -/
+theorem master_projection (constant gammaLead bubbleLead zeta finiteG finiteB : Rat)
+    (g : finiteG = 8*zeta*gammaLead) (b : finiteB = 7*zeta*bubbleLead) :
+    constant + finiteG + finiteB = constant + (8*gammaLead+7*bubbleLead)*zeta := by
+  grind
+
 end Vacuum

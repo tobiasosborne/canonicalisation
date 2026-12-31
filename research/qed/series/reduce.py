@@ -140,17 +140,36 @@ def x_to_ab(H, inputs, adjacent, bubbles):
         insert(a,b,c+1,d-1,e,f,y.times(-c))
 
 
+class Pairwise:
+    """Binary carry tree. At most one partial sum per size is kept."""
+    def __init__(self):
+        self.bins = {}
+
+    def add(self, x):
+        i = 0
+        while i in self.bins:
+            x += self.bins.pop(i)
+            i += 1
+        self.bins[i] = x
+
+    def total(self):
+        return sum((self.bins[i] for i in sorted(self.bins)), ZERO)
+
+
 def finish_a(H, table, result):
+    elementary, residual = Pairwise(), Pairwise()
     for (a,b,c,e,f), y in table.rows():
         y = y.times(a).over(2*H-2*e-a,-2)
         if e == 1:
-            result["1"] += y*tad(H,a+1)*sunset(H,b,c,f)
+            elementary.add(y*tad(H,a+1)*sunset(H,b,c,f))
         else:
             table.push(b+e-1, (a+1,b,c,e-1,f), y)
         if b == 1:
-            result["G"] += y.times(-1)*banana(H,a+1,c,e,f)
+            residual.add(y.times(-1)*banana(H,a+1,c,e,f))
         else:
             table.push(b+e-1, (a+1,b-1,c,e,f), y.times(-1))
+    result["1"] += elementary.total()
+    result["G"] += residual.total()
 
 
 def reduce_bubbles(H, table):
@@ -238,9 +257,9 @@ def finish_b(H, bubbles, result):
     moment.cache_clear()
 
 
-def integrate(sector, n, verbose=False):
+def integrate(sector, n, verbose=False, mixed=True):
     """Bare single-pairing integral, including Gamma normalisation only."""
-    data = expand(sector,n)
+    data = expand(sector,n,integrated=True)
     result = defaultdict(lambda: ZERO)
     for shift in sorted({i for i,h in data[1]}):
         H = 2+shift
@@ -262,7 +281,11 @@ def integrate(sector, n, verbose=False):
             raise ValueError(sector)
         finish_a(H,adjacent,result)
         if sector == "X":
-            finish_b(H,bubbles,result)
+            if mixed:
+                from mixed import reduce_mixed
+                reduce_mixed(H,bubbles,result)
+            else:
+                finish_b(H,bubbles,result)
     return dict(result)
 
 
