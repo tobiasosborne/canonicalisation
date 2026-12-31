@@ -88,6 +88,16 @@ def adversarial(producer, checker, inp, out):
         # not change the subgroup or its order.
         (full.replace("transporter -", "transporter +"), "2", 0, "verified 0"),
         (full.replace("fixers 1", "fixers 2 - 0 1 0 1"), "2", 0, "verified 0"),
+        # A dropped generator cannot keep the full order, even at witness scope.
+        (partial.replace("order 1", "order 2"), "witnesses", 1, "rejected"),
+        # Numeric tokens follow action-v1. Leading zeros are legal, signs and
+        # separators inside a number are not. An order row cannot be repeated.
+        (full.replace("order 2", "order 002"), "002", 0, "verified 0"),
+        (full.replace("order 2", "order 0_2"), "2", 1, "invalid"),
+        (full.replace("order 2", "order +2"), "2", 1, "invalid"),
+        (full + " order 2", "2", 1, "invalid"),
+        (full, "0_2", 1, "invalid"),
+        (full, "+2", 1, "invalid"),
         (full.replace("order 2", "order 3"), "0", 1, "rejected"),
         (full.replace("result 0", "result +"), "witnesses", 1, "rejected"),
         (full.replace("transporter - 1 0", "transporter - 0 1"), "witnesses", 1, "rejected"),
