@@ -22,8 +22,9 @@ validation and fresh chain construction. Complete replay also traverses
 the unsigned orbit with a budget equal to its expected size. The three
 small cases have one or two images. The 24-slot case has six independent
 antisymmetric four-slot blocks with 12 images each. This exceeds the
-benchmark's limit of 64 images, so it only runs the witness check. Each repeated label in a block supplies an odd swap that
-fixes the word, giving stabiliser order `2^6` and sign zero.
+benchmark's limit of 64 images, so it only runs the witness check. Each
+repeated label in a block supplies an odd swap that fixes the word, giving
+stabiliser order `2^6` and sign zero.
 
 The wide-alphabet case fixes a constant 32-slot word over 24,000 labels.
 A transposition and the long cycle generate all slot permutations, so

@@ -426,7 +426,8 @@ pub fn open(
     }
 }
 
-/// Compile and run every Rust example in the guide.
+// Compile and run every Rust example in docs/answer.md. The link under src
+// keeps this working in the published crate, which leaves out docs.
 #[cfg(doctest)]
-#[doc = include_str!("../docs/answer.md")]
+#[doc = include_str!("answer/guide.md")]
 struct Guide;

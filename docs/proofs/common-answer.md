@@ -439,9 +439,9 @@ of $P$ is a hypothesis. For word answers from the general search,
 **⟨1⟩2. One input, two algorithms.** Let $(c_1,t_1,U_1)$ and $(c_2,t_2,U_2)$
 be complete for two different orders. The images can differ. Both fixer
 lists generate $P_x$ on the *same input*, so $\langle U_1\rangle=\langle U_2\rangle$
-(`Coset.Exact`), and $t_1^{-1}t_2$ takes $c_1$ to $c_2$. Compare the subgroups by sifting each
-$u\in U_2$ in the first answer, as $u t_1\in\langle U_1\rangle t_1$, and
-compare orders. **Never compare $c_1$ with $c_2$.** The test
+(`Coset.Exact`), and $t_1^{-1}t_2$ takes $c_1$ to $c_2$. Compare the
+subgroups by sifting each $u\in U_2$ in the first answer, as
+$u t_1\in\langle U_1\rangle t_1$, and compare orders. **Never compare $c_1$ with $c_2$.** The test
 [flag_bridge.rs](../../tests/flag_bridge.rs) does this for `Sparse`,
 `SparseCoverage` and `Quartic`.
 
