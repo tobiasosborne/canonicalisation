@@ -1,7 +1,7 @@
 use canonicalisation::answer::{
     Canon, Check, Convention, Exhausted, OrderEvidence, Outcome, QedAnswer, Request, SparseAnswer,
-    Strategy, Subject, Submission, Support, Word, WordError, check_qed, check_sparse, covered,
-    open,
+    Strategy, Subject, Submission, Support, Word, WordError, check_qed, check_qed_mark,
+    check_sparse, covered, open,
 };
 use canonicalisation::glued::Gluing;
 use canonicalisation::group::Permutation;
@@ -295,6 +295,7 @@ fn each_entry_point_awards_the_documented_evidence() {
     produced(&solved.canon());
     let checked = solved.check().unwrap();
     row(&checked, Checked, Checked, OrderEvidence::Exact, Checked);
+    produced(&solved.canon());
     let claimed = check_qed(&circle, solved.canonical()).unwrap();
     row(
         &claimed.canon(),
@@ -305,7 +306,52 @@ fn each_entry_point_awards_the_documented_evidence() {
     );
     // Checking the diagram does not check a mark placed on it.
     let photon = qed::Edge::Photon { left: 0, right: 2 };
-    produced(&checked.mark(&[photon]).unwrap().canon());
+    let edges = [photon];
+    let marked = checked.mark(&edges).unwrap();
+    produced(&marked.canon());
+    let claim = marked.claim();
+    let replayed = check_qed_mark(&circle, &edges, &claim).unwrap();
+    row(
+        &replayed.canon(),
+        Checked,
+        Checked,
+        OrderEvidence::Exact,
+        Checked,
+    );
+    assert_eq!(
+        replayed.canon().evidence().checked_against(),
+        Some(Subject::QedMarked(&circle, &edges))
+    );
+    produced(&marked.canon());
+}
+
+#[test]
+fn a_checked_zero_can_still_miss_transports() {
+    let moves = [g(&[0], &[0, 1, 2], true), g(&[0], &[0, 2, 1], false)];
+    let word = Word {
+        input: &[0],
+        label_count: 3,
+        generators: &moves,
+    };
+    let solved = answered(word.solve(request(1)).unwrap());
+    let full = solved.canon();
+    assert_eq!(full.stabiliser_order(), Order::from(4));
+    let partial = Submission {
+        generators: &moves[..1],
+        order: Order::from(2),
+        ..full.submission()
+    };
+    let witness = answered(word.check(&partial, Check::Witnesses).unwrap());
+    assert_eq!(witness.coefficient().scalar(), Some(Sign::Zero));
+    assert_eq!(witness.evidence().coefficient(), Support::Checked);
+    assert_eq!(witness.evidence().completeness(), Support::Claimed);
+    assert_eq!(witness.evidence().order(), OrderEvidence::LowerBound);
+    assert!(!witness.transports().unwrap().contains(&moves[1]).unwrap());
+    assert!(full.transports().unwrap().contains(&moves[1]).unwrap());
+    assert!(matches!(
+        word.check(&partial, Check::Complete { image_budget: 1 }),
+        Err(WordError::Coverage)
+    ));
 }
 
 #[test]
@@ -369,6 +415,42 @@ fn a_claim_is_bound_to_its_word_and_budget() {
             word(&[1, 0]).check(&outside, scope),
             Err(WordError::Transport)
         ));
+    }
+}
+
+#[test]
+fn one_complete_claim_can_be_rechecked_under_different_allowed_groups() {
+    // Both groups have the same least word and trivial input stabiliser.
+    // Only the second group also reaches [1, 0].
+    let flip = [g(&[1, 0], &[0, 1], true)];
+    let trivial = Word {
+        input: &[0, 1],
+        label_count: 2,
+        generators: &[],
+    };
+    let larger = Word {
+        generators: &flip,
+        ..trivial
+    };
+    let solved = answered(trivial.solve(request(1)).unwrap());
+    let first = solved.canon();
+    let claim = first.submission();
+    assert!(matches!(
+        larger.check(&claim, Check::Complete { image_budget: 1 }),
+        Ok(Outcome::Inconclusive(Exhausted::Images { limit: 1 }))
+    ));
+    let second = answered(
+        larger
+            .check(&claim, Check::Complete { image_budget: 2 })
+            .unwrap(),
+    );
+    assert_eq!(first.submission(), second.submission());
+    for (view, subject) in [(first, trivial), (second, larger)] {
+        assert!(view.evidence().complete_replay());
+        assert_eq!(
+            view.evidence().checked_against(),
+            Some(Subject::Word(subject))
+        );
     }
 }
 

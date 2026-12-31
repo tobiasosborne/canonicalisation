@@ -95,6 +95,17 @@ fn all_small_quartic_topologies_in_two_graph_orders() {
             let view = answer.canon();
             assert_eq!(view.convention(), Convention::Quartic);
             assert_eq!(view.representative(), topology.mates());
+            let t = view.transporter();
+            for (i, &mate) in mates.iter().enumerate() {
+                assert_eq!(view.representative()[t[i]], t[mate]);
+            }
+            // Membership of t a checks that t a t⁻¹ is in the displayed
+            // input group for every generator a in representative coordinates.
+            let arrows = view.transports().unwrap();
+            for a in topology.flag_generators() {
+                let ta: Vec<_> = t.iter().map(|&v| a[v]).collect();
+                assert!(arrows.contains(&ta).unwrap());
+            }
             assert_eq!(
                 view.stabiliser_order().to_string(),
                 topology.flag_order().to_string()

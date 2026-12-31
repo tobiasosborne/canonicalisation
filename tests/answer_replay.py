@@ -88,6 +88,16 @@ def adversarial(producer, checker, inp, out):
         # not change the subgroup or its order.
         (full.replace("transporter -", "transporter +"), "2", 0, "verified 0"),
         (full.replace("fixers 1", "fixers 2 - 0 1 0 1"), "2", 0, "verified 0"),
+        # A dropped generator cannot keep the full order, even at witness scope.
+        (partial.replace("order 1", "order 2"), "witnesses", 1, "rejected"),
+        # Numeric tokens follow action-v1. Leading zeros are legal, signs and
+        # separators inside a number are not. An order row cannot be repeated.
+        (full.replace("order 2", "order 002"), "002", 0, "verified 0"),
+        (full.replace("order 2", "order 0_2"), "2", 1, "invalid"),
+        (full.replace("order 2", "order +2"), "2", 1, "invalid"),
+        (full + " order 2", "2", 1, "invalid"),
+        (full, "0_2", 1, "invalid"),
+        (full, "+2", 1, "invalid"),
         (full.replace("order 2", "order 3"), "0", 1, "rejected"),
         (full.replace("result 0", "result +"), "witnesses", 1, "rejected"),
         (full.replace("transporter - 1 0", "transporter - 0 1"), "witnesses", 1, "rejected"),
@@ -98,7 +108,14 @@ def adversarial(producer, checker, inp, out):
         (full.replace("answer-v1", "answer-v2"), "2", 1, "invalid"),
         (full, "2x", 1, "invalid"),
     ]
+    # Even a complete claim can fit two actions. The word is already least
+    # and has a trivial stabiliser in both, but their orbit sizes differ.
+    least = "answer-v1 result + 0 1 transporter + 0 1 0 1 fixers 0 order 1"
+    swap = "action-v1 2 2 1  0 1  - 1 0 0 1"
     tests = [(action, *case) for case in mutations] + [
+        ("action-v1 2 2 0  0 1", least, "1", 0, "verified +"),
+        (swap, least, "1", 2, "inconclusive"),
+        (swap, least, "2", 0, "verified +"),
         (wrong_group, full, "witnesses", 1, "rejected"),
         (wrong_character, partial, "witnesses", 1, "rejected"),
         (action.replace("  1 0  ", "  0 1  "), full, "witnesses", 1, "rejected"),

@@ -102,6 +102,12 @@ fn signed_maps_in_the_displayed_and_complete_cosets() {
             for g in &ambient {
                 let expected = group.contains(g) && image(g, &input) == least;
                 assert_eq!(all.contains(g).unwrap(), expected, "{word:?} {g:?}");
+                // t g is in the input coset exactly when g fixes the target
+                // and belongs to the allowed signed group.
+                assert_eq!(
+                    all.contains(&then(view.transporter(), g)).unwrap(),
+                    group.contains(g) && image(g, &least) == least
+                );
             }
 
             // A proper subgroup can have a smaller support than the transport.
@@ -253,6 +259,31 @@ fn vertex_maps_act_before_the_chosen_transport() {
 }
 
 #[test]
+fn both_sparse_orders_conjugate_the_input_group_to_the_target_group() {
+    for centre in 0..3 {
+        let edges = [(centre, (centre + 1) % 3), (centre, (centre + 2) % 3)];
+        let graph = Graph::new(vec![0; 3], &edges).unwrap();
+        let fast = canonicalisation::answer::SparseAnswer::solve(&graph);
+        let proof = graph.canonicalise_covered(16).unwrap();
+        for view in [
+            fast.check().unwrap(),
+            proof.check_witnesses(&graph).unwrap(),
+        ] {
+            let t = view.transporter();
+            let target = view.representative();
+            assert_eq!(graph.relabel(t).as_ref(), Ok(target));
+            let arrows = view.transports().unwrap();
+            for p in S3 {
+                let pt = p.map(|v| t[v]);
+                let tp: Vec<_> = t.iter().map(|&v| p[v]).collect();
+                assert_eq!(arrows.contains(&pt).unwrap(), graph.is_automorphism(&p));
+                assert_eq!(arrows.contains(&tp).unwrap(), target.is_automorphism(&p));
+            }
+        }
+    }
+}
+
+#[test]
 fn noncommuting_leg_maps_and_nullary_kernel() {
     let labels = [2, 0, 1];
     let wires = [0, 1, 2].map(|slot| Wire::External {
@@ -294,10 +325,22 @@ fn noncommuting_leg_maps_and_nullary_kernel() {
             let solved = piece.analyse(boundary, 64).unwrap();
             let view = solved.canon();
             assert_eq!(view.representative().word(), minimum);
+            let t = view.transporter();
+            let target = solved.canonical_piece().unwrap();
             let mut reaching = Vec::new();
             for g in &group {
                 let hit = image(g) == minimum;
                 assert_eq!(view.contains_transport(g), hit);
+                let conjugate = t.inverse().then(g).unwrap().then(t).unwrap();
+                assert_eq!(view.stabiliser().contains(g), image(g) == piece.word());
+                assert_eq!(
+                    target.symmetry().contains(&conjugate),
+                    view.stabiliser().contains(g)
+                );
+                assert_eq!(
+                    view.contains_transport(&t.then(g).unwrap()),
+                    target.symmetry().contains(g)
+                );
                 if hit {
                     reaching.push(g);
                 }
