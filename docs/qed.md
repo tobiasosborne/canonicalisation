@@ -172,6 +172,63 @@ each row by $n!/d$ and sums each sign separately in arbitrary-precision
 `Order` values. Divide these totals by $n!$ to recover the two symmetry
 masses exactly. This operation is meaningful for vacuum diagrams too.
 
+## Marking propagators
+
+Use [`QedAnswer`](../src/answer/qed.rs) for the common answer in input
+coordinates. `--one-cycle` selects diagrams by the final number of closed
+fermion cycles. Marking then distinguishes placements **within** a
+diagram. Supply distinct internal edges in the original numbering,
+following the fermion arrows and putting the smaller photon end first.
+The empty set is allowed. Symmetries may interchange marked edges.
+
+```rust
+use canonicalisation::answer::{QedAnswer, check_qed_mark};
+use canonicalisation::qed::{Edge, Graph};
+
+let g = Graph { incoming: vec![], next: vec![1, 2, 3, 0], photon: vec![2, 3, 0, 1] };
+let edges = [Edge::Photon { left: 1, right: 3 }];
+let answer = QedAnswer::solve(&g)?;
+let marked = answer.canon().mark(&edges)?;
+let claim = marked.claim();
+let checked = check_qed_mark(&g, &edges, &claim)?;
+let view = checked.canon();
+assert_eq!(view.stabiliser().order(), 2);
+assert_eq!(checked.multiplicity(), 2);
+assert!(view.contains_transport(&[3, 0, 1, 2]));
+```
+
+All four rotations fix the diagram. Two fix the marked photon, so there
+are $4/2=2$ distinct placements. Compare the graph **and** the least
+sorted edge set. On equal keys, `transporter_to` gives one map between
+inputs. Precede it by any source fixer for all choices. The closed
+circle gives `class().negative == true` here. Relabellings preserve
+that class and always have scalar coefficient `Sign::Positive`.
+No mark forces zero or identifies diagrams by reversing arrows.
+
+`mark` gives producer evidence even on a checked graph.
+`check_qed_mark` binds complete Rust evidence to both inputs after
+rechecking the graph and every marked claim. This check shares the
+producer's rooted traversal. Rust expands symmetries one at a time
+and uses `usize` for orders. Lean independently checks one claim
+using lists of maps. Both commands below take the caller's original
+tables and edges as one quoted argument.
+
+```sh
+(cd lean && lake build canon-qed-check)
+input='|1 2 3 0|2 3 0 1|1 1 3'
+target/release/examples/qed --mark "$input" >target/qed-mark.cert
+lean/.lake/build/bin/canon-qed-check --mark "$input" <target/qed-mark.cert
+```
+
+Use `incoming|next|photon|edges` with spaces between natural numbers.
+Each edge is a triple, `0 from to` or `1 left right`. The claim is
+one line of 13 fields. Start with fields 4–12 of the
+[stream format](#independent-replay). Append the sorted representative
+edge triples, the first minimising vertex map, the retained root
+values from the unmarked orbit, and `multiplicity 1` (positive move
+sign). The negative bit in the graph summary remains the Wick sign.
+See the [proof and hand calculation](proofs/qed-mark.md).
+
 ## How generation scales
 
 Start with the block of fermion flow carrying source zero, or photon zero

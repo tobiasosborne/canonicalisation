@@ -26,7 +26,10 @@ mod sparse;
 mod word;
 
 pub use membership::Transports;
-pub use qed::{QedAnswer, QedCanon, QedGroup, QedMarkError, QedMarked, QedMarkedGraph, check_qed};
+pub use qed::{
+    QedAnswer, QedCanon, QedGroup, QedMarkCheckError, QedMarkClaim, QedMarkError, QedMarked,
+    QedMarkedGraph, check_qed, check_qed_mark,
+};
 pub use sparse::{SparseAnswer, SparseCanon, check_sparse, covered};
 pub use word::{Check, Request, Strategy, Submission, Word, WordAnswer, WordError};
 
@@ -89,6 +92,7 @@ pub enum Subject<'a> {
     Word(Word<'a>),
     Sparse(&'a Graph),
     Qed(&'a crate::qed::Graph),
+    QedMarked(&'a crate::qed::Graph, &'a [crate::qed::Edge]),
 }
 
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]

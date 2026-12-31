@@ -1,5 +1,7 @@
 //! Generate connected QED diagrams. See docs/qed.md for definitions and examples.
-use canonicalisation::qed::{Canonical, Cycles, Filter, Graph, Process, canonicalise};
+use canonicalisation::Sign;
+use canonicalisation::answer::{QedAnswer, check_qed_mark};
+use canonicalisation::qed::{Canonical, Cycles, Edge, Filter, Graph, Process, canonicalise};
 use std::hint::black_box;
 use std::io::{self, Write};
 use std::ops::ControlFlow;
@@ -18,7 +20,14 @@ enum Mode {
 }
 
 fn main() -> Result<(), Box<dyn std::error::Error>> {
-    let mut args = std::env::args().skip(1);
+    let mut args = std::env::args().skip(1).peekable();
+    if args.next_if(|a| a == "--mark").is_some() {
+        let input = args.next().ok_or("expected incoming|next|photon|edges")?;
+        if args.next().is_some() {
+            return Err("expected one marked input".into());
+        }
+        return marked(&input);
+    }
     let mut number = || {
         args.next()
             .ok_or(USAGE)?
@@ -101,7 +110,12 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
                     assert_eq!(answer.class.loops, process.loops);
                     assert_eq!(answer.order, d.order);
                     if mode == Mode::Certify {
-                        if let Err(e) = certify(&mut out, d.graph, &answer) {
+                        if let Err(e) = certify(
+                            &mut out,
+                            &answer,
+                            &[&d.graph.incoming, &d.graph.next, &d.graph.photon],
+                            &[],
+                        ) {
                             return ControlFlow::Break(e);
                         }
                     }
@@ -139,9 +153,13 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
     Ok(())
 }
 
-// One independent replay record per line. A field is a list of naturals,
-// possibly empty. The caller supplies process, cuts and expected count.
-fn certify(out: &mut impl Write, input: &Graph, c: &Canonical) -> io::Result<()> {
+// One record per line. Both modes use the same nine graph answer fields.
+fn certify(
+    out: &mut impl Write,
+    c: &Canonical,
+    prefix: &[&[usize]],
+    suffix: &[&[usize]],
+) -> io::Result<()> {
     let class = &c.class;
     let summary = [
         c.order,
@@ -150,9 +168,6 @@ fn certify(out: &mut impl Write, input: &Graph, c: &Canonical) -> io::Result<()>
         usize::from(class.one_pi),
     ];
     let fields: &[&[usize]] = &[
-        &input.incoming,
-        &input.next,
-        &input.photon,
         &c.graph.incoming,
         &c.graph.next,
         &c.graph.photon,
@@ -163,7 +178,7 @@ fn certify(out: &mut impl Write, input: &Graph, c: &Canonical) -> io::Result<()>
         &class.paths,
         &class.cycles,
     ];
-    for (i, field) in fields.iter().enumerate() {
+    for (i, field) in prefix.iter().chain(fields).chain(suffix).enumerate() {
         if i != 0 {
             write!(out, "|")?;
         }
@@ -175,4 +190,63 @@ fn certify(out: &mut impl Write, input: &Graph, c: &Canonical) -> io::Result<()>
         }
     }
     writeln!(out)
+}
+
+// The checker takes this same *caller-supplied* input independently.
+// Only the answer is written to stdout.
+fn marked(input: &str) -> Result<(), Box<dyn std::error::Error>> {
+    let mut fields = input.split('|');
+    let mut field = || {
+        let s = fields.next().ok_or("expected incoming|next|photon|edges")?;
+        if s.is_empty() {
+            return Ok(Vec::new());
+        }
+        s.split(' ')
+            .map(|w| {
+                if w.bytes().all(|b| b.is_ascii_digit()) {
+                    w.parse::<usize>().map_err(|_| "invalid natural number")
+                } else {
+                    Err("invalid natural number")
+                }
+            })
+            .collect::<Result<Vec<_>, _>>()
+    };
+    let g = Graph {
+        incoming: field()?,
+        next: field()?,
+        photon: field()?,
+    };
+    let triples = field()?;
+    if fields.next().is_some() || triples.len() % 3 != 0 {
+        return Err("expected incoming|next|photon|edges with edge triples".into());
+    }
+    let mut edges = Vec::new();
+    for triple in triples.chunks_exact(3) {
+        edges.push(match *triple {
+            [0, from, to] => Edge::Fermion { from, to },
+            [1, left, right] => Edge::Photon { left, right },
+            _ => return Err("unknown propagator type".into()),
+        });
+    }
+    let claim = QedAnswer::solve(&g)?.canon().mark(&edges)?.claim();
+    check_qed_mark(&g, &edges, &claim)?;
+    let codes: Vec<_> = claim
+        .edges
+        .iter()
+        .flat_map(|&e| match e {
+            Edge::Fermion { from, to } => [0, from, to],
+            Edge::Photon { left, right } => [1, left, right],
+        })
+        .collect();
+    let summary = [
+        claim.multiplicity,
+        usize::from(claim.coefficient == Sign::Positive),
+    ];
+    certify(
+        &mut io::stdout().lock(),
+        &claim.canonical,
+        &[],
+        &[&codes, &claim.image, &claim.roots, &summary],
+    )?;
+    Ok(())
 }
