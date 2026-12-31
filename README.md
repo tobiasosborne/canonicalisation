@@ -72,8 +72,8 @@ The [gluing guide](docs/glued.md) replays your own slots in Lean.
 `make glued-check` does this for all 105 pairings and rejects every
 corrupted claim in its suite. `make flag-check` recovers the same groups
 a second way, from [graph coverage proofs](docs/sparse-coverage.md).
-A claim that drops a boundary symmetry fails both. Rust still solves the
-curvature equations. Lean checks the coordinates it reports.
+Each rejects a certificate that has lost a boundary symmetry. Rust still
+solves the curvature equations. Lean checks the coordinates it reports.
 
 ## From 20! wirings to 42 diagrams
 
@@ -198,7 +198,7 @@ transporter. Run `cargo doc --open --no-deps` for the full API.
 | [`paired::canonicalise`](src/paired.rs) | Cycle normal form and signed transport for two distinguished sides of pairs | [Paired replay](docs/paired.md#check-a-full-answer-in-lean) with `canon-check` verifies the profile, moves, orders and signs |
 | [`answer`](docs/answer.md) | One view of the representative, transports, input stabiliser, sign and evidence for five kinds of input | `canon-answer-check` replays a word answer against the caller's action. The other kinds use their own checkers |
 | [`answer::covered`](docs/sparse-coverage.md) | A graph's canonical form with a proof covering the whole search tree | `canon-sparse-cover-check` verifies global canonicality, every transport and the exact group order. Its `--tensor` mode checks signed contractions with full slot symmetries |
-| [`glued::Gluing`](docs/glued.md) | Full, marked and boundary groups of two glued quartic pieces, with signs and curvature coordinates | `canon-glued-check` rebuilds the diagram from the caller's slots. `canon-flag-check` compares with graph coverage |
+| [`glued::Gluing`](docs/glued.md) | Full, marked and boundary groups of two glued quartic pieces, with signs and curvature coordinates | `canon-glued-check` rebuilds the diagram from the caller's slots. `canon-flag-check` recovers the groups from graph coverage proofs |
 | [`qed`](docs/qed.md) | Directed QED diagrams, marked propagators and diagrams with one electron circle | `canon-qed-check` replays classes, cuts and marked claims. `canon-qed-chords-check` verifies that a list of circles is complete |
 
 [The Lean reference solver](lean/Canon/Solve.lean)
@@ -214,7 +214,8 @@ See the [proof index](docs/proofs/README.md) for all assumptions and
 the corresponding structured mathematical arguments. Coverage proofs can
 be much more expensive than the fast witness search, which remains
 available. We make no general claim about speed. The
-[recorded baseline](docs/measurements/stabilisation.md) states its scope.
+[measurement page](docs/measurements/stabilisation.md) states its scope
+and currently holds a provisional smoke run.
 
 | Command | Purpose |
 |---|---|
