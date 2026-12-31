@@ -30,7 +30,7 @@ def main():
                 if b+c+d <= 6:
                     idx = H, 0, b, c, d, e, f
                     expected[idx] = reference(*idx)
-    lines = sys.stdin.readlines()
+    lines = [line for line in sys.stdin if sum(map(int, line.split()[2:5])) <= 6]
     check_rows(lines, expected)
     row = lines[-1].split()
     row[-1] = str(Fraction(row[-1])+1)

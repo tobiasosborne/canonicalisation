@@ -14,3 +14,4 @@ for H in 2 3 4; do
     nice -n 12 "$work/check" "$H" "$degree" >> "$work/rows"
 done
 nice -n 12 python3 -B checks.py < "$work/rows"
+nice -n 12 python3 -B modular.py "$degree" < "$work/rows"
