@@ -243,7 +243,9 @@ def replay(checker, n, p, lines, error=None):
         [checker, str(n), str(p)], input="".join(lines), capture_output=True, encoding="ascii",
     )
     if error is None:
-        if run.returncode or run.stdout.strip() != f"verified all {len(lines)} rooted circles":
+        expected = (f"verified all {len(lines)} rooted circles" if lines else
+                    "no rooted circles: dimensions admit no diagram")
+        if run.returncode or run.stdout.strip() != expected:
             raise ValueError(f"rooted replay failed: {run.stdout} {run.stderr}")
     elif run.returncode != 1 or error not in run.stderr:
         raise ValueError(f"expected rejection containing {error!r}, got {run.stdout} {run.stderr}")
@@ -267,8 +269,13 @@ def replay_mutations(checker, lines):
     replay(checker, 5, 1, lines + ["|bad|row|\n"], "malformed")
     replay(checker, 5, 3, lines, "invalid or repeated")
     replay(checker, 7, 1, lines, "invalid or repeated")
+    for token in ("0_5", "05"):
+        replay(checker, token, 1, lines, "usage:")
+        replay(checker, 5, 1, [row.replace("5", token, 1), *lines[1:]], "malformed record 1")
     replay(checker, 5, 1, list(reversed(lines)))
-    print("Lean accepted reordered circles and rejected 10 record, list and request mutations")
+    replay(checker, 1, 0, [])  # One unpaired vertex.
+    replay(checker, 1, 2, [])  # More names than positions.
+    print("Lean accepted reordered circles, explained empty dimensions and rejected mutations")
 
 
 def check_direct(exe, checker, p, k):
@@ -314,11 +321,15 @@ def main():
     # Preserve the original invocation on a standalone qed executable.
     direct = args.direct or exe.with_name("qed_chords")
     if args.direct or args.checker or direct.is_file():
+        if not args.checker:
+            print("Skipped Lean chord replay (--checker omitted)", flush=True)
         for p, k in [(1, 0), (2, 0), (1, 2), (2, 2), (3, 1), (3, 2),
                      (4, 0), (4, 1), (4, 2), (2, 3)]:
             check_direct(direct.resolve(), args.checker, p, k)
         if args.full:
             check_direct(direct.resolve(), args.checker, 6, 2)
+    else:
+        print("Skipped direct chord comparison (--direct omitted and no sibling qed_chords)", flush=True)
 
     check_case(exe, 0, 3, 2, (1, 1))
     check_case(exe, 2, 3, 15, (10, 5))

@@ -29,6 +29,10 @@ def marks(producer, checker):
     if claim != expected:
         raise RuntimeError("marked certificate differs from the four-vertex calculation")
 
+    for token in ("0_3", "03"):
+        check(problem.replace("3", token, 1), claim, "expected incoming|next|photon|edges")
+        check(problem, claim.replace(b"3", token.encode(), 1), "malformed marked claim")
+
     def change(reason, **edits):
         fields = claim.rstrip(b"\n").split(b"|")
         for index, value in edits.items():
@@ -135,6 +139,10 @@ def main():
     if replay(*tree) != expected:
         raise RuntimeError("tree certificate differs from the hand calculation")
     check(tree, second + first)
+    for token in ("0_2", "02"):
+        check([token, *tree[1:]], expected, False)
+        check([*tree[:-1], token], expected, False)
+        check(tree, expected.replace(b"2", token.encode(), 1), False, "malformed record 1")
     renumbered = b"1 0|3 2|1 0|0 1|2 3|1 0|1 0|0|1 0 0 0|0 1|1 1|\n"
     check(tree, second + renumbered)
     check(tree, first + renumbered, False)

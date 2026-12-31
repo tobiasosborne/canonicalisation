@@ -1,5 +1,7 @@
 import Canon.QEDChords.Coverage
+import Canon.Tokens
 
+open Canon.Tokens (canonicalNat?)
 open Canon.QEDGraph Canon.QEDBatch Canon.QEDReplay
 
 private def usage := "usage: canon-qed-check PAIRS PHOTONS LOOPS connected|proper all|even|none|one|one-even EXPECTED < records"
@@ -17,10 +19,10 @@ private def arguments (args : List String) : Option (Request × Nat) := do
     | "one" => some (Rule.one false)
     | "one-even" => some (Rule.one true)
     | _ => none
-  return (⟨← f.toNat?, ← p.toNat?, ← l.toNat?, proper, rule⟩, ← count.toNat?)
+  return (⟨← canonicalNat? f, ← canonicalNat? p, ← canonicalNat? l, proper, rule⟩, ← canonicalNat? count)
 
 private def field (s : String) : Option (List Nat) :=
-  if s.isEmpty then some [] else (s.splitOn " ").mapM String.toNat?
+  if s.isEmpty then some [] else (s.splitOn " ").mapM canonicalNat?
 
 private def parse (line : String) : Option Row := do
   let incoming :: next :: photon :: fields ← (line.splitOn "|").mapM field | none

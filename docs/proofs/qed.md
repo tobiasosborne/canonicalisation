@@ -266,7 +266,8 @@ using `insertBij`. In 1PI mode drop the end insertions. Apply the Furry
 cut to the final lengths. The optional single-cycle selector then
 retains a row exactly when its length list has one entry. Thus
 `Census::with_closed_loops(1)` and the stream predicate agree, including
-the two sign counts and the labelled mass of each retained row (R ⟨1⟩2).
+the two sign counts and the labelled mass of each retained row (M ⟨1⟩1,
+with signs and mass as in ⟨1⟩3–4 below).
 
 **⟨1⟩3. Split signs.** For $f<2$ only the parity of the number of cycles
 matters. For $f\ge2$ the factor $(f-1)!f!$ is even. A fixed transposition
@@ -341,6 +342,11 @@ bound gives coverage. Without that bound replay proves only the claimed
 number of distinct qualifying inputs. Choosing an artificially small
 expected count cannot establish exhaustiveness.
 
+For $f=0$, $p>0$, $L>0$ the two single-cycle selectors also check
+the [rooted chord bound](qed-chords.md#f-exhaustiveness-in-the-general-graph-replay).
+By `QEDReplay.accepted_one_complete` the keys are exactly the requested
+classes, including when the parity cut leaves none.
+
 **⟨1⟩4. Supply a bound for unrestricted connected diagrams.** For
 $L>0$, [QEDCoverage](../../lean/Canon/QEDCoverage.lean) proves
 `exhaustive` using the orbit count of [the series proof](qed-counts.md).
@@ -352,8 +358,8 @@ $L>0$, [QEDCoverage](../../lean/Canon/QEDCoverage.lean) proves
 > interchanges the latter two sets. The rank formula follows by counting
 > the edges and using positivity to undo truncated natural subtraction.
 >
-> **⟨2⟩2.** `convert` constructs a connected contraction on finite
-> sets. Decode a target below $n$ as a vertex and one at least $n$
+> **⟨2⟩2.** Construct a connected contraction on finite sets.
+> Decode a target below $n$ as a vertex and one at least $n$
 > as the corresponding leg. The permutation of all fermion arrivals
 > supplies a bijection. Each external photon has a unique incident
 > vertex, furnishing the reverse incidence needed for the matching.
@@ -361,8 +367,8 @@ $L>0$, [QEDCoverage](../../lean/Canon/QEDCoverage.lean) proves
 > all vertices have the same colour. Each leg inherits that colour
 > from its incident vertex. There is only one possible flavour.
 >
-> **⟨2⟩3.** `reflect` turns equality in the quotient of contractions
-> into an isomorphism of the two input graphs. Write the witnessing
+> **⟨2⟩3.** Turn equality in the quotient of contractions into an
+> isomorphism of the two input graphs. Write the witnessing
 > vertex bijection in list order and extend it by fixing all numbers
 > at least $n$. Transport of a target then commutes with decoding.
 > Apply this to the two sorts of outgoing ports and the sources.

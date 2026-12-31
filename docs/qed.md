@@ -327,6 +327,10 @@ use this count. Lowering the expected count cannot hide a missing row.
 A record is one line
 of twelve fields separated by `|`. Each field is a space-separated list of
 decimal natural numbers. Leave a field empty for the empty list.
+Both Lean QED readers require ASCII digits without leading zeros
+except for `0` itself, including in arguments and marked claims.
+For impossible rooted dimensions the chord reader accepts only an
+empty stream and reports that the dimensions admit no diagram.
 
 | Fields | Contents |
 |---|---|
