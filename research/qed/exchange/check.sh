@@ -6,4 +6,10 @@ ELAN_TOOLCHAIN="$(cat ../../../lean/lean-toolchain)"
 export ELAN_TOOLCHAIN
 lean --version
 lean -DwarningAsError=true Exchange.lean
-python3 -B checks.py "$@"
+lean -DwarningAsError=true Simplex.lean
+nice -n 12 python3 -B checks.py "$@"
+work="$(mktemp -d ./.build.XXXXXXXX)"
+trap 'rm -rf -- "$work"' EXIT
+nice -n 12 "${CXX:-g++}" -std=c++17 -O3 -Wall -Wextra -Werror -pedantic \
+    -I../tables simplex.cpp -lgmpxx -lgmp -o "$work/simplex"
+nice -n 12 python3 -B simplex_checks.py "$work/simplex"

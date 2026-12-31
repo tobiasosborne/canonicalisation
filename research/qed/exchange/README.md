@@ -4,15 +4,18 @@ For one bare ABAB contraction in the [series conventions](../series/README.md),
 the calculation here uses only the half-dimensions
 $2-\epsilon,3-\epsilon,4-\epsilon$, independent of photon number.
 Both photon powers for a given half-dimension $2+k-\epsilon$ are between
-1 and $k+1$. The phase of the electron loop is included. Each application
-of an alternating derivative removes a potential increase of the scalar
-dimension after taking a second derivative and adding a photon boundary.
+1 and $k+1$. The phase of the electron loop is included. Each
+pair of alternating derivatives removes one potential increase of the
+scalar dimension after adding a photon boundary.
 This gives a finite coefficient prescription for arbitrary $n\ge2$ under
-the hypotheses below. It does not establish a short recurrence in $n$ or
-the feasibility of computing $n=50$ with this implementation.
+the hypotheses below. A short recurrence in $n$ remains open.
+The [three-coordinate version](simplex.md) integrates the overall scale
+before expanding the mass factors.
 
 Run `bash research/qed/exchange/check.sh` from the repository root.
-Add `--full` for the integrated comparison through twelve photons.
+The quick run checks both Lean files and the three-coordinate
+calculation through sixteen photons. Add `--full` for the slower
+four-coordinate comparison through twelve photons.
 [bare.txt](bare.txt) lists the exact rows. Orders seven and eight are
 predictions from this method. Use `--regenerate` for a fresh comparison
 through the last row, allowing time for exact rational reduction.
@@ -308,7 +311,17 @@ also check the triangle and five-edge census, the symmetry fold,
 a missing order, an altered finite term, an altered sunset and a dropped
 photon boundary. The last mutation leaves both pole comparisons green.
 
-[Exchange.lean](Exchange.lean) imports only Std. The named theorems
+[Exchange.lean](Exchange.lean) and [Simplex.lean](Simplex.lean) import
+only Std. [simplex_checks.py](simplex_checks.py) exercises independent
+moment projections, compares separated and combined photon families,
+and mutates a finite rational term and a finite $\zeta(3)$ term separately.
+The latter mutation adds 1 to the last rank-zero vertex seed at four
+photons. The constant term after angular elimination then multiplies
+the unit crossed integral, with zero rational projection and
+$2\zeta(3)/\epsilon$ residue. The shift in the $\zeta(3)$ multiplier
+is $-32\cdot 6\cdot 3\cdot 2=-1152$ with both poles unchanged.
+
+The named theorems
 establish algebra and the conditional fold. Sector continuation, integration
 by parts, boundary estimates, spin trace and the Python implementation
 are outside those proofs. No resource-exhausted or valuation-failing

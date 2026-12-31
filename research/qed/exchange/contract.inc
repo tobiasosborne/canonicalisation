@@ -37,7 +37,7 @@ void contract(Batch& b,const std::string& mode) {
         int i,j,l,p,q;
         Z a,c;
         if(!(cin>>i>>j>>l>>p>>q>>a>>c) || std::min({i,j,l,p})<0 ||
-           p>q || q>k || i+j+l>4*n+4)
+           p>q || q>k || i>404 || j>404 || l>404 || i+j+l>4*n+4)
             throw runtime_error("bad edge correction");
         if(b.gap!=-1 && q-p!=b.gap) continue;
         auto& v=b.extra[p][q][index(i,j,l)];
