@@ -70,10 +70,17 @@ printing. Peak RSS in KiB comes from a second invocation under GNU time
 with identical input. The byte counts cover dreadnaut stdin and stdout.
 Graph construction, generator validation and exact order arithmetic run
 outside the process timings. Traces is asked for automorphism generators
-with canonical labelling disabled. The comparison covers group generation
+with canonical labelling disabled (`At` and `-c x`). The cached dreadnaut
+uses a clock seed, so the generator list and its length can vary.
+The comparison covers group generation
 for one given closed graph. Coefficient algebra, transport, gluing search
 and certificate replay are outside its scope.
 
 For a comparison that also requests a canonical labelling, pass
 `--dreadnaut` to the [joint harness](stability.md). It uses the same
 timing wrapper for the Rust and Traces processes.
+
+`--validate-only` checks the same outputs without collecting time or RSS.
+The wall deadline still applies. `--command-log FILE` appends subprocess
+command lines and, with `--artifacts`, saves the separate GNU time reports
+alongside the request and response files.
