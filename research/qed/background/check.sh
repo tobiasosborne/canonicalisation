@@ -5,4 +5,4 @@ cd -- "$(dirname -- "${BASH_SOURCE[0]}")"
 export ELAN_TOOLCHAIN="$(cat ../../../lean/lean-toolchain)"
 lean --version
 lean -DwarningAsError=true Background.lean
-python3 -B checks.py
+python3 -B checks.py "$@"

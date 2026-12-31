@@ -117,8 +117,8 @@ def momenta(label,d):
 
 
 def angular4(label,order):
-    """Degree-six cubature on the sphere of self-dual complex structures."""
-    assert order in (0,2,4,6)
+    """Cube-symmetric cubature on the sphere of self-dual complex structures."""
+    assert order in (0,2,4,6,8)
     ks,_ = momenta(label,4)
     axes = [(1,0,0),(0,1,0),(0,0,1)]
     diagonals = [(1,i,j) for i,j in product((-1,1),repeat=2)]
@@ -129,6 +129,14 @@ def angular4(label,order):
                 + Fraction(3,20*3**(order//2))*sum(map(f,diagonals)))
     faces = [(1,i,0) for i in (-1,1)] + [(1,0,i) for i in (-1,1)] + [
         (0,1,i) for i in (-1,1)]
+    if order==8:
+        pyramid = [(2,i,j) for i,j in product((-1,1),repeat=2)]
+        pyramid += [(1,2*i,j) for i,j in product((-1,1),repeat=2)]
+        pyramid += [(1,i,2*j) for i,j in product((-1,1),repeat=2)]
+        return (Fraction(6,105)*sum(map(f,axes))
+                + Fraction(8,210*2**4)*sum(map(f,faces))
+                - Fraction(3,140*3**4)*sum(map(f,diagonals))
+                + Fraction(24,420*6**4)*sum(map(f,pyramid)))
     return (Fraction(10,105)*sum(map(f,axes))
             + Fraction(16,210*2**3)*sum(map(f,faces))
             + Fraction(9,140*3**3)*sum(map(f,diagonals)))

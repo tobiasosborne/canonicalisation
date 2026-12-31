@@ -169,8 +169,7 @@ def radial(order):
                 if value:
                     # w^n s^(n+ell) (k J² k)^ell
                     c = value * factorial(n+ell) / Fraction(factorial(ell))
-                    assert c.denominator == 1
-                    rows.append((n, n+ell+1, ell, int(c)))
+                    rows.append((n, n+ell+1, ell, int(c) if c.denominator==1 else c))
             series = convolution(series, delta, order)
         result.append(rows)
         power = convolution(power, tan, order)
@@ -198,8 +197,8 @@ def unphased(labels, order):
                 coeff *= c
             for (dim, dots), c in spin.items():
                 v = c*coeff
-                assert v.denominator == 1
-                result[n][dim, powers, tuple(sorted(dots+extra))] += int(v)
+                result[n][dim, powers, tuple(sorted(dots+extra))] += (
+                    int(v) if v.denominator==1 else v)
     return [nonzero(r) for r in result]
 
 
@@ -237,12 +236,15 @@ def dressed(labels, order, pairs=((0,1),(2,3))):
     if len(labels) == 2:
         pairs = ()
     tables = unphased(labels, order)
-    result = defaultdict(int)
-    for k, table in enumerate(reversed(tables)):
-        if k and not pairs:
-            break
-        for _ in range(k):
-            table = phase_step(table, pairs)
-        for key, value in table.items():
-            result[key] += Fraction((-1)**(order//2)*value, (-2)**k*factorial(k))
-    return nonzero(result)
+    # Horner form of the phase exponential. Keep its scalar denominator
+    # outside the dictionary to do all derivative steps over integers.
+    if not pairs:
+        return {key:(-1)**(order//2)*v for key,v in tables[-1].items()}
+    top, scalar = tables[0], 1
+    for j in range(order,0,-1):
+        next_top = phase_step(top,pairs)
+        scalar *= -2*j
+        for key,v in tables[order-j+1].items():
+            next_top[key] = next_top.get(key,0) + v*scalar
+        top = nonzero(next_top)
+    return {key:Fraction((-1)**(order//2)*value,scalar) for key,value in top.items()}

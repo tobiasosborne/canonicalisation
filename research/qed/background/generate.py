@@ -3,11 +3,11 @@
 import argparse
 import json
 from collections import defaultdict
-from functools import lru_cache
-from fractions import Fraction
 from pathlib import Path
+from math import lcm
 
 import angular
+import cycles
 from integrand import dressed, edge
 
 
@@ -30,19 +30,23 @@ def half_dot(i,j):
             yield 3+xor,-1
 
 
-@lru_cache(maxsize=3000)
-def expand(dots):
-    """Expansion of a product of twice-dots in positive D powers."""
-    if not dots:
-        return {(0,)*6: 1}
-    out = defaultdict(int)
-    for indices,c in expand(dots[:-1]).items():
-        for i,k in half_dot(*dots[-1]):
-            deg = indices
-            if i>=0:
-                deg = indices[:i]+(indices[i]+1,)+indices[i+1:]
-            out[deg] += k*c
-    return {k:v for k,v in out.items() if v}
+def reduce_dots(grouped, max_dots):
+    """Expand one factor at a time, combining identical remaining products."""
+    pending = [defaultdict(tuple) for _ in range(max_dots+1)]
+    for (den,dots), poly in grouped.items():
+        pending[len(dots)][den,dots] = poly
+    grouped.clear()
+    while len(pending)>1:
+        current = pending.pop()
+        out = pending[-1]
+        for (den,dots), poly in current.items():
+            if poly:
+                rest = dots[:-1]
+                for i,k in half_dot(*dots[-1]):
+                    new = den if i<0 else den[:i]+(den[i]-1,)+den[i+1:]
+                    key = new,rest
+                    out[key] = angular.plus(out[key],angular.scale(poly,k))
+    return {den:v for (den,_),v in pending[0].items() if v}
 
 
 def route(table, labels):
@@ -67,24 +71,23 @@ def route(table, labels):
 
 def project(table, labels, order):
     """Sum before expanding dots. Keep a single common integer denominator."""
+    projection = angular if order<=6 else cycles
     grouped = defaultdict(tuple)
     # At most len(labels)/2 original dots plus one per field insertion.
-    binary = 2**(len(labels)//2+order)
-    for (dim,den,free,marked), coeff in route(table,labels).items():
-        for extra,poly in angular.average(marked, order).items():
+    max_dots = len(labels)//2+order
+    routed = route(table,labels)
+    multiple = lcm(*(c.denominator for c in routed.values())) * 2**max_dots
+    for (dim,den,free,marked), coeff in routed.items():
+        for extra,poly in projection.average(marked, order).items():
             dots = tuple(sorted(extra+free))
-            c = coeff*binary/2**len(dots)
-            if c.denominator != 1:
-                raise ArithmeticError("unexpected dyadic denominator")
+            c, rem = divmod(coeff.numerator*multiple,coeff.denominator*2**len(dots))
+            if rem:
+                raise ArithmeticError("dot count exceeded its bound")
             key = den,dots
-            grouped[key] = angular.plus(grouped[key], (0,)*dim+angular.scale(poly,int(c)))
-    totals = defaultdict(tuple)
-    for (den,dots),poly in grouped.items():
-        if poly:
-            for inc,mult in expand(dots).items():
-                key = tuple(x-y for x,y in zip(den,inc))
-                totals[key] = angular.plus(totals[key], angular.scale(poly,mult))
-    common = angular.scale(angular.denominator(order),binary)
+            grouped[key] = angular.plus(grouped[key], (0,)*dim+angular.scale(poly,c))
+    del routed
+    totals = reduce_dots(grouped,max_dots)
+    common = angular.scale(projection.denominator(order),multiple)
     for powers,num in sorted(totals.items()):
         if num:
             (num,), den = angular.cancel([num],common,order)
