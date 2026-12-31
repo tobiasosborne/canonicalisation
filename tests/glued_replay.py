@@ -368,6 +368,18 @@ def exercise(replay):
     square = samples[4, 5, 6, 7, 0, 1, 2, 3]
     loops = samples[1, 0, 6, 7, 5, 4, 2, 3]
     corruptions(replay, *square)
+    # Composition needs the attachment. Rotate three right slots and carry the
+    # joining to obtain a cyclic identity. Renumber the legs instead and all
+    # three terms are the square, whose claim fails on the rotated joinings.
+    word, terms = (4, 5, 6, 7, 0, 1, 2, 3), []
+    for _ in range(3):
+        source, rows = samples[word]
+        _, a, b = map(int, rows[-1].split())
+        terms.append(Fraction(a, b))
+        if terms[1:]:
+            replay.reject("substitutions", "renumbered legs", source, square[1], typed=True)
+        word = moved(word, at(1, CYCLE))
+    equal((terms, 3 * terms[0]), ([-2, 1, 1], -6), "attached and renumbered cyclic terms")
     odd = (5, 4, 6, 7, 1, 0, 2, 3)
     false_claims(replay, loops, (square, loops, samples[odd], extra(odd, 2)), one, two)
 

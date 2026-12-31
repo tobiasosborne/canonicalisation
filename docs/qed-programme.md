@@ -73,8 +73,8 @@ sector with `--one-cycle`, or with `diagram.cycles.len() == 1` in the
 the entire sector. The [circle enumerator](qed.md#generate-one-electron-circle-directly)
 lists the same skeletons directly. Lean [proves](proofs/qed-chords.md)
 that one third of the two-chord circles alternate and two thirds are
-adjacent, for every number of external photons. These are counts of
-diagrams. No integral has been evaluated.
+adjacent, for every positive number of external photons. These are counts
+of diagrams. No integral has been evaluated.
 
 The proposed calculation uses dimensional regularisation with
 $d=4-2\epsilon$ for internal momenta and four-dimensional external

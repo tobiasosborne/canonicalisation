@@ -67,7 +67,9 @@ the output, including signs, weights and boundary data. For gluing sums,
 [`glue_commutes`](proofs/coefficients.md#composing-before-or-after-reduction)
 proves this when gluing respects the defining equations in each input.
 An efficient implementation still has to exploit that freedom and justify
-the premise for its concrete gluing rule.
+the premise for its concrete gluing rule. For labelled quartic pieces the
+library now [proves the premise](proofs/glued.md#b-composition-before-or-after-reduction).
+Its producer does not yet use it.
 
 Keep three kinds of structure distinct. Invertible relabellings identify
 presentations. [Linear identities](linear.md) can couple several orbits.

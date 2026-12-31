@@ -1,6 +1,6 @@
 //! Bounded individualisation and refinement with a replayable search tree.
 //!
-//! The high-speed labeller has its own convention and need not run here.
+//! The ordinary labeller has its own convention and need not run here.
 //! Discovery order, the current incumbent and the backjump stack stay local
 //! to this producer. The checker sees a final lower bound and a covering
 //! forest of real automorphisms at each split.

@@ -319,8 +319,9 @@ The labels in B matter. For four lines apply the three cyclic orders on
 the right. In mask 1 the coordinates are $-2,1,1$. If we silently
 renumber the legs and reuse the identity joining each time, every term
 would be the square and the sum would be $-6$. Free-boundary reduction
-must carry the attachment. No composition on bare orders or unlabelled
-piece classes is proved. The Rust producer currently solves the closed
+must carry the attachment. The replay test checks the three coordinates
+and that the square's claim fails on both rotated joinings. No composition
+on bare orders or unlabelled piece classes is proved. The Rust producer currently solves the closed
 curvature problem. B proves compatibility, with no speed claim.
 
 `make glued-check` uses [the independent enumeration](../../tests/data/README.md)

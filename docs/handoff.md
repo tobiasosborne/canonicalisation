@@ -2,9 +2,10 @@
 
 **The library stabilisation candidate is assembled on one branch.** It
 starts from `e356138` on `main` and merges all six branches saved under
-`wip/2026-12-29/`, each with its unfinished item completed. Nothing has
-been pushed. The saved branches are untouched and can be deleted once
-`main` contains this work. The sixteen-loop census remains paused.
+`wip/2026-12-29/`, each with its unfinished item completed. It is
+published for review as `stabilisation/library` and is not yet in `main`.
+The saved branches are untouched and can be deleted once `main` contains
+this work. The sixteen-loop census remains paused.
 Analytic QED work proceeds separately under `research/qed/` and is not
 part of this candidate.
 
@@ -15,19 +16,18 @@ part of this candidate.
 | Common answer | One view of the representative, every transport, the input stabiliser, the sign and the evidence, for five kinds of input | [Guide](answer.md), [proof](proofs/common-answer.md) | `make answer-check` |
 | Quartic gluing | The full, marked and boundary groups of a closed diagram from raw slots, five signs and curvature coordinates. Reducing before or after gluing agrees when the attachment keeps its labels | [Guide](glued.md), [proof](proofs/glued.md) | `make glued-check` |
 | Graph coverage | Global canonicality, all automorphisms and the exact order of a coloured graph. A proof with at most $n^2$ generator tables always exists | [Guide](sparse-coverage.md), [proof](proofs/sparse-coverage.md) | `make sparse-check` |
-| Signed tensor coverage, experimental | The same for signed contractions whose factors have full slot symmetries, including forced zeros | [Guide](sparse-coverage.md#signed-tensor-coverage), [proof](proofs/sparse-tensor.md#exact-signed-coverage) | `make sparse-check` |
+| Signed tensor coverage, experimental | On acceptance, the canonical word, the sign or forced zero, the full signed stabiliser and its order, for contractions whose factors have full slot symmetries | [Guide](sparse-coverage.md#signed-tensor-coverage), [proof](proofs/sparse-tensor.md#exact-signed-coverage) | `make sparse-check` |
 | Incidence bridge | The groups of a gluing and its pieces recovered from graph coverage, with the boundary kernel as a normal subgroup | [Proof](proofs/flag-incidence.md) | `make flag-check` |
-| QED diagrams | A selector for one closed electron cycle whose accepted replay list is proved complete, marked propagators with exact multiplicities, a direct list of one-circle diagrams and the two-chord split | [Guide](qed.md), [marks](proofs/qed-mark.md), [circles](proofs/qed-chords.md) | `make qed-check` |
-| Baseline | One command that runs the three existing instruments on matched inputs and keeps every raw sample | [Method](../benches/baseline.md), [results](measurements/stabilisation.md) | `benches/baseline.py` |
+| QED diagrams | A selector for one closed electron cycle. With no electron legs, at least one photon leg and at least one loop, an accepted replay list is proved complete. Marked propagators with exact multiplicities, a direct list of one-circle diagrams and the two-chord split | [Guide](qed.md), [marks](proofs/qed-mark.md), [circles](proofs/qed-chords.md) | `make qed-check` |
+| Measurement driver | One command that runs the three existing instruments on matched inputs and keeps every raw sample. Only a provisional smoke run is recorded so far | [Method](../benches/baseline.md), [smoke run](measurements/stabilisation.md) | `benches/baseline.py` |
 
 **Physics boundary.** The QED work counts and classifies diagrams. With
 one electron circle and two internal photons there are 630 labelled
 diagrams for four external photons and 45,360 for six. One third
-alternate and two thirds are adjacent, for every number of external
-photons. The
-physical Wick sign of a diagram is kept apart from the relabelling
-character, which is always positive. No mark forces a diagram to
-vanish. No amplitude, counterterm or loop integral was computed.
+alternate and two thirds are adjacent, for every positive number of
+external photons. The physical Wick sign of a diagram is kept apart from
+the relabelling character, which is always positive. No mark forces a
+diagram to vanish. No amplitude, counterterm or loop integral was computed.
 
 ### Limits to keep in view
 
@@ -35,19 +35,21 @@ Each page states its own limits. These are the ones most likely to
 mislead a caller.
 
 - **Evidence is recorded in Rust, proved in Lean.** A Lean checker gives
-  its own verdict on a file. It does not upgrade a Rust answer. Sparse
-  coverage, quartic and open answers therefore stay `Produced` in Rust
-  even after Lean accepts them. Only word answers and QED answers have a
-  complete Rust check. The QED one repeats the producer's traversal.
-  The independent test is the Lean replay.
+  its own verdict on a file. It does not upgrade a Rust answer. Quartic
+  and open answers stay `Produced` in Rust even after Lean accepts them.
+  A sparse answer, with or without coverage, reaches checked maps and a
+  lower bound on the order, never `Exact`. Only word answers and QED
+  answers have a complete Rust check. The QED one repeats the producer's
+  traversal. The independent test is the Lean replay.
 - **A fast sparse answer is a witness.** It certifies the displayed
   paths and a lower bound on the group. Use coverage for the whole
   group. Coverage can cost exponentially more.
 - **Composition needs labelled endpoints.** Reducing two pieces and
   then joining them agrees with reducing the whole only when the
-  attachment travels with the pieces. Renumbering the legs silently
-  changes the signs and the curvature coordinates. Nothing is proved for
-  bare orders, unlabelled piece classes or symmetry-factor weights.
+  attachment travels with the pieces. Renumbering the legs without
+  changing the joining can change the signs and the curvature
+  coordinates. Nothing is proved for bare orders, unlabelled piece
+  classes or symmetry-factor weights.
   For the readings that keep the cut, the composed result is tied to
   the reported sign only when the transport leaves the cut in place.
   The producer often moves it. Rust still solves the closed curvature
@@ -65,10 +67,10 @@ mislead a caller.
 - **No theorem covers the Rust code.** Parsing, file handling, native
   execution and every Rust producer are tested, not proved. See the
   [verification boundary](proofs/README.md#scope-of-verification).
-- **Measurements are scoped.** The baseline reports the listed inputs
-  on one machine. It does not record peak memory per method or
-  certificate sizes for word answers. We make no general claim about
-  speed.
+- **There is no baseline yet.** The recorded page is a smoke run of two
+  quartic fixtures with one process sample each, taken while other builds
+  were running. Repeat it on an idle machine before quoting a time. We
+  make no general claim about speed.
 
 ### Next discussion
 
@@ -142,8 +144,9 @@ kernel that the first example cannot detect.
    bound and a complete answer. A resource limit leaves an explicit
    inconclusive result. The [guide](answer.md#read-the-evidence) tabulates
    what each check establishes. The [coverage checker](sparse-coverage.md)
-   now discharges the search assumptions of the [sparse search](sparse.md)
-   on the proofs it accepts.
+   proves minimality and the full group for the proofs it accepts, in the
+   order of its own search tree. The faster [sparse search](sparse.md)
+   remains a witness.
 2. **One reproducible example.** The [glued example](glued.md) agrees
    with the specialised solvers and an independent enumeration of all
    105 pairings. Replay accepts each correct claim and rejects every
@@ -151,11 +154,13 @@ kernel that the first example cannot detect.
    each wrong sign. The answers to the three walkthrough questions are
    in the [proof](proofs/glued.md). It follows
    the [Lamport and Lean proof standard](../CONTRIBUTING.md#mathematical-changes).
-3. **One recorded baseline.** The [measurement page](measurements/stabilisation.md)
-   compares identical outputs across the common answer, the specialised
-   paths and Traces, with raw samples and trust limits. It records
-   producer and checker time. Peak memory per method, certificate size
-   for word answers and search counters are not yet instrumented.
+3. **A baseline is still to be recorded.** The [measurement page](measurements/stabilisation.md)
+   compares matched outputs across the common answer, the specialised
+   paths and Traces, with raw samples and trust limits. It holds a
+   provisional smoke run. The driver records time, peak memory and
+   certificate size for every graph and gluing process, with node counts
+   for Traces and coverage. Word answers have in-process times only. The
+   fast graph search and the word solver expose no node count.
 
 Keep existing entry points and file formats working. In particular, keep
 the fast sparse path available when a caller wants a witness. Measure a
@@ -195,7 +200,7 @@ with the relevant Lean statements and their assumptions.
 | Can I rewrite this tensor, or does it vanish? | [Written tensors](tensor.md), [cosets](coset.md), [paired wirings](paired.md) | The checked routes recover the allowed moves and signs. An odd stabiliser forces zero over the rationals. A surviving sign does not rule out a further linear identity. |
 | Can I build larger diagrams from smaller ones? | [Open networks](open-networks.md), [Wick assembly](wick.md) | Boundary groups retain the internal kernel. Lean checks coverage of marked gluing lists. Rust also restores symmetries across forgotten cuts and checks the resulting multiplicities. |
 | Can I work on a large graph? | [Sparse graphs](sparse.md), [coverage](sparse-coverage.md), [public examples](frontier.md) | The sparse checker certifies the displayed paths, zero witnesses and a subgroup order lower bound. A [coverage proof](proofs/sparse-coverage.md) adds global minimality and the full group, at a cost that can grow exponentially. |
-| Can I reuse an answer? | [Common answer](answer.md), [gluing](glued.md) | Every answer gives all transports and the input stabiliser in one convention. Its evidence says which parts were checked. |
+| Can I reuse an answer? | [Common answer](answer.md), [gluing](glued.md) | Every answer has the same parts. A symmetry acts on the input first, then the transport. The answer names its convention, and its evidence says which parts were checked. |
 | Can I compare sums? | [Phase equations](coefficients.md), [rational quotients](linear.md) | One phase checker serves signed words, curvature modes and twisted centres. The linear checker verifies normal forms and separating assignments for the supplied equations. |
 | Can I decide equivalence of symmetry data? | [Pointed modules](proofs/pointed.md), [fusion](fusion.md), [Fibonacci](fibonacci.md), [crossed examples](proofs/crossed.md) | Fixed labelled actions have gauge witnesses or separating cycles. The non-invertible examples cover specified families and scalar fields. A fusion channel need not be a change of presentation. |
 
@@ -251,12 +256,15 @@ measurements distinguish finding an answer from checking it.
 
 ## Verification
 
-At the baseline, the Rust suite passed 480 tests, including 37 documentation
-tests, on both the default toolchain and Rust 1.85. Eight opt-in tests
-were skipped in each default run. The Lean audit covered 20,861 declarations
-across 266 modules. The fresh kernel replay passed. The full derivative
-replay checked seven hierarchies,
-six commutator queries and fifteen rejection cases.
+The candidate contains 553 Rust tests, including 52 documentation tests.
+A default run skips eight opt-in tests. The Lean audit covers 24,918
+declarations across 338 modules.
+
+At the starting point `e356138` the suite passed 480 tests, including 37
+documentation tests, on both the default toolchain and Rust 1.85, with the
+same eight skipped. The Lean audit covered 20,861 declarations across 266
+modules. The fresh kernel replay passed. The full derivative replay checked
+seven hierarchies, six commutator queries and fifteen rejection cases.
 
 Run the following commands from the repository root.
 
