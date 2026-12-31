@@ -1,4 +1,10 @@
-# A closed mixed-master contribution from the crossed circuit
+# The crossed circuit at arbitrary multiplicity
+
+[The massive banana calculation](banana.md) supplies the remaining
+period. [The table](coefficients.csv) gives the full raw crossed
+$\zeta(3)$ multiplier through 100 photons.
+
+## A closed mixed-master contribution
 
 For a single bare ABAB pairing, put $h_n=[x^{2n}]x\coth x$. At order
 $b^{2n}$, with the full trace and $n\ge2$, write $tT+mM+vN$ in
