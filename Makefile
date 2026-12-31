@@ -83,6 +83,15 @@ sparse-check: build
 	python3 tests/sparse_replay.py "$(CARGO_TARGET_DIR)/debug/canon-sparse" lean/.lake/build/bin/canon-sparse-check
 	python3 tests/sparse_coverage.py "$(CARGO_TARGET_DIR)/debug/canon-sparse-cover" lean/.lake/build/bin/canon-sparse-cover-check
 
+.PHONY: flag-check
+check: flag-check
+flag-check:
+	cargo build --locked --example glued --bin canon-sparse-cover
+	cd lean && lake build canon-flag-check canon-sparse-cover-check
+	python3 tests/flag_replay.py "$(CARGO_TARGET_DIR)/debug/examples/glued" \
+		"$(CARGO_TARGET_DIR)/debug/canon-sparse-cover" lean/.lake/build/bin/canon-flag-check \
+		lean/.lake/build/bin/canon-sparse-cover-check
+
 linear-check: build
 	python3 tests/linear_replay.py "$(CARGO_TARGET_DIR)/debug/canon-linear" lean/.lake/build/bin/canon-linear-check
 	python3 tests/linear_oracle.py "$(CARGO_TARGET_DIR)/debug/canon-linear"

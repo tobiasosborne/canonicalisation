@@ -1,4 +1,5 @@
 import Canon.FlagIncidence.Replay
+import Canon.SparseCoverage.Complete
 
 /-!
 # Reusing a certificate forces the same caller input
@@ -12,6 +13,33 @@ namespace Canon.FlagIncidence
 open QuarticCheck Sparse
 
 variable {n m k f l r : Nat} {w z : Array Nat} {c d e : Coverage.Certificate}
+
+private theorem checkable (D : Diagram k n f) : ∃ c, Coverage.check D.graph c := by
+  obtain ⟨c, budget, ok⟩ := Coverage.has_certificate.mp D.closed
+  exact ⟨c, (Coverage.within.mp (ok budget (Nat.le_refl _))).2⟩
+
+/-- Existence in the mathematical model is independent of a particular
+producer's search budget. -/
+theorem quartic_checkable_iff :
+    (∃ c, checkQuartic n l w c) ↔ l ≤ n ∧ ∃ M : Matching n, mateWord M = w := by
+  constructor
+  · rintro ⟨c, ok⟩
+    obtain ⟨le, M, eq, _⟩ := checkQuartic_iff.mp ok
+    exact ⟨le, M, eq⟩
+  · rintro ⟨le, M, eq⟩
+    obtain ⟨c, ok⟩ := checkable (quartic M l)
+    exact ⟨c, checkQuartic_iff.mpr ⟨le, M, eq, ok⟩⟩
+
+theorem piece_checkable_iff :
+    (∃ c d, checkPiece n w c d) ↔ ∃ D, readPiece n w = some D := by
+  constructor
+  · rintro ⟨c, d, ok⟩
+    obtain ⟨D, read, _⟩ := checkPiece_iff.mp ok
+    exact ⟨D, read⟩
+  · rintro ⟨D, read⟩
+    obtain ⟨c, v⟩ := checkable D
+    obtain ⟨d, u⟩ := checkable D.pin
+    exact ⟨c, d, checkPiece_iff.mpr ⟨D, read, v, u⟩⟩
 
 /-- Every quartic vertex owns a slot, so the slot action is faithful. -/
 theorem piece_faithful {D : Diagram 2 n (4 * n)} (read : readPiece n w = some D)
