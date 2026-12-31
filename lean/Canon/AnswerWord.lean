@@ -106,7 +106,8 @@ theorem check_rejected_iff :
       obtain ⟨hp, w, over⟩ := short.mp run
       exact False.elim (no ⟨hp, w, fun fit => False.elim (over fit)⟩)
 
-/-- A larger budget settles an inconclusive check. It never revises a verdict. -/
+/-- A larger budget never revises a settled verdict. It need not settle an
+inconclusive one. -/
 theorem check_monotone {limit : Nat} (le : budget ≤ limit)
     (settled : check p q (.complete budget) ≠ .inconclusive) :
     check p q (.complete limit) = check p q (.complete budget) := by
@@ -125,7 +126,8 @@ theorem check_monotone {limit : Nat} (le : budget ≤ limit)
     exact check_rejected_iff.mp run ⟨hp, w, fun fit => all (wider fit)⟩
 
 /-- Acceptance at the stronger scope, or exhaustion there, includes the
-weaker scope. The converse fails for every proper subgroup. -/
+weaker scope. The converse can fail. With enough budget the stronger scope
+rejects a witnessed proper subgroup. -/
 theorem check_weaken (run : check p q (.complete budget) ≠ .rejected) :
     check p q .witnesses = .accepted := by
   cases h : check p q (.complete budget) with
