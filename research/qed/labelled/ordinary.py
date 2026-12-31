@@ -32,13 +32,13 @@ def slash(poly,vector):
     return out
 
 
-def direct(word,lines,e,f,d):
+def direct(word,lines,e,f,d,pol):
     total = 0
     axes = [tuple(int(i==j) for i in range(d)) for j in range(d)]
     for choices in product(range(d),repeat=(len(word)-4)//2):
         terms = {0:prod(map(metric,choices))}
         for v,p in zip(word,lines,strict=True):
-            vector = axes[choices[~v]] if v<0 else (e,f)[v%2]
+            vector = axes[choices[~v]] if v<0 else (e,f)[pol[v]]
             left = slash(terms,vector)
             # Multiply by i + slash(p). Odd blades after each site carry i.
             terms = slash(left,p)
@@ -49,7 +49,7 @@ def direct(word,lines,e,f,d):
     return total
 
 
-def check(word,terms,d=6):
+def check(word,terms,pol,d=6):
     e,f = (1,-1),(1,1)  # f is doubled
     # Two distinct null momenta with nonzero dot. The shifts need not be small.
     k,l = (0,0,3,3),(0,0,2,-2)
@@ -77,5 +77,5 @@ def check(word,terms,d=6):
         return val + int(j < 8)
 
     scalar = sum(c*d**n*prod(dot(i,j) for i,j in pairs) for (n,pairs),c in terms.items())
-    if direct(word,lines,e,f,d) != scalar:
+    if direct(word,lines,e,f,d,pol) != scalar:
         raise ArithmeticError(f"ordinary Clifford trace mismatch on {word}, d={d}")

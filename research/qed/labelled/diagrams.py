@@ -1,4 +1,4 @@
-"""Directed labelled circles with forward all-plus external momenta."""
+"""Directed labelled circles with forward helicity momenta."""
 
 from collections import Counter, defaultdict
 from functools import cache
@@ -30,16 +30,25 @@ def channel(word):
     return "ABAB" if chords[0] == chords[2] else "AABB"
 
 
-def orbit(word):
+PLUS = (0,1,0,1)
+MIXED = (0,1,1,0)
+
+
+def orbit(word, pol):
     """Opposite-pair permutations and charge conjugation, then reroot."""
     for s in (1, -1):
         for j in range(4):
-            w = tuple((s*x+j) % 4 if x >= 0 else x for x in word)
+            perm = tuple((s*x+j) % 4 for x in range(4))
+            # The entire frame may exchange E and F. A partial exchange
+            # changes the Gram matrix and hence the tensor projection.
+            if len({pol[x]^pol[perm[x]] for x in range(4)}) != 1:
+                continue
+            w = tuple(perm[x] if x >= 0 else x for x in word)
             yield canonical(w)
             yield canonical(w[::-1])
 
 
-def batches(k):
+def batches(k, pol=PLUS):
     if k not in (0, 1, 2):
         raise ValueError("expected zero, one or two internal photons")
     inventory = Counter(words(4, k))
@@ -48,9 +57,9 @@ def batches(k):
         raise ValueError("incomplete directed inventory")
     groups = defaultdict(list)
     for w in inventory:
-        groups[min(orbit(w))].append(w)
+        groups[min(orbit(w,pol))].append(w)
     for rep, members in groups.items():
-        if set(members) != set(orbit(rep)) or any(channel(w) != channel(rep) for w in members):
+        if set(members) != set(orbit(rep,pol)) or any(channel(w) != channel(rep) for w in members):
             raise ValueError("transport failed")
         yield rep, len(members)
 
@@ -119,8 +128,8 @@ def pfaffian(w):
     return compress(out)
 
 
-def numerator(word, *, project_mass=True):
-    w = tuple(z for i,v in enumerate(word) for z in (v if v < 0 else E+v%2, i))
+def numerator(word, pol=PLUS, *, project_mass=True):
+    w = tuple(z for i,v in enumerate(word) for z in (v if v < 0 else E+pol[v], i))
     out = defaultdict(int)
     for n,c,u in sandwiches(w, project_mass):
         for t,b in pfaffian(u).items():

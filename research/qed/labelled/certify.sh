@@ -15,8 +15,10 @@ for module in Masters Polynomial Indices IBP Mixed Rules Flow Replay Main; do
     leanc -O1 -c "$module.c" -o "$module.o"
 done
 leanc -o verify ./*.o
-for channel in AABB ABAB; do
-    run=(./verify "$dir/z2.json" "$dir/z2.first.json" "$channel")
+for stem in z2 mixed; do
+  for channel in AABB ABAB; do
+    run=(./verify "$dir/$stem.json" "$dir/$stem.first.json" "$channel")
     "${run[@]}" --graph | python3 -B "$here/../ibpcert/scales.py" > scale.json
     "${run[@]}" scale.json
+  done
 done
