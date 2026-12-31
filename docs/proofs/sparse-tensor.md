@@ -421,10 +421,19 @@ theorem alone does not construct signed lifts. The producer requires
 full local actions. The checker uses the caller's actual action and
 checks the needed lifts individually, so its soundness needs no
 full-action hypothesis. Both use the dense action size guard.
+That guard bounds table entries, not replay time. Building the chain
+dominates replay, and the checker has no limit on that step.
 The node limit bounds graph work as in [graph coverage](sparse-coverage.md),
 excluding chain construction and the costs of encoding, decoding and
-file handling. The [replay tests](../../tests/sparse_tensor_coverage.py)
+file handling. The theorems concern the typed term and bundle. The readers
+for both files, native execution and I/O stay [outside
+them](README.md#scope-of-verification).
+
+The [replay tests](../../tests/sparse_tensor_coverage.py)
 enumerate small signed map sets, including the hidden factor permutations,
 and remove a genuine negative identity while preserving a correct graph
 proof. The [Rust tests](../../tests/sparse_tensor.rs) additionally compare
 with compiled groups and bounded signed-state traversal.
+A [third test](../../tests/sparse_tensor_written.py) applies the four rules
+to written factor lists and lists every signed fixer directly, on seeded
+products with names, loops, grades, ordered factors and several types.
