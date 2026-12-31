@@ -7,7 +7,17 @@ namespace Cert
 open Lean.Grind
 attribute [local instance] Ring.intCast
 
-abbrev Table := Std.HashMap Node (Option P)
+/-- Structural order keeps the checker reducible in the kernel.
+The planner may use hashing independently. -/
+def coordinates (i : Node) : List Int := [i.s,i.a,i.b,i.c,i.h,i.u,i.v]
+instance : Ord Node := ⟨compareOn coordinates⟩
+instance : Std.TransOrd Node := inferInstanceAs (Std.TransCmp (compareOn coordinates))
+instance : Std.LawfulEqOrd Node where
+  eq_of_compare {i j} h := by
+    have eq : coordinates i = coordinates j := Std.LawfulEqOrd.eq_of_compare h
+    cases i; cases j; simp [coordinates] at eq; simp [eq]; omega
+
+abbrev Table := Std.TreeMap Node (Option P)
 def read (m : Table) (i : Node) := m[i]?.getD (some [])
 
 def credit (m : Table) (i : Node) (p : P) : Option Table :=
@@ -64,7 +74,7 @@ theorem total_perm {xs ys} (h : List.Perm xs ys) : total d J xs = total d J ys :
 theorem update_value (m : Table) (i : Node) (v : Option P) :
     value d J (m.insert i v) + worth d J i (read m i) = value d J m + worth d J i v := by
   unfold read value
-  rw [total_perm _ _ Std.HashMap.toList_insert_perm, total]
+  rw [total_perm _ _ Std.TreeMap.toList_insert_perm, total]
   cases h : m[i]? with
   | none =>
     have keep : m.toList.filter (fun x => decide ¬(i == x.1) = true) = m.toList := by
@@ -73,7 +83,7 @@ theorem update_value (m : Table) (i : Node) (v : Option P) :
       have ne : i ≠ j := by
         intro e
         subst j
-        rw [Std.HashMap.mem_toList_iff_getElem?_eq_some, h] at hj
+        rw [Std.TreeMap.mem_toList_iff_getElem?_eq_some, h] at hj
         contradiction
       simp [ne]
     rw [keep]
@@ -81,16 +91,16 @@ theorem update_value (m : Table) (i : Node) (v : Option P) :
     grind
   | some w =>
     have same : (m.insert i w).Equiv m := by
-      apply Std.HashMap.Equiv.of_forall_getElem?_eq
+      apply Std.TreeMap.Equiv.of_forall_constGet?_eq
       intro j
-      rw [Std.HashMap.getElem?_insert]
+      rw [Std.TreeMap.getElem?_insert]
       split
       · rename_i e
-        rw [beq_iff_eq] at e
+        have e := Std.LawfulEqOrd.eq_of_compare e
         exact e ▸ h.symm
       · rfl
-    have old := total_perm d J same.toList_perm
-    rw [total_perm _ _ Std.HashMap.toList_insert_perm, total] at old
+    have old := total_perm d J (Std.TreeMap.equiv_iff_toList_perm.mp same)
+    rw [total_perm _ _ Std.TreeMap.toList_insert_perm, total] at old
     simp only [Option.getD]
     grind
 
@@ -166,8 +176,7 @@ theorem run_value (g : P.Generic d) (laws : Laws d J G) (is : List Node)
     · rename_i _ st
       exact (ih ok).trans (step_value g laws i st)
 
-theorem final_value (d : K) (J : Family K) (ok : m.all settled = true) : value d J m = 0 := by
-  rw [← Std.HashMap.all_toList] at ok
+theorem final_value (d : K) (J : Family K) (ok : m.toList.all (fun x => settled x.1 x.2) = true) : value d J m = 0 := by
   unfold value
   generalize m.toList = xs at *
   induction xs with

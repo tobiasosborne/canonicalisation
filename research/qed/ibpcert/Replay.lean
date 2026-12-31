@@ -24,7 +24,7 @@ structure Claim where
 def Claim.terms (c : Claim) : List Term := [(c.t,T), (c.m,M), (c.n,N)]
 
 /-- Large lists reuse a small number of different denominators. -/
-abbrev Quotients := Std.HashMap P P
+abbrev Quotients := Std.TreeMap P P
 
 def prepare (scale : P) (xs : List Term) : Quotients :=
   xs.foldl (fun (q : Quotients) x =>
@@ -45,14 +45,14 @@ def replay (scale : P) (steps : List Node) (xs : List Term) (c : Claim) : Bool :
   if scale.trim.isEmpty || c.count != xs.length then false
   else
     let q := prepare scale (c.terms ++ xs)
-    if !q.all (P.divides scale) then false
+    if !q.toList.all (fun x => P.divides scale x.1 x.2) then false
     else match load q (-1) c.terms ∅ with
       | none => false
       | some init => match load q 1 xs init with
         | none => false
         | some start => match run steps start with
           | none => false
-          | some finish => finish.all settled
+          | some finish => finish.toList.all (fun x => settled x.1 x.2)
 
 variable {K : Type} [Field K] (d : K) (J : Family K)
 
@@ -63,7 +63,7 @@ def summed : List Term → K
 variable {d J} {scale : P} {q : Quotients}
 
 theorem load_value (g : P.Generic d) (sym : Symmetry J)
-    (checked : q.all (P.divides scale) = true) (sign : Int) (xs : List Term) {m m' : Table}
+    (checked : q.toList.all (fun x => P.divides scale x.1 x.2) = true) (sign : Int) (xs : List Term) {m m' : Table}
     (ok : load q sign xs m = some m') :
     value d J m' = value d J m + P.ev d scale * ↑sign * summed d J xs := by
   induction xs generalizing m with
@@ -78,8 +78,8 @@ theorem load_value (g : P.Generic d) (sym : Symmetry J)
     split at ok
     · contradiction
     rename_i t lookup
-    have mem := Std.HashMap.mem_toList_iff_getElem?_eq_some.mpr lookup
-    have exactDiv := List.all_eq_true.mp (Std.HashMap.all_toList.trans checked) _ mem
+    have mem := Std.TreeMap.mem_toList_iff_getElem?_eq_some.mpr lookup
+    have exactDiv := List.all_eq_true.mp checked _ mem
     obtain ⟨nz, div⟩ := P.divides_sound d g exactDiv
     change P.ev d x.den * P.ev d t = P.ev d scale at div
     have weight : P.ev d x.num * P.ev d t =
@@ -122,7 +122,7 @@ theorem replay_sound {G : Gamma K} (g : P.Generic d) (laws : Laws d J G)
   have eq := final_value d J ok
   rw [run_value g laws steps flowOk, load_value g laws.sym checked 1 xs inputOk,
       load_value g laws.sym checked (-1) c.terms cOk] at eq
-  have empty : value d J ∅ = 0 := by rw [value, Std.HashMap.toList_empty, total]
+  have empty : value d J ∅ = 0 := rfl
   rw [empty, Ring.intCast_neg, Ring.intCast_one] at eq
   grind
 
