@@ -162,5 +162,58 @@ theorem checked {x : Input} {r : Claim n} (v : Verified x C r) :
     whole_iff, marked_iff, alternating, exchanging, markedAlternating, markedExchange,
     mixed, unmarked, atCut, true_and, and_assoc, and_left_comm]
 
+/-- The coefficient of the reported representative. Zero means forced
+cancellation. A surviving minus sign keeps its own value. -/
+def coefficient : Sign → Rat
+  | .positive => 1
+  | .negative => -1
+  | .zero => 0
+
+/-- The class of the input is the reported multiple of the representative,
+and no other multiple unless both classes vanish. -/
+theorem reported {N : Matching n} {H : Move n → Prop} {t : Move n} {s : Sign}
+    (h : Signed H t R.bit s) (stab : ∀ a, H a ↔ R.allowed a ∧ Maps a M M)
+    (ok : R.allowed t) (path : Maps t M N) (q : Rat) :
+    (Coefficients.whole R.closed.equations).Equal [⟨M, 1⟩] [⟨N, q⟩] ↔
+      s = .zero ∨ q = coefficient s := by
+  obtain ⟨T⟩ := has_section (Curvature.action n) R.subgroup
+  have zero : R.closed.blocked M ↔ s = .zero := by
+    rw [blocked_iff, h.zero]
+    simp only [stab, and_assoc]
+  have here : s.allows (R.bit t) = true := (h.allows _).mpr
+    ⟨Move.one n, (stab _).mpr ⟨R.subgroup.one, maps_iff.mpr (act_one M)⟩, by
+      rw [show t.mul (Move.one n) = t from Move.ext fun _ => by simp]⟩
+  rw [R.closed.transport T R.subgroup (x := M) (y := N) ⟨ok, maps_iff.mp path⟩ 1 q, zero]
+  change _ ∨ flip (R.bit t) (1 : Rat) * 1 = q ↔ _
+  rw [Rat.mul_one, eq_comm (b := q)]
+  cases s <;> cases b : R.bit t <;> simp_all [Sign.allows, coefficient, Quartic.Compact.flip]
+
+/-- Reduce each piece, join and reduce again. For an accepted claim the result
+is the reported sign times the reported representative, or zero. A marked
+reading needs a transport that returns the cut to its own place. -/
+theorem composed {x : Input} {r : Claim n} (v : Verified x C r)
+    (L : Section (action r.input C) (fun _ => True))
+    (P : Section (action r.input (other C)) (fun _ => True)) (q : Rat) :
+    let reduced (R : Reading C) := (R.pairing r.input).apply
+      (includeSites _ L (restrict _ L (all C)
+        ((Coefficients.whole (R.left r.input).equations).classOf [⟨base r.input C, 1⟩])))
+      (includeSites _ P (restrict _ P (all _)
+        ((Coefficients.whole (R.right r.input).equations).classOf [⟨base r.input (other C), 1⟩])))
+    let is (R : Reading C) (s : Sign) := reduced R =
+      (Coefficients.whole R.closed.equations).classOf [⟨r.rep, q⟩] ↔ s = .zero ∨ q = coefficient s
+    is (alternating C) r.signs.alternating ∧ is (exchanging C) r.signs.exchange ∧
+    (Preserves C r.transport → is (markedAlternating C) r.signs.markedAlternating ∧
+      is (markedExchange C) r.signs.markedExchange ∧ is (mixed C) r.signs.mixed) := by
+  have full (a : Move n) : (whole r.input).Fix a ↔ True ∧ Maps a r.input r.input := by
+    rw [whole_iff, true_and]
+  have cut (a : Move n) : (marked r.input C).Fix a ↔ Preserves C a ∧ Maps a r.input r.input :=
+    marked_iff.trans and_comm
+  dsimp only
+  simp only [original, Presentation.class_eq]
+  exact ⟨reported _ v.signs.alternating full trivial v.path q,
+    reported _ v.signs.exchange full trivial v.path q, fun ok =>
+    ⟨reported _ v.signs.markedAlternating cut ok v.path q,
+      reported _ v.signs.markedExchange cut ok v.path q, reported _ v.signs.mixed cut ok v.path q⟩⟩
+
 end Reading
 end Canon.Glued.Descent

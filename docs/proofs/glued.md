@@ -268,6 +268,15 @@ on the marked output. Both sides' moves are permitted.
 > obstructions are precisely the five reported zeros (`Reading.checked`),
 > by A⟨1⟩5. This reasoning uses signed transport, independently of
 > how many placements or labelled joinings there are.
+>
+> **⟨2⟩3.** In the closed system the unit term on $M$ equals $q$ times
+> the reported representative exactly when the reported sign is zero or
+> $q$ is that sign (`Reading.reported`). A cancelled class is zero, so
+> every $q$ works there. A surviving minus sign gives $q=-1$ only. Here
+> the closed transport must be an allowed move. That is automatic for the
+> two unmarked readings. The marked readings keep $C$ in place, so they
+> need $tC=C$. A transport that moves the cut leads to another object,
+> and the marked signs of A⟨1⟩5 are relative to it.
 
 **⟨1⟩4. Splice the curvature splits.** Keep a split at every active
 vertex of each piece. Splits on the complementary vertices are padding.
@@ -296,7 +305,9 @@ Multiply the two weights and choose the split from its active side.
 **⟨1⟩5. QED.** Apply [`Coefficients.glue_commutes`](coefficients.md#composing-before-or-after-reduction)
 to ⟨1⟩3 and ⟨1⟩4. These are `Reading.commutes` and `Bianchi.commutes`.
 For the original two unit terms `Reading.original` gives the closed
-class by the two round trips and ⟨1⟩2. For curvature use
+class by the two round trips and ⟨1⟩2. With ⟨1⟩3 this is the reported sign
+times the reported representative (`Reading.composed`). The sections used
+here always exist (`has_section`). For curvature use
 `Pairing.respects` on the two input derivations, `Curvature.global_iff`
 to evaluate the resulting equality on any `Curved F`, then A⟨1⟩6.
 This proves `Bianchi.checked` and its representative specialisation
