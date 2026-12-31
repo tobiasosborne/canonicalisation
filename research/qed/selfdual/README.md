@@ -46,6 +46,19 @@ the same CSV by a Riccati recurrence. A truncated prefix, duplicate, reordered
 row, altered sign or noncanonical rational fails. A failed or interrupted run
 certifies nothing. All orders below refer to **formal weak-field coefficients**.
 
+For a labelled evaluation supply dotted spinors in the order of the
+legs. These calls return the factors multiplying
+$e^{2n}m^{4-4n}/\pi^2$ and $a e^{2n}m^{4-4n}/\pi^2$, respectively.
+
+```python
+from coefficients import coefficients
+from helicity import labelled
+
+_, A, B = next(coefficients(2))
+legs = [(1, 0), (0, 1), (1, 1), (1, -1)]
+print(labelled(legs, A), labelled(legs, B))  # -1/40 -5/32
+```
+
 ## Claim and inputs
 
 Let $\mathcal B_j$ be the Bernoulli numbers from $t/(e^t-1)$, with
@@ -388,11 +401,50 @@ indexed by the powers of $X,Y$. Total degree fixes the power of $Z$.
 Each old coefficient contributes to three cells, where equal exponents
 can be merged by addition. At degree $j$ there are at most
 $\binom{j+2}{2}$ cells. Two consecutive layers suffice.
-[helicity.py](helicity.py) thus uses $O(N^3)$ arithmetic operations
+`pairing_sum` in [helicity.py](helicity.py) thus uses $O(N^3)$ arithmetic operations
 and $O(N^2)$ stored numbers. For $N=100$ the last layer has at most
 5,151 cells for a sum over $99!!$ matchings. The formal forward fold is
 proved by `advance_cell`, `merge_cell`, `advance_fold` and `phased_vertex`.
-The last theorem includes the Fourier factor. **QED.**
+The last theorem includes the Fourier factor.
+
+**⟨2⟩4. Reduce to one polynomial.** In $P_s$ substitute
+$X=tr,\ Y=t+r,\ Z=1$. The product over legs factors as $f(t)f(r)$
+for $f(t)=\prod_i(u_i t+v_i)=\sum_{k=0}^{2n} b_k t^k$. Then
+
+$$
+\boxed{\mathcal H=\frac1{n!}\sum_{k=0}^{2n}
+ (-1)^{n+k} k!(2n-k)!\,b_k b_{2n-k}.}
+$$
+
+**⟨3⟩1.** Let $J(t^a r^b)$ be zero off $a+b=2n$, and otherwise
+$(-1)^{n+a}a!b!$. We show $J$ on substituted monomials of original
+degree $2n$ is $n!E$. On $(tr)^i(t+r)^j$ coming from $X^iY^jZ^k$,
+total degree in $t,r$ forces $2i+j=2n$, hence $k=i$ and $j=2l$.
+
+**⟨3⟩2.** Set $P_0(a,b)=a!b!$ and
+$P_{j+1}(a,b)=P_j(a+1,b)-P_j(a,b+1)$.
+Expanding one $t+r$ at a time gives
+$J((tr)^i(t+r)^{2l})=(-1)^l P_{2l}(i,i)$.
+Adding the two shifts of $P_j$ gives $(a+b+j+2)P_j$ by induction
+from $P_0$. Using this sum when differencing the previous step yields
+
+$$
+P_{j+2}=(a-b)P_{j+1}+(j+1)(a+b+j+2)P_j .
+$$
+
+At $a=b=i$ the first term vanishes. Iteration gives
+$P_{2l}(i,i)=(i+l)!\,i!\,(2l)!/l!$. Since $n=i+l$, this proves the
+required moment identity. Apply $J$ to $f(t)f(r)$ to obtain the box.
+The Lean proofs run from `Binary.mixed_sign` through `Binary.diagonal_moment`
+to `Binary.binary_haf` in [Pairing.lean](Pairing.lean).
+
+**⟨3⟩3.** In `binary_sum` update $b_k\leftarrow v b_k+u b_{k-1}$
+from high to low, so both old inputs are available. Adjacent weights
+in the boxed sum have ratio $-(k+1)/(2n-k)$. Each weight is integral
+because at least one of $k,2n-k$ is $\ge n$. Thus `labelled` uses
+$O(N^2)$ arithmetic and $O(N)$ numbers, just 101 polynomial entries
+at $N=100$. The cubic calculation in ⟨2⟩3 remains an independent check.
+**QED.**
 
 ### ⟨1⟩7. Check the boundary of the answer
 
@@ -421,7 +473,10 @@ polarised matrix determinants. It changes all reference spinors and tries
 each Ward replacement. The six-leg case tests the otherwise invisible
 Fourier sign. It also checks the moment algorithm against direct pairing
 through ten legs, and at 100 legs with 50 copies each of $(1,0),(0,1)$
-where only the $50!$ cross-matchings survive.
+where only the $50!$ cross-matchings survive. A second hundred-leg test
+uses $\tilde\lambda_i=(1,i)$ for $1\le i\le100$, compares the two
+polynomial calculations and checks an $\mathrm{SL}(2)$ shear and the
+quadratic scaling in one leg.
 
 **⟨2⟩2. Exclude a different sector.** At two loops a photon can connect
 two one-loop vertices. Cutting the photon disconnects the graph and

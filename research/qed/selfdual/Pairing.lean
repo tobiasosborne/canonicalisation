@@ -355,12 +355,137 @@ theorem phased_vertex (n : Nat) (xs : List Spinor) (hl : xs.length = 2*n) (c : R
   rw [compressed_slots n xs hl, advance_fold, cell, Rat.one_mul, h]
   grind
 
+/-! Faster diagonal contraction. Substitute X=t·s, Y=t+s, Z=1 in P.
+    The two factors of each transformed leg now depend on separate variables. -/
+namespace Binary
+
+abbrev Form := Nat → Nat → Rat
+
+def diagonal (n a b : Nat) : Rat :=
+  if a+b = 2*n then (-1 : Rat)^(n+a)*factorial a*factorial b else 0
+
+/-- Apply the bivariate functional F to t^a s^b (t+s)^j. -/
+def mixed (F : Form) (a b : Nat) : Nat → Rat
+  | 0 => F a b
+  | j+1 => mixed F (a+1) b j + mixed F a (b+1) j
+
+def alt (a b : Nat) : Nat → Rat
+  | 0 => factorial a * factorial b
+  | j+1 => alt (a+1) b j - alt a (b+1) j
+
+theorem mixed_sign (n a b j : Nat) :
+    mixed (diagonal n) a b j =
+      if a+b+j = 2*n then (-1 : Rat)^(n+a+j)*alt a b j else 0 := by
+  induction j generalizing a b with
+  | zero =>
+    simp only [mixed, diagonal, alt, Nat.add_zero, Rat.mul_assoc]
+  | succ j ih =>
+    rw [mixed, ih, ih, alt, show a+1+b+j = a+b+(j+1) by omega,
+      show a+(b+1)+j = a+b+(j+1) by omega, show n+(a+1)+j = n+a+(j+1) by omega]
+    split
+    · rw [show n+a+(j+1) = n+a+j+1 by omega, Rat.pow_succ]
+      grind
+    · rw [Rat.add_zero]
+
+theorem alt_sum (a b j : Nat) :
+    alt (a+1) b j + alt a (b+1) j = (a+b+j+2 : Rat)*alt a b j := by
+  induction j generalizing a b with
+  | zero => simp only [alt, factorial]; grind
+  | succ j ih =>
+    have h := ih (a+1) b
+    have g := ih a (b+1)
+    simp only [alt]
+    grind
+
+theorem alt_step (a b j : Nat) :
+    alt a b (j+2) = ((a : Rat)-b)*alt a b (j+1) +
+      (j+1 : Rat)*(a+b+j+2 : Rat)*alt a b j := by
+  induction j generalizing a b with
+  | zero => simp only [alt, factorial]; grind
+  | succ j ih =>
+    rw [alt, ih (a+1) b, ih a (b+1)]
+    have h := alt_sum a b (j+1)
+    rw [alt.eq_2 a b (j+1), alt.eq_2 a b j]
+    rw [alt.eq_2 a b j] at h
+    grind
+
+theorem alt_even (i l : Nat) :
+    (-1 : Rat)^l * alt i i (2*l) = factorial (i+l) * factorial i * gauss (2*l) := by
+  induction l with
+  | zero => simp [alt, gauss, Rat.mul_one, Rat.one_mul]
+  | succ l ih =>
+    rw [show 2*(l+1) = 2*l+2 by omega, alt_step, Rat.pow_succ, gauss,
+      show i+(l+1) = i+l+1 by omega, factorial.eq_2 (i+l)]
+    grind
+
+theorem sign_even (i l : Nat) :
+    (-1 : Rat)^(i+l+i+2*l) = (-1 : Rat)^l := by
+  induction i generalizing l with
+  | zero =>
+    induction l with
+    | zero => rfl
+    | succ l ih =>
+      rw [show 0+(l+1)+0+2*(l+1) = 0+l+0+2*l+1+1+1 by omega]
+      simp only [Rat.pow_succ, ih]
+      grind
+  | succ i ih =>
+    rw [show i+1+l+(i+1)+2*l = i+l+i+2*l+1+1 by omega, Rat.pow_succ, Rat.pow_succ, ih]
+    grind
+
+theorem diagonal_moment (n i j k : Nat) (hd : i+j+k = 2*n) :
+    mixed (diagonal n) i i j = factorial n * moment i j k := by
+  rw [mixed_sign, moment]
+  by_cases h : i = k
+  · subst k
+    let l := j/2
+    have hj : j = 2*l := by unfold l; omega
+    have hn : n = i+l := by omega
+    rw [ite_eq_left (by omega), ite_eq_left rfl, hn, hj, sign_even, alt_even, Rat.mul_assoc]
+  · rw [ite_eq_right (by omega), ite_eq_right h, Rat.mul_zero]
+
+/-- Multiply by (u t + v)(u s + v) before applying the functional F. -/
+def step (x : Spinor) (F : Form) (a b : Nat) : Rat :=
+  x.1*(x.1*F (a+1) (b+1) + x.2*F (a+1) b) +
+  x.2*(x.1*F a (b+1) + x.2*F a b)
+
+theorem mixed_step (x : Spinor) (F : Form) (a b j : Nat) :
+    mixed (step x F) a b j = x.1^2 * mixed F (a+1) (b+1) j +
+      x.1*x.2 * mixed F a b (j+1) + x.2^2 * mixed F a b j := by
+  induction j generalizing a b with
+  | zero => simp only [mixed, step]; grind
+  | succ j ih =>
+    rw [mixed, ih, ih, mixed.eq_2 F a b (j+1), mixed.eq_2 F (a+1) (b+1) j,
+      mixed.eq_2 F a b j]
+    grind
+
+def product (n : Nat) : List Spinor → Form
+  | [] => diagonal n
+  | x::xs => step x (product n xs)
+
+theorem product_correct (n : Nat) (xs : List Spinor) (i j k : Nat)
+    (hd : i+j+k+xs.length = 2*n) :
+    mixed (product n xs) i i j = factorial n * evaluate xs i j k := by
+  induction xs generalizing i j k with
+  | nil => exact diagonal_moment n i j k (by simpa using hd)
+  | cons x xs ih =>
+    rw [List.length_cons] at hd
+    rw [product, mixed_step, evaluate, act, ih (i+1) j k (by omega),
+      ih i (j+1) k (by omega), ih i j (k+1) (by omega)]
+    grind
+
+theorem binary_haf (n : Nat) (xs : List Spinor) (h : xs.length = 2*n) :
+    product n xs 0 0 = factorial n * haf weight n xs := by
+  rw [← compact_correct n xs h]
+  exact product_correct n xs 0 0 0 (by omega)
+
+end Binary
 end SelfDual
 
 open SelfDual in
 def main : IO Unit := do
   let xs : List Spinor := [(1,0), (0,1), (1,1), (1,-1)]
   unless slots weight 2 xs == 48 && haf weight 2 xs == 6 &&
+      Binary.product 2 xs 0 0 == 12 &&
       (xs.foldl (fun p s => advance s p) (cell 1 0 0 0)) moment == 6 do
     throw <| IO.userError "inconsistent four-photon extraction"
-  IO.println "Four labelled photons: 48 from slots, 6 from both pairing evaluators."
+  IO.println "Four labelled photons: 48 from slots, 6 from all pairing evaluators."
