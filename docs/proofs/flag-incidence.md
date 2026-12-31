@@ -335,7 +335,10 @@ exports DIMACS, calls `canon-sparse-cover` and checks coverage against
 the caller's raw words. It closes the submitted permutations, compares
 all 105 eight-slot pairings at cuts 0, 1 and 2 with the
 [exhaustive oracle](../../tests/quartic_reference.py), and checks the
-[first four reference fixtures](../../benches/glued_reference.md).
+[first four reference fixtures](../../benches/glued_reference.md). For the
+same words and cuts it replays the separate glued claim with
+[canon-glued-check](../../lean/GluedMain.lean) and compares all orders,
+kernels and boundary images.
 [Small Lean examples](../../lean/Canon/FlagIncidence/Examples.lean)
 include a loop with two legs, a rank-changing map and a corrupted order.
 The [frame example](../../lean/Canon/FlagIncidence/FrameExamples.lean)
@@ -351,5 +354,6 @@ gives marked order 8 and exchanging sides gives full order 16.
 The replay also rejects altered tables and tree records, substitutions
 of isomorphic words, and a valid proof for a different assignment of
 leg colours. Another substitution gives exact arithmetic $12/4=3$ in
-place of the correct $12/2=6$. The mismatched proof fails before any
-quotient is printed.
+place of the correct $12/2=6$. Removing the loop flip from both proofs
+of a piece and halving both orders keeps the correct quotient $2/1$.
+These proofs fail before any quotient is printed.
