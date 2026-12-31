@@ -37,14 +37,6 @@ for n in "$@"; do
     esac
     claim=../masters/z$n.first.json
     digest=../masters/z$n.first.sha256
-    if [[ $n == 4 && ! -e $claim ]]; then
-        # The eight-photon claim landed on the research branch after this fork.
-        revision=b8a78bc377b23635b1f72e20f002d86170b2383b
-        claim=build/z4.first.json
-        digest=build/z4.first.sha256
-        git show "$revision:research/qed/masters/z4.first.json" > "$claim"
-        git show "$revision:research/qed/masters/z4.first.sha256" > "$digest"
-    fi
     (cd ../background && sha256sum --check -) < "$digest"
     for key in AABB ABAB; do
         echo "Replaying z$n $key"
