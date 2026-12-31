@@ -305,8 +305,8 @@ A bad claim can be inconclusive if the budget is too small to refute it.
 **Is this move one of the transports?** Call `transports()` once and
 `contains(&g)` as often as needed. Each query strips $t$ and sifts the rest
 through a stabiliser chain. Open and QED answers have `contains_transport`.
-`false` rules out a transport only if the order is exact. With a lower bound it
-means "not in the displayed set".
+`false` rules out a transport only if the displayed group is complete. With a
+lower bound it means "not in the displayed set".
 
 **Are two inputs equivalent?** Solve both under the same moves and convention,
 and compare representatives. If $x\cdot t=c$ and $y\cdot u=c$, then $tu^{-1}$

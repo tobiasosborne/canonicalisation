@@ -52,8 +52,8 @@ subgroup.
   $gt^{-1}\in P_x$, and iff $t^{-1}g\in P_c$. Hence the set of transports is
   $P_xt=tP_c$, and it has $|P_x|$ elements.
 - **A2** Under W, every element of $\langle U\rangle t$ is a transport, there
-  are exactly $k$ of them, and $k\le|P_x|$ with equality iff
-  $\langle U\rangle=P_x$.
+  are exactly $k$ of them, and $k\le|P_x|$ for finite $P_x$, with equality
+  iff $\langle U\rangle=P_x$.
 - **A3** Under C, $s$ lists exactly the signs of all transports. It is zero
   iff $P_x$ contains an odd element. Under W alone, $s$ describes the signs
   in $\langle U\rangle t$, and $s=0$ already proves that both signs reach $c$.
@@ -75,7 +75,7 @@ subgroup.
 
 **The order of the factors matters.** Elements of $P_x$ act on the input, so
 they stand to the left of $t$. The product $tk$ is a transport for
-$k\in P_c$, not for $k\in P_x$. The guide runs a three-position example in
+$k\in P_c$ and need not be one for $k\in P_x$. The guide runs a three-position example in
 which $kt$ reaches the minimum and $tk$ does not.
 
 **⟨1⟩2. A2.** For $u\in\langle U\rangle$ we have $ut\in P$ and
@@ -122,8 +122,8 @@ forms $r=gt^{-1}$, rejects $r$ if it moves a point outside the support of
 $U$, and sifts what is left through one stabiliser chain of
 $\langle U\rangle$.
 
-**Assume** a valid chain for $\langle U\rangle$ on points where $K$ acts
-faithfully (`Chain.Valid`).
+**Assume** a valid chain for $\langle U\rangle$ (`Chain.Valid`). For B4 also
+assume that the images of all points determine an element of $K$.
 
 **Prove**
 
@@ -438,8 +438,8 @@ of $P$ is a hypothesis. For word answers from the general search,
 
 **⟨1⟩2. One input, two algorithms.** Let $(c_1,t_1,U_1)$ and $(c_2,t_2,U_2)$
 be complete for two different orders. The images can differ. Both fixer
-lists generate $P_x$ on the *same input*, so $\langle U_1\rangle=\langle U_2\rangle$,
-and $t_1^{-1}t_2$ takes $c_1$ to $c_2$. Compare the subgroups by sifting each
+lists generate $P_x$ on the *same input*, so $\langle U_1\rangle=\langle U_2\rangle$
+(`Coset.Exact`), and $t_1^{-1}t_2$ takes $c_1$ to $c_2$. Compare the subgroups by sifting each
 $u\in U_2$ in the first answer, as $u t_1\in\langle U_1\rangle t_1$, and
 compare orders. **Never compare $c_1$ with $c_2$.** The test
 [flag_bridge.rs](../../tests/flag_bridge.rs) does this for `Sparse`,
