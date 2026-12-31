@@ -94,6 +94,11 @@ counts the cuts of each graph. For closed graphs, `signed_sum` gives the signed
 number of labelled gluings. A class can survive with its cut marked and still
 vanish as a graph, because an odd symmetry exchanges the sides.
 
+For quartic vertices, [one gluing read three ways](glued.md) replays the
+full, marked and boundary groups of a closed diagram from the caller's
+slots. A [second checker](proofs/flag-incidence.md) recovers the same
+groups from graph coverage proofs.
+
 ## What is proved, checked and tested
 
 **Proved in Lean**, for every input to the [theorems](proofs/open.md#lean-statements).

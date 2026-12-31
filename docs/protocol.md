@@ -59,6 +59,11 @@ opposite K generator[0] ... generator[K-1]
   it positively and the mandatory `opposite` path reaches it negatively.
   A path of length zero is allowed.
 
+The [common answer](answer.md#exchange-a-claim-as-text) has its own text
+form, `answer-v1`. It carries the representative, one transport, the
+stabiliser generators and the order. `canon-answer-check` replays it
+against the caller's action file.
+
 ## Worked example
 
 [negative.action](../examples/negative.action) describes a single

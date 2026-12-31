@@ -13,6 +13,8 @@ tensors. There are no free slots, derivatives, orientation tensors or
 dimension-specific identities. Each input flag belongs to exactly one
 pair. Dummy names play no role. An ordered quartet denotes $R_{abcd}$.
 
+To cut one diagram into two pieces and reuse its symmetries for scalar,
+signed and curvature readings, see [one gluing, three readings](glued.md).
 For exact coefficients without building a basis, see [quartic
 counts](quartic-counts.md). For an independent check of every graph,
 symmetry order, block dimension and completeness of the atlas, see the

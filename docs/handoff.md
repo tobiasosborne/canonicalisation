@@ -1,40 +1,77 @@
-# Handoff · 29 December 2026
+# Handoff · 31 December 2026
 
-**Paused at the user's request on 29 December 2026.** All workers stopped.
-The last integrated code checkpoint on `main` is `0f8cc02`. It includes
-the common result, the glued-quartic calculation, sparse coverage and
-flag checkers, the signed-word checker, and the rooted QED circle theorem
-and independent chord oracle. The sixteen-loop census remains paused.
+**The library stabilisation candidate is assembled on one branch.** It
+starts from `e356138` on `main` and merges all six branches saved under
+`wip/2026-12-29/`, each with its unfinished item completed. Nothing has
+been pushed. The saved branches are untouched and can be deleted once
+`main` contains this work. The sixteen-loop census remains paused.
+Analytic QED work proceeds separately under `research/qed/` and is not
+part of this candidate.
 
-### Where to resume
+### What this pass added
 
-The following branches on `origin` preserve unfinished work. Inspect them
-individually before integrating. The last column identifies the first
-unfinished item or known failure.
+| Area | What a caller gets | Where to read | Replayed by |
+|---|---|---|---|
+| Common answer | One view of the representative, every transport, the input stabiliser, the sign and the evidence, for five kinds of input | [Guide](answer.md), [proof](proofs/common-answer.md) | `make answer-check` |
+| Quartic gluing | The full, marked and boundary groups of a closed diagram from raw slots, five signs and curvature coordinates. Reducing before or after gluing agrees when the attachment keeps its labels | [Guide](glued.md), [proof](proofs/glued.md) | `make glued-check` |
+| Graph coverage | Global canonicality, all automorphisms and the exact order of a coloured graph. A proof with at most $n^2$ generator tables always exists | [Guide](sparse-coverage.md), [proof](proofs/sparse-coverage.md) | `make sparse-check` |
+| Signed tensor coverage | The same for signed contractions whose factors have full slot symmetries, including forced zeros | [Proof](proofs/sparse-tensor.md#exact-signed-coverage) | `make sparse-check` |
+| Incidence bridge | The groups of a gluing and its pieces recovered from graph coverage, with the boundary kernel as a normal subgroup | [Proof](proofs/flag-incidence.md) | `make flag-check` |
+| QED diagrams | A selector for one closed electron cycle, marked propagators with exact multiplicities, a direct list of one-circle diagrams and the two-chord split | [Guide](qed.md), [marks](proofs/qed-mark.md), [circles](proofs/qed-chords.md) | `make qed-check` |
+| Baseline | One command that runs the three existing instruments on matched inputs and keeps every raw sample | [Method](../benches/baseline.md), [results](measurements/stabilisation.md) | `benches/baseline.py` |
 
-| Branch under `wip/2026-12-29/` | Saved tip | Resume here |
-|---|---|---|
-| `answer` | `9c19695` | Additional transport tests passed locally. The guide, structured proof and catalogue links remain open. |
-| `glued` | `2f5e678` | Rebuild the executable and parser theorem together. Finish the curvature composition proof, mutation checks and documentation. |
-| `sparse` | `f527a2d` | Check the new fixtures and Makefile integration. The draft links refer to unwritten proof pages. The tensor extension is pending. |
-| `incidence` | `793c1e0` | Resolve the `prefixFrame` cast in `FlagIncidence/Glued.lean`. The bridge is outside the umbrella imports. |
-| `qed-adapter` | `6fae374` | The single-cycle selector (`86569bf`) and Rust adapter (`5849c2a`) have focused checks. The Lean multiplicity proof has two elaboration errors. |
-| `qed-chords` | `2469509` | The matching encoder is outside the umbrella imports. Finish its inverse, coverage count, two-chord split and replay tests. |
+**Physics boundary.** The QED work counts and classifies diagrams. With
+one electron circle and two internal photons there are 630 labelled
+diagrams for four external photons and 45,360 for six. One third
+alternate and two thirds are adjacent, for every number of external
+photons. The
+physical Wick sign of a diagram is kept apart from the relabelling
+character, which is always positive. No mark forces a diagram to
+vanish. No amplitude, counterterm or loop integral was computed.
 
-**Physics boundary.** The [independent oracle](../tests/qed_chord_oracle.py)
-matched all 630 four-photon and 45,360 six-photon three-loop words in the
-one-electron-loop sector. On `main` the even-cycle filter alone still
-admits two-cycle substitutions. The sector selector is on the adapter
-branch. No amplitude, counterterm or loop integral was computed.
+### Limits to keep in view
 
-**Checks before the stop.** During integration, `make deep-check` and
-`make replay` passed. The packaged Rust snapshot passed 507 tests on
-1.85 with eight ignored. The subsequent signed-answer replay passed
-92 independent group cases and 22 claim and scope checks. The Lean
-audit then covered 23,407 declarations across 309 modules. These runs
-span successive checkpoints. Repeat the full verification on a fixed
-revision before release. The final measurements and the end-to-end
-glued example replay remain open.
+Each page states its own limits. These are the ones most likely to
+mislead a caller.
+
+- **Evidence is recorded in Rust, proved in Lean.** A Lean checker gives
+  its own verdict on a file. It does not upgrade a Rust answer. Sparse
+  coverage, quartic and open answers therefore stay `Produced` in Rust
+  even after Lean accepts them. Only word answers and QED answers have a
+  complete Rust check. The QED one repeats the producer's traversal.
+  The independent test is the Lean replay.
+- **A fast sparse answer is a witness.** It certifies the displayed
+  paths and a lower bound on the group. Use coverage for the whole
+  group. Coverage can cost exponentially more.
+- **Composition needs labelled endpoints.** Reducing two pieces and
+  then joining them agrees with reducing the whole only when the
+  attachment travels with the pieces. Renumbering the legs silently
+  changes the curvature coordinates. Nothing is proved for bare orders
+  or unlabelled piece classes. Rust still solves the closed curvature
+  problem. No open-piece optimiser exists.
+- **Signed coverage has a restricted input.** Every factor needs its
+  full slot action. Replay uses a dense stabiliser chain with a size
+  guard. There is no existence theorem for signed proofs.
+- **A surviving sign is not a non-zero value.** Zero is certified by an
+  odd symmetry. A further linear relation or a fusion rule can still
+  remove a term that passes.
+- **No theorem covers the Rust code.** Parsing, file handling, native
+  execution and every Rust producer are tested, not proved. See the
+  [verification boundary](proofs/README.md#scope-of-verification).
+- **Measurements are scoped.** The baseline reports the listed inputs
+  on one machine. It does not record peak memory per method or
+  certificate sizes for word answers. We make no general claim about
+  speed.
+
+### Next discussion
+
+1. Should Rust record an accepted Lean replay, so that `Exact` can be
+   reached for coverage, quartic and open answers?
+2. Which reading of the glued example should the first open-piece
+   reduction target, now that composition is proved for labelled
+   attachments?
+3. Is signed coverage worth scaling past the dense guard before the
+   QED calculation needs it?
 
 **The goal is a [compiler for mathematical physics](vision.md).** We want
 the cost of a calculation to follow the amount of genuinely distinct
@@ -49,9 +86,8 @@ The [five research programmes](vision.md#five-research-programmes) explain
 what we want these phases to contribute. The compiler and amplitude
 calculation are future work.
 
-The baseline for this pass is `786c241` on `main`. The
-[original project](../archive/README.md) is unchanged. The active build
-uses Rust 1.85 or later and [Lean 4.37.1](../lean/lean-toolchain).
+The [original project](../archive/README.md) is unchanged. The active
+build uses Rust 1.85 or later and [Lean 4.37.1](../lean/lean-toolchain).
 
 ## Phase 1. Stabilise the library
 
@@ -95,17 +131,21 @@ kernel that the first example cannot detect.
 
 1. **One public result.** A caller can distinguish a witness, a lower
    bound and a complete answer. A resource limit leaves an explicit
-   inconclusive result. In particular, keep the [sparse search](sparse.md)
-   coverage assumptions visible until a checker discharges them.
-2. **One reproducible example.** The glued example agrees with the
-   specialised solvers and a small independent enumeration. Replay
-   accepts the correct result and rejects a corrupted witness. Follow
+   inconclusive result. The [guide](answer.md#read-the-evidence) tabulates
+   what each check establishes. The [coverage checker](sparse-coverage.md)
+   now discharges the search assumptions of the [sparse search](sparse.md)
+   on the proofs it accepts.
+2. **One reproducible example.** The [glued example](glued.md) agrees
+   with the specialised solvers and an independent enumeration of all
+   105 pairings. Replay accepts each correct claim and rejects 114
+   corrupted ones. The answers to the three walkthrough questions are
+   in the [proof](proofs/glued.md). It follows
    the [Lamport and Lean proof standard](../CONTRIBUTING.md#mathematical-changes).
-3. **One recorded baseline.** Repeat the [verification commands](#verification)
-   on the candidate revision. Compare identical outputs against the
-   specialised paths. Record work avoided, producer time, certificate
-   size, peak memory and checker time. Identify the strongest applicable
-   external baseline and report any gaps in coverage or performance.
+3. **One recorded baseline.** The [measurement page](measurements/stabilisation.md)
+   compares identical outputs across the common answer, the specialised
+   paths and Traces, with raw samples and trust limits. It records
+   producer and checker time. Peak memory per method, certificate size
+   for word answers and search counters are not yet instrumented.
 
 Keep existing entry points and file formats working. In particular, keep
 the fast sparse path available when a caller wants a witness. Measure a
@@ -144,7 +184,8 @@ with the relevant Lean statements and their assumptions.
 |---|---|---|
 | Can I rewrite this tensor, or does it vanish? | [Written tensors](tensor.md), [cosets](coset.md), [paired wirings](paired.md) | The checked routes recover the allowed moves and signs. An odd stabiliser forces zero over the rationals. A surviving sign does not rule out a further linear identity. |
 | Can I build larger diagrams from smaller ones? | [Open networks](open-networks.md), [Wick assembly](wick.md) | Boundary groups retain the internal kernel. Lean checks coverage of marked gluing lists. Rust also restores symmetries across forgotten cuts and checks the resulting multiplicities. |
-| Can I work on a large graph? | [Sparse graphs](sparse.md), [public examples](frontier.md) | The sparse checker certifies the displayed paths, zero witnesses and a subgroup order lower bound. Global minimality and full group generation still depend on search hypotheses. |
+| Can I work on a large graph? | [Sparse graphs](sparse.md), [coverage](sparse-coverage.md), [public examples](frontier.md) | The sparse checker certifies the displayed paths, zero witnesses and a subgroup order lower bound. A [coverage proof](proofs/sparse-coverage.md) adds global minimality and the full group, at a cost that can grow exponentially. |
+| Can I reuse an answer? | [Common answer](answer.md), [gluing](glued.md) | Every answer gives all transports and the input stabiliser in one convention. Its evidence says which parts were checked. |
 | Can I compare sums? | [Phase equations](coefficients.md), [rational quotients](linear.md) | One phase checker serves signed words, curvature modes and twisted centres. The linear checker verifies normal forms and separating assignments for the supplied equations. |
 | Can I decide equivalence of symmetry data? | [Pointed modules](proofs/pointed.md), [fusion](fusion.md), [Fibonacci](fibonacci.md), [crossed examples](proofs/crossed.md) | Fixed labelled actions have gauge witnesses or separating cycles. The non-invertible examples cover specified families and scalar fields. A fusion channel need not be a change of presentation. |
 
@@ -176,6 +217,9 @@ which cuts and fermion cycles are kept. Four-loop annihilation gives
 10,584 one-particle-irreducible diagrams before the Furry filter.
 Five-loop connected Bhabha scattering gives 1,162,266. The large-order
 series and the individually replayed catalogues are different computations.
+For one electron circle the [direct enumerator](qed.md#generate-one-electron-circle-directly)
+and an [independent oracle](../tests/qed_chord_oracle.py) agree on all
+630 and 45,360 diagrams with two internal photons.
 
 **Primitive massless quartics.** The [direct census](primitive-census.md)
 reached 82,698,184 completed primitive graphs at fifteen loops. The

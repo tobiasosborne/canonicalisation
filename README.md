@@ -18,15 +18,18 @@ and reduces systems of identities. It keeps the maps and symmetry groups
 needed for later calculations. Lean independently checks the results
 listed in the [proof index](docs/proofs/README.md).
 
-**In this release candidate** a [common result](src/answer.rs) connects
-signed words, open networks, sparse graphs and quartic contractions.
-Try [two glued vertices](#one-diagram-three-readings) to see why the result
-keeps every symmetry, even when a coefficient vanishes.
+**In this release candidate** a [common result](docs/answer.md) connects
+signed words, open networks, sparse graphs, quartic contractions and
+directed QED diagrams. It keeps the representative, every transport, the
+input symmetries and the sign. It also records which of these have been
+checked. Try [two glued vertices](#one-diagram-three-readings) to see why
+the result keeps every symmetry, even when a coefficient vanishes.
 Next comes [three-loop photon scattering in massive QED](docs/qed-programme.md).
 We seek a closed-form generating function for any even number of photons.
 Our [QED tools](docs/qed.md) currently work at the diagram level.
 
 [Run the example](#three-wires-two-answers) · [Rust API](src/lib.rs) ·
+[Reusing an answer](docs/answer.md) · [Gluing](docs/glued.md) ·
 [Networks](docs/networks.md) · [Paired wirings](docs/paired.md) · [Groups](docs/groups.md) ·
 [Proof index](docs/proofs/README.md) · [File formats](docs/protocol.md) ·
 [Algorithm roadmap](docs/plan.md) · [Handoff and verification status](docs/handoff.md)
@@ -64,6 +67,13 @@ Run `make quartic-check` to compare with the specialised reducer and an
 eight slots. The [integration test](tests/flag_bridge.rs) also checks
 the maps in two graph orders. An answer records the evidence available
 for each claim. Producing a certificate and checking it are separate steps.
+
+The [gluing guide](docs/glued.md) replays your own slots in Lean.
+`make glued-check` does this for all 105 pairings and rejects 114 corrupted
+claims. `make flag-check` recovers the same groups a second way, from
+[graph coverage proofs](docs/sparse-coverage.md). A lost boundary symmetry
+fails both. Rust still solves the curvature equations. Lean checks the
+coordinates it reports.
 
 ## From 20! wirings to 42 diagrams
 
@@ -186,6 +196,10 @@ transporter. Run `cargo doc --open --no-deps` for the full API.
 | [`analysis::analyse`](src/analysis.rs) | The same result plus the group and input stabiliser | The orbit certificate covers the word result |
 | [`coset::certify`](src/coset.rs) | Least word, sign, transport and stabiliser by branch and bound within a node budget | [Compact replay](docs/coset.md) with `canon-check` verifies the result, including the stabiliser |
 | [`paired::canonicalise`](src/paired.rs) | Cycle normal form and signed transport for two distinguished sides of pairs | [Paired replay](docs/paired.md#check-a-full-answer-in-lean) with `canon-check` verifies the profile, moves, orders and signs |
+| [`answer`](docs/answer.md) | One view of the representative, transports, input stabiliser, sign and evidence for five kinds of input | `canon-answer-check` replays a word answer against the caller's action. The other kinds use their own checkers |
+| [`answer::covered`](docs/sparse-coverage.md) | A graph's canonical form with a proof covering the whole search tree | `canon-sparse-cover-check` verifies global canonicality, every transport and the exact group order. Its `--tensor` mode checks signed contractions with full slot symmetries |
+| [`glued::Gluing`](docs/glued.md) | Full, marked and boundary groups of two glued quartic pieces, with signs and curvature coordinates | `canon-glued-check` rebuilds the diagram from the caller's slots. `canon-flag-check` compares with graph coverage |
+| [`qed`](docs/qed.md) | Directed QED diagrams, marked propagators and diagrams with one electron circle | `canon-qed-check` replays classes, cuts and marked claims. `canon-qed-chords-check` verifies that a list of circles is complete |
 
 [The Lean reference solver](lean/Canon/Solve.lean)
 has proofs of success, invalid input and exhaustion. [The independent
@@ -197,7 +211,10 @@ The proofs concern typed Lean values. Rust's implementation, text parsing
 and native code generation have separate testing boundaries. The checker
 can validate a particular Rust result without trusting how Rust found it.
 See the [proof index](docs/proofs/README.md) for all assumptions and
-the corresponding structured mathematical arguments.
+the corresponding structured mathematical arguments. Coverage proofs can
+be much more expensive than the fast witness search, which remains
+available. We make no general claim about speed. The
+[recorded baseline](docs/measurements/stabilisation.md) states its scope.
 
 | Command | Purpose |
 |---|---|

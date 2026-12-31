@@ -67,9 +67,14 @@ This second test checks how the method scales with photon number.
 Two internal photon lines join four points on the electron loop. Their
 endpoints can alternate or occur in adjacent pairs. Use the background
 field to sum external insertions on these two skeletons. At small $N$,
-check the expansion against explicit labelled diagrams. Select
-`diagram.cycles.len() == 1` in the [Rust stream](../src/qed.rs).
-The CLI option `--quenched` would discard the entire sector.
+check the expansion against explicit labelled diagrams. Select the
+sector with `--one-cycle`, or with `diagram.cycles.len() == 1` in the
+[Rust stream](../src/qed.rs). The CLI option `--quenched` would discard
+the entire sector. The [circle enumerator](qed.md#generate-one-electron-circle-directly)
+lists the same skeletons directly. Lean [proves](proofs/qed-chords.md)
+that one third of the two-chord circles alternate and two thirds are
+adjacent, for every number of external photons. These are counts of
+diagrams. No integral has been evaluated.
 
 The proposed calculation uses dimensional regularisation with
 $d=4-2\epsilon$ for internal momenta and four-dimensional external
