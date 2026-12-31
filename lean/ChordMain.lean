@@ -16,13 +16,16 @@ def main (args : List String) : IO UInt32 := do
     let some [n, p] := args.mapM String.toNat? | throw (IO.userError usage)
     let stream ← IO.getStdin
     let mut seen : Seen := ∅
+    -- Keep error reporting independent of the set consumed by step.
+    let mut line := 0
     repeat
       let record ← stream.getLine
       if record.isEmpty then break
+      line := line + 1
       let some row := parse record.trimAsciiEnd.toString
-        | throw (IO.userError s!"malformed record {seen.size+1}")
+        | throw (IO.userError s!"malformed record {line}")
       let some next := step (test n p) seen row
-        | throw (IO.userError s!"invalid or repeated circle at record {seen.size+1}")
+        | throw (IO.userError s!"invalid or repeated circle at record {line}")
       seen := next
     let expected := (Canon.QEDCounts.photons n p).toNat
     unless seen.size = expected do
