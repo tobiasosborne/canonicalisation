@@ -183,13 +183,13 @@ def total {β : Type} (l : List β) (f : β → R) : R :=
   | [] => 0
   | a::as => f a + total as f
 
-private theorem total_append {β : Type} (l t : List β) (f : β → R) :
+theorem total_append {β : Type} (l t : List β) (f : β → R) :
     total (l ++ t) f = total l f + total t f := by
   induction l with
   | nil => simp [total]; grind
   | cons b bs ih => simp only [List.cons_append, total, ih]; grind
 
-private theorem total_flat {β γ : Type} (l : List β) (f : β → List γ) (g : γ → R) :
+theorem total_flat {β γ : Type} (l : List β) (f : β → List γ) (g : γ → R) :
     total (l.flatMap f) g = total l (fun x => total (f x) g) := by
   induction l with
   | nil => rfl
