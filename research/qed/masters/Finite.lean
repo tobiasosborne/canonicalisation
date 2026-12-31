@@ -1,5 +1,5 @@
 import Std
-/-! An integer cross-multiplication check for the four saved Laurent claims.
+/-! An integer cross-multiplication check for the six saved Laurent claims.
 A Jet stores all five coefficients modulo e^5, low order first. -/
 set_option autoImplicit false
 namespace FinitePart

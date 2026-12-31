@@ -3,7 +3,7 @@
 The two skeletons share one exact reduction over ℚ(d) to three scalar
 masters. For the one-electron-loop 1PI self-dual calculation, this is
 the step between scalarisation and the application of external factors.
-The [four- and six-photon results](#blind-four--and-six-photon-calculations)
+The [four-, six- and eight-photon results](#the-first-three-orders)
 are followed by the [reduction proof](#reduction-theorem), the
 [master audit](#analytic-values-and-source-audit) and the
 [replay derivation](#how-to-reproduce-the-independent-replay).
@@ -54,13 +54,15 @@ The expansion of N/T uses [Schröder and Vuorinen, Eq. (6.13)](https://arxiv.org
 In the output L means $\log 2$, a4 and a5 mean
 $\operatorname{Li}_{4,5}(1/2)$ and zeta3 and zeta5 denote zeta values.
 
-## Blind four- and six-photon calculations
+## The first three orders
 
 The unweighted inputs from the background calculation include the spin
 trace with $\operatorname{tr}1=4$. The input digests are recorded in
-[z2.first.sha256](z2.first.sha256) and [z3.first.sha256](z3.first.sha256).
-The saved results [z2.first.json](z2.first.json) and
-[z3.first.json](z3.first.json) contain the full rational master
+[z2.first.sha256](z2.first.sha256), [z3.first.sha256](z3.first.sha256)
+and [z4.first.sha256](z4.first.sha256).
+The saved results [z2.first.json](z2.first.json),
+[z3.first.json](z3.first.json) and [z4.first.json](z4.first.json)
+contain the full rational master
 coefficients as well as these results after division by
 $\Gamma(1+\epsilon)^3$. All cubic poles vanish.
 
@@ -70,6 +72,8 @@ $\Gamma(1+\epsilon)^3$. All cubic poles vanish.
 | $b^4$ ABAB | 3,637 | 717 | $-32/5$ | $176/15$ | $1885163/1620 - 38257\zeta(3)/40$ |
 | $b^6$ AABB | 5,181 | 2,615 | $-1664/21$ | $-70688/315$ | $-4169804/1575 + 2048\zeta(3)$ |
 | $b^6$ ABAB | 17,193 | 3,100 | $256/21$ | $256/45$ | $65203087/12600 - 1451399\zeta(3)/336$ |
+| $b^8$ AABB | 15,880 | 7,971 | $2432/5$ | $2848288/1575$ | $-77279984/11025 + 8192\zeta(3)$ |
+| $b^8$ ABAB | 58,678 | 10,270 | $-256/5$ | $-122624/1575$ | $1225060117961/67737600 - 61651673\zeta(3)/4096$ |
 
 Here $b=eB/m^2$ and $z=4b^2$ on the self-dual slice. The conversion
 from $b^{2n}$ to $z^n$ contributes $4^{-n}$, independently of the
@@ -78,12 +82,12 @@ reducible graphs nor extra electron loops enter the calculation.
 
 Run the focused checks from any directory via the path to `check.sh`.
 The default run needs the repo's pinned Lean 4.37.1 and Python only.
-Optionally pass either or both original input paths for a digest check,
+Optionally pass any of the original input paths for a digest check,
 byte-for-byte comparison and independent replay. The large input files
 are kept with the background calculation. From this folder, run
 
 ```sh
-bash check.sh /path/to/z2.json /path/to/z3.json
+bash check.sh ../background/z{2,3,4}.json
 ```
 
 [replay.py](replay.py) is an independent finite-part check. It imports
@@ -507,13 +511,14 @@ Both this and the adjacent example
 $\bar X(1,1)=-2/(3e^3)-11/(3e^2)-14/e-139/3+8\zeta(3)/3+O(e)$
 are executable checks.
 
-**⟨1⟩5. Count the necessary orders.** For the four saved sums the
+**⟨1⟩5. Count the necessary orders.** For the six saved sums the
 coefficient of M is regular and those of T,N have at most simple poles.
 Consequently $e^4\bar I$ is regular. It equals the sum of the three
 coefficients multiplied by e, times $(1,M/T,N/T)$, divided by
 $(e-1)^3$. To degree four this needs M/T through degree three,
 N/T through degree four and no $B_4$ value. For the crossed rows
-the leading coefficients of N are $-597/(640e)$ and $5245/(5376e)$
+the leading coefficients of N are $-597/(640e)$, $5245/(5376e)$ and
+$-57949/(65536e)$
 respectively. Expanding one order less would miss a finite term.
 
 ⟨2⟩1. [Finite.lean](Finite.lean) checks precisely these bounds,
@@ -525,9 +530,8 @@ which requires its coefficient through degree five. Horner substitution
 implements $d=4-2e$. The triangular convolution has nonzero diagonal,
 so successive cancellation proves `cancel` and `check_unique`.
 
-⟨2⟩2. [finite.py](finite.py) generates four closed `by decide`
-theorems, `bare_AABB_2`, `bare_ABAB_2`, `bare_AABB_3` and
-`bare_ABAB_3`, from the integers in the saved JSON. The kernel checks
+⟨2⟩2. [finite.py](finite.py) generates six closed theorems from the
+integers in the saved JSON, one per skeleton and order. The kernel checks
 them in `check.sh`. This formal step starts at the saved rational
 coefficients with the master numbers above. JSON translation and
 deriving the rational coefficients from the original terms are

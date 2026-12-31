@@ -8,7 +8,7 @@ export PYTHONDONTWRITEBYTECODE=1 PYTHONOPTIMIZE=0
 python3 oracle.py
 lean -DwarningAsError=true Masters.lean
 python3 finite.py | lean -DwarningAsError=true --stdin
-echo 'Lean IBP, replay and four saved Laurent claims passed'
+echo 'Lean IBP, replay and six saved Laurent claims passed'
 
 # Optionally replay the large, externally supplied original inputs.
 for file in "$@"; do
@@ -17,6 +17,7 @@ for file in "$@"; do
     case "${hash%% *}" in
         "$(cut -d' ' -f1 z2.first.sha256)") claim=z2.first.json ;;
         "$(cut -d' ' -f1 z3.first.sha256)") claim=z3.first.json ;;
+        "$(cut -d' ' -f1 z4.first.sha256)") claim=z4.first.json ;;
         *) echo "Unknown input digest for $file" >&2; exit 1 ;;
     esac
     python3 evaluate.py "$file" | diff -u "$claim" -
