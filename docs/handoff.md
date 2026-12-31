@@ -15,9 +15,9 @@ part of this candidate.
 | Common answer | One view of the representative, every transport, the input stabiliser, the sign and the evidence, for five kinds of input | [Guide](answer.md), [proof](proofs/common-answer.md) | `make answer-check` |
 | Quartic gluing | The full, marked and boundary groups of a closed diagram from raw slots, five signs and curvature coordinates. Reducing before or after gluing agrees when the attachment keeps its labels | [Guide](glued.md), [proof](proofs/glued.md) | `make glued-check` |
 | Graph coverage | Global canonicality, all automorphisms and the exact order of a coloured graph. A proof with at most $n^2$ generator tables always exists | [Guide](sparse-coverage.md), [proof](proofs/sparse-coverage.md) | `make sparse-check` |
-| Signed tensor coverage | The same for signed contractions whose factors have full slot symmetries, including forced zeros | [Proof](proofs/sparse-tensor.md#exact-signed-coverage) | `make sparse-check` |
+| Signed tensor coverage, experimental | The same for signed contractions whose factors have full slot symmetries, including forced zeros | [Guide](sparse-coverage.md#signed-tensor-coverage), [proof](proofs/sparse-tensor.md#exact-signed-coverage) | `make sparse-check` |
 | Incidence bridge | The groups of a gluing and its pieces recovered from graph coverage, with the boundary kernel as a normal subgroup | [Proof](proofs/flag-incidence.md) | `make flag-check` |
-| QED diagrams | A selector for one closed electron cycle, marked propagators with exact multiplicities, a direct list of one-circle diagrams and the two-chord split | [Guide](qed.md), [marks](proofs/qed-mark.md), [circles](proofs/qed-chords.md) | `make qed-check` |
+| QED diagrams | A selector for one closed electron cycle whose accepted replay list is proved complete, marked propagators with exact multiplicities, a direct list of one-circle diagrams and the two-chord split | [Guide](qed.md), [marks](proofs/qed-mark.md), [circles](proofs/qed-chords.md) | `make qed-check` |
 | Baseline | One command that runs the three existing instruments on matched inputs and keeps every raw sample | [Method](../benches/baseline.md), [results](measurements/stabilisation.md) | `benches/baseline.py` |
 
 **Physics boundary.** The QED work counts and classifies diagrams. With
@@ -46,12 +46,19 @@ mislead a caller.
 - **Composition needs labelled endpoints.** Reducing two pieces and
   then joining them agrees with reducing the whole only when the
   attachment travels with the pieces. Renumbering the legs silently
-  changes the curvature coordinates. Nothing is proved for bare orders
-  or unlabelled piece classes. Rust still solves the closed curvature
+  changes the signs and the curvature coordinates. Nothing is proved for
+  bare orders, unlabelled piece classes or symmetry-factor weights.
+  For the readings that keep the cut, the composed result is tied to
+  the reported sign only when the transport leaves the cut in place.
+  The producer often moves it. Rust still solves the closed curvature
   problem. No open-piece optimiser exists.
-- **Signed coverage has a restricted input.** Every factor needs its
-  full slot action. Replay uses a dense stabiliser chain with a size
-  guard. There is no existence theorem for signed proofs.
+- **Signed coverage is experimental.** Every factor needs its full slot
+  action. Replay builds a dense stabiliser chain. A size guard bounds
+  its tables but nothing bounds its time. Thirty cubic factors took
+  about two minutes. There is no existence theorem for signed proofs,
+  no common evidence view and no recorded measurement.
+- **Claim text is not canonical.** Several readers accept leading zeros
+  and repeated generator rows. Compare claims after parsing.
 - **A surviving sign is not a non-zero value.** Zero is certified by an
   odd symmetry. A further linear relation or a fusion rule can still
   remove a term that passes.
@@ -70,8 +77,10 @@ mislead a caller.
 2. Which reading of the glued example should the first open-piece
    reduction target, now that composition is proved for labelled
    attachments?
-3. Is signed coverage worth scaling past the dense guard before the
-   QED calculation needs it?
+3. Is signed coverage worth a work limit and a direct membership test
+   before the QED calculation needs it?
+4. Should the gluing producer choose transports that keep the cut, so
+   that the composition theorem covers every cut reading it reports?
 
 **The goal is a [compiler for mathematical physics](vision.md).** We want
 the cost of a calculation to follow the amount of genuinely distinct

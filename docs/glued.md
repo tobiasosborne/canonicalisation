@@ -83,8 +83,11 @@ make glued-check
 ```
 
 The test replays all 105 labelled two-vertex matchings and additional
-cuts, compares the results with other solvers and tries corrupted proofs.
-It includes empty boundaries and a change of free-leg ranks.
+cuts and tries corrupted proofs. For two vertices it compares with an
+[independent enumeration](../tests/data/README.md). For larger diagrams
+the comparison is the ordinary solver, which shares its canonical form
+and basis code with this example. It includes empty boundaries and a
+change of free-leg ranks.
 
 ## Reading the claim file
 
@@ -99,6 +102,13 @@ on each side. Lean shifts the right block by the left slot count and
 fixes the opposite slots. Finally `basis` counts the triples, including
 zero coordinates. A mask must fit in $n$ bits and fractions must be
 reduced. Extra tokens fail replay.
+
+The checker is stricter than the mathematics in two places. The basis
+masks must be independent modulo two, so some valid rational bases are
+refused. Each piece must list generators of its boundary kernel among
+its rows. A kernel that appears only as a product of listed rows is
+refused. Numbers may carry leading zeros, so two different files can
+state the same claim.
 
 ## From Rust
 
@@ -116,4 +126,9 @@ It covers complete joinings of identical quartets, with rational algebraic
 curvature in stable dimension. A failure to produce or replay a certificate
 gives no mathematical verdict. The [proof](proofs/glued.md) states the
 order on representatives, what Lean checks, and why reducing a piece
-first is valid when the boundary labels travel with it.
+first is valid when the boundary labels travel with it. Identifying
+the composed result with the reported sign of a cut reading also needs
+a transport that keeps the cut in place. The producer does not always
+choose one. The
+[incidence proof](proofs/flag-incidence.md) shows that each boundary
+kernel is a normal subgroup and identifies the quotient.

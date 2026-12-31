@@ -402,6 +402,9 @@ but **not** the allowed group.
 - **Sparse checks give a lower bound.** Only the Lean replay of a `Coverage`
   shows that a graph is canonical and that no symmetry is missing. The ordinary
   sparse solver has no such replay and no node budget.
+- **Signed tensor coverage has no common view.** [`TensorCoverage`](sparse-coverage.md#signed-tensor-coverage)
+  returns producer claims without an `Evidence` record. Its Lean replay is the
+  only check.
 - **`mark` creates a fresh `Produced` answer**, even on a checked diagram.
   Checking the diagram does not check the mark. Use `check_qed_mark` with
   the caller's graph and edges, or [replay the claim in Lean](qed.md#marking-propagators).

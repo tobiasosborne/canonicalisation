@@ -58,9 +58,10 @@ pub struct Graph {
 pub struct Labelling {
     /// The canonical number of each input vertex.
     pub image: Vec<usize>,
-    /// Generators of the full automorphism group on the input vertices.
+    /// Generators reported for the full automorphism group on the input vertices.
     pub generators: Vec<Vec<usize>>,
-    /// Exact order of that group.
+    /// The order reported for that group. A witness check confirms the
+    /// generated subgroup. Only a coverage replay shows nothing is missing.
     pub order: Order,
 }
 

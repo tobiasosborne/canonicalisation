@@ -511,8 +511,9 @@ impl SparseCanonical<'_> {
     pub fn labelling(&self) -> &Labelling {
         &self.labelling
     }
-    /// Exact order of the signed stabiliser. A pure sign flip, when present
-    /// in the declared slot action, doubles the graph group order.
+    /// The solver's order for the signed stabiliser. A pure sign flip, when
+    /// present in the declared slot action, doubles the graph group order.
+    /// Witness replay confirms a subgroup of this order, a lower bound.
     pub fn stabiliser_order(&self) -> &Order {
         &self.stabiliser
     }

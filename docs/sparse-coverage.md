@@ -169,6 +169,10 @@ coverage production and replay separately.
 
 ## Signed tensor coverage
 
+**This mode is experimental.** Its acceptance theorem is proved and an
+independent review found no unsound case. Its replay is slow and has no
+work limit. Thirty cubic factors took about two minutes.
+
 For full-slot contractions, use the same commands with `--tensor` and
 the **original written** `tensor-v1` file. No separate graph input is
 needed. The [signed proof](proofs/sparse-tensor.md#exact-signed-coverage)

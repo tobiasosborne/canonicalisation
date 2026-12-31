@@ -6,12 +6,15 @@ use canonicalisation::{Sign, glued::Gluing};
 use std::error::Error;
 use std::str::SplitAsciiWhitespace;
 
-fn number(tokens: &mut SplitAsciiWhitespace<'_>) -> Result<usize, Box<dyn Error>> {
-    let token = tokens.next().ok_or("missing integer")?;
-    if !token.bytes().all(|b| b.is_ascii_digit()) {
+fn decimal(token: &str) -> Result<usize, Box<dyn Error>> {
+    if token.is_empty() || !token.bytes().all(|b| b.is_ascii_digit()) {
         return Err("expected unsigned decimal integer".into());
     }
     Ok(token.parse()?)
+}
+
+fn number(tokens: &mut SplitAsciiWhitespace<'_>) -> Result<usize, Box<dyn Error>> {
+    decimal(tokens.next().ok_or("missing integer")?)
 }
 
 fn expect(tokens: &mut SplitAsciiWhitespace<'_>, label: &str) -> Result<(), Box<dyn Error>> {
@@ -57,9 +60,9 @@ fn from_slots(text: &str) -> Result<Gluing, Box<dyn Error>> {
 fn from_word(cut: &str, word: &[String]) -> Result<Gluing, Box<dyn Error>> {
     let mates = word
         .iter()
-        .map(|s| s.parse())
+        .map(|s| decimal(s))
         .collect::<Result<Vec<_>, _>>()?;
-    Ok(Gluing::cut(&mates, cut.parse()?)?)
+    Ok(Gluing::cut(&mates, decimal(cut)?)?)
 }
 
 fn signed(sign: Sign) -> &'static str {
@@ -74,6 +77,10 @@ fn main() -> Result<(), Box<dyn Error>> {
     let args: Vec<_> = std::env::args().skip(1).collect();
     if let [command, input, proof] = &args[..] {
         if command == "certify" {
+            let source = std::fs::canonicalize(input)?;
+            if std::fs::canonicalize(proof).is_ok_and(|target| target == source) {
+                return Err("the claim would overwrite the input".into());
+            }
             let gluing = from_slots(&std::fs::read_to_string(input)?)?;
             let mut claim = Vec::new();
             gluing.analyse()?.write_certificate(&mut claim)?;
