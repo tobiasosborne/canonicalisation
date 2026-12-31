@@ -113,7 +113,12 @@ class Replay(unittest.TestCase):
         phased = [-8*(-1)**n*b for n, _, b in coefficients(5)]
         self.assertEqual(phased, published)
         self.assertNotEqual(phased[1], -8 * list(coefficients(3))[-1][2])
-        self.assertNotEqual(phased[1], Q(107, 14400))  # includes the bridge
+        # Test both the printed bridge and the corrected constant-field square.
+        _, a, _ = next(coefficients(2))
+        bridge = 8 * 32 * a**2
+        self.assertEqual(bridge, Q(1, 14400))
+        self.assertNotEqual(phased[1], Q(107, 14400))
+        self.assertNotEqual(phased[1], published[1] + bridge)
 
     def test_waves(self):
         for left, right in (

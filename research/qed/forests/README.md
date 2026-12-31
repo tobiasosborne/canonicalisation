@@ -222,3 +222,226 @@ and a positive total degree requires some positive local degree
 A mixed self-energy gives $s_i+v_i=M_i$ instead. In particular at
 degree two the slot contributes $B_i s_i M_i$. Dropping its wavefunction
 part prematurely changes the mass shift.
+
+## 4. Why the nested counterterms obey the same Ward identity
+
+**Conventions and hypotheses.** Use $d=4-2\epsilon$ for internal lines,
+four-dimensional external polarisations, $\mathrm{tr}\,1=4$ and no
+chiral vertex. Strip the common factors of $i$ and of the charge so that
+the inverse is $D(p)=\not p-m$, $P=D^{-1}$ and the full inverse starts
+as $D-\Sigma$. A two-point insertion $L$ thus contributes $PLP$.
+An inserted photon contracted with $q$ is $G=D(p+q)-D(p)$. Use the
+physical electron mass, Thomson charge and fixed $eF$. Write
+
+$$
+a=\alpha/\pi,\quad Z_2=1+a w+a^2 u,\qquad
+m_0=m+a\delta+a^2\tau,\qquad
+\delta=m z_1,\quad \tau=m z_2
+$$
+
+through order two. All constants are central Laurent coefficients.
+Only their sector with no further closed fermion loop is used. We need
+the following physical inputs.
+
+1. The regulated propagators are two-sided inverses. The regulator and
+   subtraction prescription allow the same momentum routing through a
+   Ward sum, cyclic traces, linear projection, and the indicated mass
+   derivatives before removing the regulator. Infrared singularities in
+   on-shell wavefunction and vertex constants must be treated consistently
+   on both sides, including any finite restoration terms. No step
+   identifies an IR pole with a UV pole or drops a positive power of
+   $\epsilon$ before multiplication.
+2. Use local QED counterterms. For the on-shell projection take the
+   constant and slope of the self-energy in the pole channel, including
+   the momentum dependence of its form factors. Use the zero-transfer
+   Ward–Takahashi limit with the **same** on-shell projection for the
+   Dirac vertex. This includes the Thomson normalisation. The local
+   vertex is proportional to the original Dirac matrix, including at a
+   photon port that will be sewn into an internal chord. No transverse
+   nonlocal form factor is replaced by a constant.
+3. The prepared counterterms are obtained recursively by the forest
+   rule, with an inner subtraction applied before the outer projector.
+   Use $\psi_0=Z_2^{1/2}\psi$ and the inverse quadratic term
+   $Z_2(\not p-m_0)$. Ward charge renormalisation makes the background
+   product $eF$ invariant up to the conventional scale factors. An
+   internal photon-field or charge correction contains another fermion
+   loop and leaves the sector linear in $N_f$. Vacuum and Maxwell terms
+   are excluded. At $N=4$ assume locality and transversality of the
+   **summed** background amplitude to remove any overall degree-zero
+   polynomial. A constant tensor transverse to arbitrary external
+   momenta vanishes. No individual four-photon graph needs to satisfy
+   this. For $N>4$ the whole graph already has negative degree.
+
+For the counterterm Lagrangian see
+[Hönemann, Tempest and Weinzierl, Eq. (6)](https://arxiv.org/pdf/1811.09308#page=5).
+For the pole and residue conditions see
+[Duhr et al., §4.4](https://arxiv.org/pdf/2408.05154#page=22).
+The compatibility of the Ward identities with graph renormalisation and
+$Z_1=Z_2$ is established in a Hopf-algebra formulation by
+[van Suijlekom, §§4–6](https://arxiv.org/pdf/hep-th/0602126#page=8).
+We check the actual insertions needed here. These references do not
+supply Lean proofs of the analytic hypotheses.
+
+**Claim W.** The two bare self-energy parents generate all six bare
+vertex parents under Ward insertion. Their three inner subtraction
+terms generate all five nested vertex terms, once each. On the above
+hypotheses the local wavefunction and vertex coefficients therefore
+agree through order two. [Ward.lean](Ward.lean) checks the finite
+differences and the projection algebra.
+
+**⟨1⟩1. Telescope the bare terms.** Put $E=D(p+q)$ and $Q=E^{-1}$.
+Then $P-Q=QGP$ by multiplication (`ward_line`). On a line with three
+propagators and two intervening photon matrices, subtract its shifted
+copy by changing the propagators one at a time. This gives three terms,
+with shifted factors to the left of the insertion (`ward_three`).
+Neutral photon lines are unchanged. Apply this to both self-energy
+parents in §1. The insertion positions are exactly the three internal
+gaps of each. At one loop the same argument has just one gap.
+
+**⟨1⟩2. Fix the one-loop sign.** Write $\sigma$ and $b$ for the pole
+value and slope of the one-loop self-energy. The contracted vertex is
+the unshifted self-energy minus the shifted one by ⟨1⟩1, so its projected
+limit is $-b$ by input 2. Pole, unit residue and Thomson normalisation
+give $\sigma+\delta=0$, $b-w=0$, $-b+v=0$. Hence $v=w$ (`on_shell`).
+The local self insertion is $L=\delta-wD$ and its shifted copy is
+$M=\delta-wE$. In particular $L-M=wG$ (`ward_local`).
+
+**⟨1⟩3. Telescope the prepared terms.** Suppress the common outer
+photon matrices and integration. In the order of §1 the nested
+self-energy contributions are
+
+$$
+H(P,L)=PLP+wP+Pw.
+$$
+
+The first is `abba` with its two-point child. The other two are the
+incompatible alternatives of `abab`. Using ⟨1⟩1–2 gives (`ward_five`)
+
+$$
+H(P,L)-H(Q,M)
+= (QGP)LP + Q(wG)P + QM(QGP) + w(QGP) + (QGP)w .
+$$
+
+> **⟨2⟩1.** The first three terms correspond to `axbba`, `abxba`,
+> `abbxa`. In particular the middle term inserts into the **local
+> two-point operator**. The resulting inner mark is a vertex.
+>
+> **⟨2⟩2.** The last two correspond to `abaxb` and `axbab`.
+> Inserting in the middle gap of `abab` gives `abxab`, which has
+> no child. There is no term containing both overlapping marks.
+
+**⟨1⟩4. Project after preparing.** Add ⟨1⟩1 and ⟨1⟩3. By inputs 1–3
+the same pole-channel argument as ⟨1⟩2 gives $v_2=u$ on the aggregate.
+The constant insertion is $\tau+w\delta$ by expanding
+$Z_2(\not p-m_0)$, so the two-loop self insertion is
+$L_2=\tau+w\delta-uD$. These are sums over prepared **roots**. Adding
+the nested forests once more would double count.
+
+**⟨1⟩5. Check the pole separately.** By ⟨1⟩2 and $DP=1$,
+$H(P,L)=wP+P\delta P$ (`reduce_children`). Denote the projected bare
+one- and two-loop self-energies by $\sigma_1,\sigma_2$ and let $\sigma_m$
+be the internal mass derivative of the first **at fixed external momentum
+before the on-shell restriction**. By input 1 the prepared value is
+$\sigma_2+w\sigma_1+\delta\sigma_m$. Its pole equation and that at
+one loop give (`second_pole`)
+
+$$
+\sigma_1+\delta=0,\qquad
+\sigma_2+w\sigma_1+\delta\sigma_m+\tau+w\delta=0
+\quad\Longrightarrow\quad
+\tau=-\sigma_2-\delta\sigma_m.
+$$
+
+Thus $\tau$ is the second coefficient of the bare mass itself. The mixed
+term is essential in the local insertion even though it drops out of
+the pole equation. This proves W. **QED.**
+
+## 5. Replace the forests by mass derivatives
+
+**Claim M.** Let $A_L(m)$ be the sum of bare $L$-loop background terms
+with the factor $a^{L-1}$ stripped, retaining all other mass dependence.
+Keep the scales, the couplings and $eF$ fixed. Under §4's hypotheses
+the successive coefficients of $1,a,a^2$ after proper forest subtraction
+are
+
+$$
+A_1,\quad A_2+\delta\,\partial_m A_1,\quad
+\boxed{A_3+\delta\,\partial_m A_2+\tau\,\partial_m A_1
+             +\tfrac12\delta^2\,\partial_m^2 A_1}.
+$$
+
+Here $\delta,\tau$ are evaluated at the reference mass. Derivatives
+do not act on them. [Mass.lean](Mass.lean) proves the ordered product
+identity `mass_reduction` for every finite core and arbitrary associative
+ring with central mass coefficients.
+
+**⟨1⟩1. Apply T at one site.** Let $B_i=\Gamma_i P_i$. In §3's notation
+$s_i=L_i P_i=\delta P_i-w$ and $v_i=w$. Thus the first-order slot is
+$B_i\delta P_i$. At second order the disjoint pair and the prepared
+two-loop root respectively give
+
+$$
+B_i(\delta P_i-w)\delta P_i,\qquad
+B_i[(\tau+w\delta)P_i-u+u].
+$$
+
+Their sum is $B_i(\delta^2P_i^2+\tau P_i)$ by W. The two-loop root
+uses one attachment site in `arrange core 1` even though its order in
+$a$ is two. This root represents all of §1's two-loop rows with their
+children, after projection.
+
+**⟨1⟩2. Form the ordered product.** Multiplication at two different
+sites gives first-order insertions in their original order. Since
+$\partial_m P=P^2$ and $\partial_m^2P/2=P^3$, the one-site terms in
+⟨1⟩1 and all distinct pairs are exactly the Taylor coefficients.
+Explicitly, prepend a site $B=\Gamma P$ to a tail with coefficients
+$(C,C',C''/2)=(c,d,h)$. The resulting triple is
+
+$$
+(Bc,\ BPc+Bd,\ BP^2c+BPd+Bh).
+$$
+
+This is `jet`. Induction from $(1,0,0)$ and the degree-zero, one and two
+convolutions of §3 proves the formula. The identity holds before taking
+the trace when the cut is before the root block. If the root lies
+inside a vertex, cyclically rotate the trace to that cut first.
+
+**⟨1⟩3. Sum over cores.** Given $k=2$, the empty forest leaves $A_3$,
+a single one-loop mark leaves a two-loop core and all remaining forests
+leave a one-loop core by F. Completeness and unit multiplicity follow
+from C and the parent attachment count. Summing ⟨1⟩2 by linearity gives
+M. **QED.**
+
+For the shared convention let $R=(4\pi\mu^2/m^2)^\epsilon\Gamma(1+\epsilon)$.
+Strip $-m^4 R^L/(8\pi^2)$ and write the coefficient of $z^n$ as $b_{L,n}$,
+where $z=e^2 F_{+\mu\nu}F_+^{\mu\nu}/m^4$. At fixed $eF$ a single-scale
+term has mass exponent $\lambda_L=4-4n-2L\epsilon$. Thus in units
+$-m^4 a^2 R^3 z^n/(8\pi^2)$ the order-two answer is
+
+$$
+ b_{3,n}+\frac{z_1}{R}\lambda_2 b_{2,n}
+ +\left[\frac{z_2}{R^2}\lambda_1+
+ \frac{z_1^2}{2R^2}\lambda_1(\lambda_1-1)\right] b_{1,n}.
+$$
+
+The falling factor uses $m^2\partial_m^2=(m\partial_m)^2-m\partial_m$.
+Take $z_1/R=-(3-2\epsilon)/(4\epsilon(1-2\epsilon))$ as external
+input, the abelian one-loop coefficient in
+[Melnikov and van Ritbergen, Eq. (39)](https://arxiv.org/pdf/hep-ph/0005131#page=10).
+Keep $z_2$ symbolic in the sector without a further fermion loop. The
+mass scheme matters even in the finite part, as in the two-loop study of
+[Dunne and Schubert](https://arxiv.org/abs/hep-th/9907190). This calculation
+does not determine the integrals, the value of $z_2$, or the actual
+cancellation of all regulator poles in the integrated amplitude.
+
+**Exact replay.** [operators.py](operators.py) uses rational $2\times2$
+matrices, a fixed linear projection and three nonzero momentum shifts.
+It checks both bare Ward triples and the five nested insertions, projects
+each parent term separately, then evaluates the literal ordered chains
+for every $N=4$ forest. For each contracted core it independently shifts
+the inverse matrices and computes their adjugate divided by determinant
+in a truncated series. All 108 terms at $k=1$ and 1,926 at $k=2$ agree
+after grouping per core. The sample values
+$\delta=-1,w=-4/7,\tau=-33/245$ test the algebra only. Deleting a nested
+term fails replay. Omitting $w\delta$ changes order two by a nonzero
+multiple of the first derivative.

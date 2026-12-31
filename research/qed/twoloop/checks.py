@@ -25,6 +25,9 @@ class Checks(TestCase):
         self.assertEqual((a, b), (F(40, 9), F(1315, 252)))
         self.assertEqual(b-a, F(65, 84))
         self.assertEqual((7*b-4*a)/3, F(25, 4))
+        # Ajjath, Chaubey and Shao (2.22), (2.23), with a common -i M.
+        self.assertEqual(-F(1, 15)*(7*b-4*a)/3, -F(5, 12))
+        self.assertEqual(F(11, 45)*(7*b+4*a)/11, F(391, 324))
         self.assertEqual(one(2, 0)[0], F(-1, 45))
         self.assertEqual(one(1, 1)[0], F(1, 9))
 
