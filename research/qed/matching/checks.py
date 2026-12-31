@@ -3,10 +3,13 @@ import csv
 from fractions import Fraction as Q
 import hashlib
 import json
+from pathlib import Path
+from tempfile import TemporaryDirectory
 from unittest import TestCase, main
 
-from match import (BLIND, MOMENTUM, ROOT, U, correction, distinct, heat, load,
-                   matched, mul, on_shell, project, read_claim)
+from match import (BLIND, COMPLETE_TO, MOMENTUM, PROJECTED_TO, ROOT, U,
+                   assemble, coefficients, correction, distinct, heat, load,
+                   matched, mul, on_shell, project, read_claim, read_rows)
 import bridge
 from diagonal import batch
 from sunset import self_dual
@@ -108,9 +111,55 @@ class Matching(TestCase):
             bad = on_shell(n, raw, (one,two))
             self.assertEqual(bad['1']-good['1'], Q(1,128*4**n))
 
+    def test_projected_and_complete(self):
+        table = coefficients()
+        self.assertEqual(list(table), list(range(2, PROJECTED_TO+1)))
+        for n, row in table.items():
+            self.assertEqual(8*row.pi2 + 5*row.pi2_log2, 0)
+            if n > COMPLETE_TO:
+                self.assertIsNone(row.x_rational)
+                with self.assertRaisesRegex(ValueError, "missing crossed"):
+                    row.finite()
+            else:
+                self.assertIsNotNone(row.x_rational)
+                self.assertEqual(set(row.finite()), set(LABELS))
+        # Fixed-dimension blind predictions at the first two higher orders.
+        self.assertEqual(table[7].finite()["1"], Q(85252995186870793,52003876336828416))
+        self.assertEqual(table[8].zeta, Q(3742668261104954171,382805968326492160))
+
+    def test_projection_mutations(self):
+        table = batch(PROJECTED_TO)
+        cuts = read_rows(ROOT/'crossed'/'coefficients.csv', PROJECTED_TO,
+                         "n,G_lead,B_lead,X_zeta3")
+        adjacent = read_rows(ROOT/'adjacent'/'bare.txt', PROJECTED_TO)
+        crossed = read_rows(ROOT/'exchange'/'bare.txt', COMPLETE_TO)
+        for n in (2, COMPLETE_TO, PROJECTED_TO):
+            values = [adjacent[n], cuts[n], crossed.get(n)]
+            for k, row in enumerate(values):
+                if row is None:
+                    continue
+                for j in range(len(row)):
+                    if k != 1 and j == 2:
+                        # The rational remainder requires actual integration.
+                        continue
+                    damaged = values.copy()
+                    damaged[k] = row[:j]+(row[j]+1,)+row[j+1:]
+                    with self.assertRaises(ArithmeticError):
+                        assemble(n, table[n], *damaged)
+
+    def test_pinned_input_shape(self):
+        with TemporaryDirectory() as tmp:
+            path = Path(tmp)/"bare.txt"
+            for bad in ("", "2 1 1 1 1", "2 1 1 1 1\n2 1 1 1 1",
+                        "2 1 1 1 1\n3 1 1 2/2 1", "3 1 1 1 1\n2 1 1 1 1",
+                        "2 1 1 1 1\n3 1 1 1", "2 1 1 1 1\n3 1 1 1 1\n4 1 1 1 1"):
+                path.write_text(bad)
+                with self.assertRaises(ValueError):
+                    read_rows(path, 3)
+
     def test_bad_inputs(self):
         with self.assertRaises(ValueError):
-            matched(50)
+            matched(COMPLETE_TO+1)
         for n in MOMENTUM:
             one, two = self_dual(n)
             raw = load(n)

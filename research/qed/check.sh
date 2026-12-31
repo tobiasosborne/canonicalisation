@@ -25,18 +25,20 @@ run_part() {
     bash "$part/check.sh" "$@"
 }
 
-for part in forests selfdual twoloop worldline series crossed matching; do
+for part in forests selfdual twoloop worldline series crossed subtraction matching; do
     run_part "$part"
 done
 
 case "$mode" in
     --quick)
         for part in adjacent exchange background masters; do run_part "$part"; done
+        run_part tables
         run_part ibpcert 2
         ;;
     --full)
         run_part adjacent --full
         run_part exchange --full
+        run_part tables
         run_part background --full
         run_part masters background/z{2,3}.json
         run_part ibpcert 2 3
@@ -45,6 +47,7 @@ case "$mode" in
     --extended)
         run_part adjacent --full
         run_part exchange --regenerate
+        run_part tables --full
         run_part background --full --extended
         run_part masters background/z{2,3,4}.json
         run_part ibpcert 2 3 4

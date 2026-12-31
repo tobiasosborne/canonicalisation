@@ -14,6 +14,8 @@ and summarises where the two three-loop methods agree.
 The [basis comparison](bridge.md) checks the regulated answer before
 expanding in $\epsilon$. It compares all three master coefficients
 at four, six and eight photons in Lean and in Python.
+The [general formula](periods.md) isolates the rational remainder
+and explains why two geometric terms cancel at every order.
 
 ## Hypotheses and claim
 
