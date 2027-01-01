@@ -19,8 +19,26 @@ def nz(row):
     return {i: v for i, v in row.items() if v}
 
 
+def validate(trace):
+    """The two independent reflections and the vanishing boundary mode."""
+    exceptional = defaultdict(int)
+    for (k, a, c, o, l, m, v), weight in trace.items():
+        if not (0 <= a <= k <= 2 and 0 <= c <= k and abs(v) <= 2):
+            raise ArithmeticError("unsupported rank or frequency")
+        if any((u - v) % 2 for u in (o, l, m)):
+            raise ArithmeticError("frequency parity")
+        for r, t in ((-1, 1), (1, -1)):
+            if weight != trace.get((k, a, c, o, r * l, t * m, r * t * v)):
+                raise ArithmeticError("broken reflection")
+        if (k, a, c) == (2, 0, 0):
+            exceptional[o - v, l - m] += weight
+    if nz(exceptional):
+        raise ArithmeticError("uncancelled collinear endpoint")
+
+
 @cache
 def modes4():
+    validate(modes())
     z = defaultdict(int)
     for (k, a, c, o, l, m, v), weight in modes().items():
         p = abs(v)
@@ -56,6 +74,9 @@ def modes4():
                                 * 4
                                 * Q(4) ** (a + c - 2 * k + odd)
                             )
+    for k, _, _, _, radial, parity, _, _, _, s in nz(z):
+        if radial != parity or (s + k + 1) % 2 or s + k + 1 < -4:
+            raise ArithmeticError("unsupported trace shape")
     return nz(z)
 
 
@@ -184,6 +205,8 @@ def series(n):
 
 
 def evaluate(n):
+    if type(n) is not int or n < 2:
+        raise ValueError("expected an integer n >= 2")
     z = series(n)
     t = [HALF]
     for i in range(1, n + 3):

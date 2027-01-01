@@ -6,6 +6,9 @@ It shares the heat kernel and unintegrated moments with [series](../series/READM
 It does not use a three-loop master integral, a dimension-dependent
 reduction, a fitted recurrence or numerical reconstruction. The
 calculation is intended as an independent **integral** check at low orders.
+For the same constant through 100 photons use the
+[logistic moments](../crossed/bulk/README.md). The two share the heat
+kernel but integrate the photons, centre and arcs in different variables.
 
 Run `python3 -B research/qed/subtraction/bulk.py 2`. It returns the
 arc finite part in the basis $1,\zeta(2),\zeta(3)$ and the raw dimensional
@@ -310,7 +313,8 @@ integrals, uniform estimates, finite partial fraction inventories and
 their Python generation are outside Lean. [bulk_checks.py](bulk_checks.py)
 checks the photon factors against direct beta products, the linear
 decompositions against exact point evaluation and final values against
-the saved crossed rows. It includes a missing endpoint and unsupported
+the saved crossed rows, in all three channels of the arc constant and
+after conversion. It includes a missing endpoint and unsupported
 periods. The driver requires cancellation of the arc $\zeta(2)$
 coefficient with [the local shift](arcs.md). This test alone leaves
 both the rational and $\zeta(3)$ terms unconstrained. Failed checks,

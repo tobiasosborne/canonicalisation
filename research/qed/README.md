@@ -62,7 +62,9 @@ The [combined sequence](matching/sequence.csv) currently contains complete
 candidate results through 68 photons. The [scaled simplex method](exchange/simplex.md)
 supplies the [rational crossed input](matching/streamed.csv). Higher rows
 are partial, with [one rational number](matching/periods.md) still required
-per order. The [loop ratios](growth/README.md) include rational bounds
+per order. A [separate integral in four dimensions](crossed/bulk/README.md)
+reproduces this number at every stored order and at 100 photons. It also
+fixes a prediction for the missing rows before they are computed. The [loop ratios](growth/README.md) include rational bounds
 for the numerical error in evaluating the periods.
 
 At four photons, a [sum over the 630 ordinary labelled diagrams](labelled/README.md)
@@ -108,11 +110,16 @@ Choose one verification level.
   fixed-dimension exchange through twelve and adjacent through 100.
   It regenerates and checks the four-photon labelled inputs for both
   helicity projections.
+  It integrates the crossed diagram again in four dimensions, through
+  100 photons by one method and eight by another.
 - `--extended` adds eight-photon momentum regeneration and both
   reductions plus direct position-space moments through twelve photons,
   fixed-dimension exchange through sixteen and the scalar tables through
-  degree 204.
+  degree 204. The second four-dimensional method continues to ten photons.
   Allow time for the exact integrations.
+
+The [integration record](integration.md) lists recently recovered results,
+the commands that check them and what each leaves open.
 
 ## Follow one coefficient
 

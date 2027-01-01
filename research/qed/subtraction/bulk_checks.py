@@ -2,6 +2,7 @@
 from fractions import Fraction as Q
 from math import comb, factorial
 from pathlib import Path
+import csv
 import sys
 import unittest
 from unittest.mock import patch
@@ -21,12 +22,22 @@ def references():
     return out
 
 
+def logistic():
+    """The same arc constant from the logistic moments in crossed/bulk."""
+    path = Path(__file__).resolve().parents[1]/"crossed/bulk/coefficients.csv"
+    with path.open() as f:
+        return {int(r["n"]):tuple(Q(r[k]) for k in ("rational","zeta2","zeta3"))
+                for r in csv.DictReader(f)}
+
+
 class Replay(unittest.TestCase):
     def test_exact(self):
         lower = bulk.lower(LIMIT)
         expected = references()
+        arc = logistic()
         for n in range(2,LIMIT+1):
             value = bulk.finite(n)
+            self.assertEqual(tuple(value),arc[n])
             u,v,_ = lower[n]
             self.assertEqual(bulk.restore(n,value,u,v),expected[n])
             r,z,s = value

@@ -22,7 +22,7 @@ def scale(row, c):
 
 @cache
 def pole(a, i):
-    if a <= 0:
+    if a <= 0 or i not in (1, 2, 3):
         raise ValueError((a, i))
     if a == 1:
         return {4: Q(1)} if i == 1 else {i: Q(1)}
@@ -49,6 +49,8 @@ def aux(a, h):
         return plus(aux(a - 1, h), scale(trip(a - 1, h), -1))
     if h > 1:
         return plus(aux(a, h - 1), scale(pole(a, 2), -1 / (h - 1)), trip(a, h))
+    if a != 1 or h not in (1, HALF):
+        raise ValueError(("trigamma argument", a, h))
     return {3: Q(2) if h == 1 else Q(7, 2)}
 
 

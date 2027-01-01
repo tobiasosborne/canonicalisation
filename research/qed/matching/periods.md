@@ -29,6 +29,15 @@ The ζ(3) column is calculated separately from the cuts. At orders 2
 through 8 [the direct computation](../exchange/bare.txt) also supplies
 all four entries. The loader requires equality wherever both apply.
 
+Every rational term in this file now has a **second calculation**. An
+[integral in exactly four dimensions](../crossed/bulk/README.md) with a
+different regulator gives the same $X_r$ at all stored orders, and at
+$n=50$. It uses no three-loop master and no stream data. Both methods
+share the heat kernel and the two-loop jet $V_1$, which has its own
+[independent check](../worldline/README.md). The crossed check compares
+them. The same calculation supplies a frozen prediction at the orders
+still blank above. Those blanks stay until the stream fills them.
+
 ## The cancellation
 
 Put $p=4-4n$, $g=pU_0=B_{2n}/n$, $w=(128\,4^n)^{-1}$.

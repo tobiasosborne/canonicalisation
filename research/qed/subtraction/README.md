@@ -24,6 +24,10 @@ exactly four dimensions to the finite part of the same raw pairing.
 [The exact bulk evaluation](bulk.md) computes this constant through
 ten photons from the original heat-kernel moments using the odds ratio
 of the arcs. The two integrations use no three-loop master values.
+A third evaluation, by [logistic moments](../crossed/bulk/README.md),
+takes the same constant through 100 photons. It agrees with the previous
+one where both reach, and after the arc conversion with every stored
+row of the [scalar stream](../matching/streamed.csv).
 
 Run `bash research/qed/subtraction/check.sh` from the repository root.
 [The producer](subtraction.py) prints the three rational slots to add
@@ -36,7 +40,8 @@ through 100 photons. The wrong sunset slope passes both pole tests.
 
 The default check also computes the four-photon integral, including
 its rational and period terms. Add `--full` for the six- and eight-photon
-calculations or `--extended` to include ten photons. Run
+calculations or `--extended` to include ten photons. Each order must
+also match the three finite channels of the logistic calculation. Run
 `python3 -B research/qed/subtraction/bulk.py 2` for a single order.
 The calculation shares the unintegrated heat kernel with the series
 method. Its reduction and integration are independent.
