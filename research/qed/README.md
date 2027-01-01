@@ -70,8 +70,12 @@ for the numerical error in evaluating the periods.
 At four photons, a [sum over the 630 ordinary labelled diagrams](labelled/README.md)
 recovers both all-plus master triples before expanding the regulator.
 Switching two helicities gives a separate mixed projection. Together they
-determine both quartic operators in this sector. The mixed numerator has
-one calculation so far.
+determine both quartic operators in this sector. A [third projection](labelled/README.md#a-third-projection-at-right-angles),
+with four equal linear polarisations at right angles, satisfies the equation
+that two operators impose on it. It shares the diagram list, trace
+recursion and reduction with the mixed sum. A calculation of the mixed
+numerator that shares none of these except the reduction is
+[still to be integrated](integration.md#the-mixed-helicity-projection).
 
 The [labelled vertex rule](selfdual/README.md)
 restores the polarisation tensor and Fourier phase. It includes a
@@ -109,7 +113,7 @@ Choose one verification level.
   and both reductions, position-space moments through eight photons,
   fixed-dimension exchange through twelve and adjacent through 100.
   It regenerates and checks the four-photon labelled inputs for both
-  helicity projections.
+  helicity projections and the right-angle one.
   It integrates the crossed diagram again in four dimensions, through
   100 photons by one method and eight by another.
 - `--extended` adds eight-photon momentum regeneration and both

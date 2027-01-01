@@ -81,7 +81,7 @@ def route(word):
 
 # A gamma pair at each site. Negative indices stand for summed d-dimensional
 # photons, 8,9 for e,f and 0..7 for the electron momenta with one mass component.
-E, F, MASS = 8, 9, 10
+E, F, LINEAR, MASS = 8, 9, 10, 11
 
 
 def compress(poly):
@@ -120,7 +120,7 @@ def pfaffian(w):
     a = w[0]
     for j in range(1, len(w)):
         b = w[j]
-        if a == b and a in (E,F) or max(a,b)==MASS and min(a,b) in (E,F):
+        if a == b and a in (E,F) or max(a,b)==MASS and min(a,b) in (E,F,LINEAR):
             continue
         term = () if min(a,b) >= E or max(a,b)==MASS else ((min(a,b),max(a,b)),)
         for t, c in pfaffian(w[1:j]+w[j+1:]).items():

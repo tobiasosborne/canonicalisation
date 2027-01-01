@@ -12,3 +12,4 @@ trap 'rm -rf -- "$build"' EXIT
 (cd "$here/../matching" && lean -o "$build/Matching.olean" Matching.lean)
 LEAN_PATH="$build" lean -DwarningAsError=true "$here/Quartic.lean"
 python3 -B -u "$here/check.py" "$@"
+python3 -B -u "$here/right_angle.py" "$@"

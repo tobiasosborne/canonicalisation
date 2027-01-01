@@ -152,6 +152,7 @@ def main():
     opts = parser.parse_args()
     if opts.emit and opts.emit.exists():
         parser.error("--emit needs a new directory")
+    ordinary.ward()
     lower_inputs, claims, files = {}, {}, {}
     for name,pol,stem in (("plus",diagrams.PLUS,"z2"),("mixed",diagrams.MIXED,"mixed")):
         print(f"--- {name} ---")

@@ -159,5 +159,34 @@ theorem gamma_shifts (g v : Int → K) (base : v 0 = 1)
   | ofNat n => exact pos n
   | negSucc n => exact neg (n+1)
 
+/-- The non-forward Taylor jet is univariate. The quadratic shift
+contains the norm of the entire prefix and can be nonzero. -/
+theorem normal_reciprocal (t a b D inv : K) (nil : t^5 = 0) (unit : D*inv = 1) :
+    let u := -(t*a+t^2*b)*inv
+    (D+t*a+t^2*b)*inv*(1+u+u^2+u^3+u^4) = 1 := by
+  dsimp only
+  have geom (u : K) : (1-u)*(1+u+u^2+u^3+u^4) = 1-u^5 := by grind
+  have fifth : (-(t*a+t^2*b)*inv)^5 = t^5*(-(a+t*b)*inv)^5 := by grind
+  rw [show (D+t*a+t^2*b)*inv = 1-(-(t*a+t^2*b)*inv) by grind, geom, fifth, nil]
+  grind
+
+/-- At four shift slots, invariant decomposition orthogonal to the
+polarisation has three coefficients. Two orthogonal unit probes
+isolate them, even if the actual shifts are not mutually orthogonal. -/
+theorem normal_axes {V : Type} (dot : V → V → K) (T : V → V → V → V → K)
+    (a b c : K) (invariant : ∀ i j k l,
+      T i j k l = a*dot i j*dot k l + b*dot i k*dot j l + c*dot i l*dot j k)
+    (u v : V) (uu : dot u u = 1) (vv : dot v v = 1)
+    (uv : dot u v = 0) (vu : dot v u = 0) (i j k l : V) :
+    T i j k l = T u u v v*dot i j*dot k l + T u v u v*dot i k*dot j l +
+      T u v v u*dot i l*dot j k := by
+  rw [invariant, invariant u u, invariant u v u, invariant u v v, uu, vv, uv, vu]
+  grind
+
+theorem normal_axis {V : Type} (dot T : V → V → K)
+    (a : K) (invariant : ∀ i j, T i j = a*dot i j)
+    (u : V) (uu : dot u u = 1) (i j : V) :
+    T i j = T u u * dot i j := by rw [invariant, invariant u u, uu]; grind
+
 end Scalar
 end Labelled
