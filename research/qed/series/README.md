@@ -622,7 +622,7 @@ section 5 controls which analytic constants can occur. It provides
 no implication of P-recursion in $n$. Nor does the two-loop obstruction
 prove the corresponding impossibility at three loops. The conjecture
 $c_n^{(3)}/c_n^{(1)}\to(\alpha\pi)^2/2$ concerns integrated on-shell
-coefficients [Dunne and Schubert, discussion of the quenched prediction](https://arxiv.org/pdf/hep-th/0409021#page=14).
+coefficients [Dunne and Schubert, discussion of the quenched prediction](https://arxiv.org/pdf/hep-th/0409021#page=8).
 Pointwise analyticity, the low orders computed here and the Borel argument
 above do not justify that limit.
 

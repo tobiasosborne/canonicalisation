@@ -66,10 +66,14 @@ The [scaled simplex method](exchange/simplex.md) supplies the
 A [separate integral in four dimensions](crossed/bulk/README.md)
 reproduces this number at all 49 orders. For 82 to 98 photons its values
 were fixed [before the others were computed](matching/streamed.md).
-The two integrations share the heat kernel and the finite two-loop term,
-which the [worldline route](worldline/README.md) checks separately. A
+The two integrations start from the same [spin trace](series/kernel.py)
+in the heat kernel and the same finite two-loop term. The
+[worldline route](worldline/README.md) checks the second separately. A
 [second derivation](independent/README.md) of the crossed trace and of the
-four-mass projection agrees at all 49 orders. The [loop ratios](growth/README.md) include rational bounds
+four-mass projection agrees at all 49 orders. The adjacent finite part has
+a second integration through 12 photons only. Beyond that its rows are
+[recomputed modulo one prime](adjacent/README.md#a-second-calculation-of-the-rational-part)
+from the same analytic formula. The [loop ratios](growth/README.md) include rational bounds
 for the numerical error in evaluating the periods. At two loops the ratio
 tends to the conjectured value. If the three-loop ratio has an expansion
 in $1/n$, the 49 rows place its limit for this sector at

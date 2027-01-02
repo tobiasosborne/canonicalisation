@@ -32,14 +32,19 @@ The ζ(3) column is calculated separately from the cuts. At orders 2
 through 8 [the direct computation](../exchange/bare.txt) also supplies
 all four entries. The loader requires equality wherever both apply.
 
-Every rational term in this file now has a **second calculation**. An
+Every $X_r$ in this file now has a **second calculation**. An
 [integral in exactly four dimensions](../crossed/bulk/README.md) with a
 different regulator gives the same $X_r$ at all 49 orders. It uses no
 three-loop master and no stream data. Its values were fixed before the
 stream reached $n=41$, so rows $41$ to $49$ were a blind test. Both methods
-share the heat kernel and the two-loop jet $V_1$, which has its own
-[independent check](../worldline/README.md). An error in $V_1$ would move
-both by the same amount.
+share the [crossed trace](../series/kernel.py) and the two-loop jet $V_1$,
+which has its own [independent check](../worldline/README.md). An error in
+$V_1$ would move both by the same amount.
+
+The other rational input is the adjacent finite part $A_r$ inside `R0`. A
+separate integration covers it through 12 photons. Its later rows have only a
+[replay modulo one prime](../adjacent/README.md#a-second-calculation-of-the-rational-part)
+of the same analytic formula.
 
 ## The cancellation
 
