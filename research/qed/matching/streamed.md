@@ -90,4 +90,5 @@ fixed in [compare.py](../crossed/bulk/compare.py).
 
 The order $n=50$ was not blind. Its stream value was known since commit
 `a6dc7cd` of 31 December. Both calculations use the finite two-loop jet
-$V_1$ and the same heat kernel, so the test does not cover these.
+$V_1$ and the same [crossed trace](../series/kernel.py), so the test does not
+cover these.

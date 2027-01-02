@@ -2,6 +2,7 @@
 
 The only input is ../matching/sequence.csv. The constants use different
 series from ratios.py and the limit is taken by rational interpolation.
+ratios.csv is read at the end, to compare.
 """
 import csv
 from decimal import Decimal as D, getcontext
@@ -81,11 +82,13 @@ def at_infinity(f, points):
 def stored(values):
     """Each ratio must lie in the enclosure found with the other series."""
     with open(HERE/"ratios.csv", newline="") as file:
-        for row in csv.DictReader(file):
-            n = int(row["n"])
-            for name, f in values.items():
-                if not D(row[name+"_low"]) <= f[n] <= D(row[name+"_high"]):
-                    raise ArithmeticError(f"{name}-loop enclosure misses n={n}")
+        rows = {int(row["n"]): row for row in csv.DictReader(file)}
+    for name, f in values.items():
+        if list(rows) != list(f):
+            raise ArithmeticError("the table of enclosures is incomplete")
+        for n, row in rows.items():
+            if not D(row[name+"_low"]) <= f[n] <= D(row[name+"_high"]):
+                raise ArithmeticError(f"{name}-loop enclosure misses n={n}")
 
 
 def main():

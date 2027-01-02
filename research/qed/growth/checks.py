@@ -82,10 +82,10 @@ class Growth(TestCase):
         bad = {n: (*v[:2], v[2]+shift(n,Q(1,10**9)), v[3]+shift(n,Q(1,10**9)))
                for n,v in table.items()}
         self.assertGreater(worst(bad), Q(1,10**8))
-        # So does a relative error 10^-12 in one crossed integral.
-        row = data[46]
-        row = replace(row, x_rational=row.x_rational*(1+Q(1,10**12)))
-        self.assertGreater(worst({**table, 46: ratios(row,c)}), Q(1,10**4))
+        # So does a relative error 10^-12 in one crossed integral or in R0.
+        for key in ("x_rational","offset"):
+            row = replace(data[46], **{key: getattr(data[46],key)*(1+Q(1,10**12))})
+            self.assertGreater(worst({**table, 46: ratios(row,c)}), Q(1,10**4))
 
     def test_pauli(self):
         """[t^2n] of t^2 cosh((2+a)t)/sinh^2 t, at second order in a."""

@@ -195,13 +195,19 @@ contribution such as $1/\log n$ beyond these orders is not excluded.
 **⟨2⟩6. Which errors this excludes.** A wrong finite shift $\delta$ in the
 second mass coefficient would add $(4-4n)\delta/\pi^4$. The checks confirm
 that $\delta=10^{-9}$, or a relative error of $10^{-12}$ in a single late
-$X_r$, spoils the last row of ⟨2⟩2 visibly. The second method notices
+$X_r$ or $R_0$, spoils the last row of ⟨2⟩2 visibly. The second method notices
 $\delta=10^{-14}$. An error in $D_n$ proportional to $U_0$ at every order
-would move the limit without spoiling the convergence.
+would move the limit without spoiling the convergence. Beyond 12 photons
+the [adjacent part](../adjacent/README.md#a-second-calculation-of-the-rational-part)
+of $R_0$ has no second integration that could reveal one.
 
-**⟨2⟩7. What this says about the prediction.** Dunne and Schubert state
-the limit $(\alpha\pi)^2/2$ for the quenched on-shell coefficients
-$c^{(3)}(n)/c^{(1)}(n)$ in the self-dual case. We read this as the same
+**⟨2⟩7. What this says about the prediction.** Dunne and Schubert
+[conjecture](https://arxiv.org/pdf/hep-th/0409021#page=7) the limit
+$(\alpha\pi)^{l-1}/(l-1)!$ of $c^{(l)}(n)/c^{(1)}(n)$ in the self-dual case, their
+Eq. (6.1). They assume that a dispersion relation tested at two loops
+and an exponentiated weak-field formula hold at every loop order. For
+$l=3$ this gives $(\alpha\pi)^2/2$, which they expect of the quenched
+on-shell coefficients. We read this as the same
 sector, and the normalisation agrees with theirs through two loops.
 The rows do not extrapolate to that value. We regard the
 question as open until the three-loop coefficients are confirmed

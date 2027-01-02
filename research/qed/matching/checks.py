@@ -131,8 +131,10 @@ class Matching(TestCase):
             values = [adjacent[n], cuts[n], (*crossed[n], cuts[n][2])]
             for k, row in enumerate(values):
                 for j in range(len(row)):
-                    if k != 1 and j == 2:
-                        # See test_finite_term for the crossed entry.
+                    if k != 1 and j == 2 and n not in BLIND:
+                        # No pole sees a finite term. test_finite_term treats
+                        # the crossed one. For the adjacent one see
+                        # adjacent/replay.py, which works modulo a prime.
                         continue
                     damaged = values.copy()
                     damaged[k] = row[:j]+(row[j]+1,)+row[j+1:]

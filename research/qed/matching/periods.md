@@ -37,7 +37,7 @@ Every rational term in this file now has a **second calculation**. An
 different regulator gives the same $X_r$ at all 49 orders. It uses no
 three-loop master and no stream data. Its values were fixed before the
 stream reached $n=41$, so rows $41$ to $49$ were a blind test. Both methods
-share the heat kernel and the two-loop jet $V_1$, which has its own
+share the [crossed trace](../series/kernel.py) and the two-loop jet $V_1$, which has its own
 [independent check](../worldline/README.md). An error in $V_1$ would move
 both by the same amount.
 
