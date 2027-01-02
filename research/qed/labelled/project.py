@@ -30,7 +30,9 @@ def trace_eq(t, j):
     """Trace slots of edge j against each other, keeping the other deltas."""
     a,b = t[j]
     rest = t[:j]+t[j+1:]
-    rhs = solve(tuple(sorted(i for p in rest for i in p)))[rest] if a^b == 1 else ZERO
+    # 0..3 label two null pairs. Additional colours are orthogonal unit axes.
+    live = (a^b == 1) if max(a,b)<4 else a == b
+    rhs = solve(tuple(sorted(i for p in rest for i in p)))[rest] if live else ZERO
     row = Counter()
     for i,(u,v) in enumerate(rest):
         for x,y in ((u,v),(v,u)):
@@ -121,14 +123,14 @@ def twice_dot(i,j,extended):
 MAX_DOTS = 6
 
 
-def collect(table, soft, weight, k):
+def collect(table, soft, weight, k, angular=average):
     for (r,den,n,dots,e,f,ks,ls),c in soft.items():
         key = den + (int(k>0),int(k>1))
-        count = len(dots)+len(e)+len(ks)
+        count = len(dots)+(len(e)+len(f)+len(ks)+len(ls))//2
         multiple = c*weight*(1 << (MAX_DOTS-count))
         free = tuple((i,j,True) for i,j in dots)
         out = table[r][count]
-        for extra,polynomial in average(e,f,ks,ls).items():
+        for extra,polynomial in angular(e,f,ks,ls).items():
             target = key,free+tuple((i,j,False) for i,j in extra)
             out[target] = add(out[target], (0,)*n+tuple(x*multiple for x in polynomial))
 

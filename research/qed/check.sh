@@ -38,7 +38,9 @@ else
     trap 'rm -rf -- "$saved"' EXIT
     run_part labelled --emit "$saved/inputs"
     bash labelled/certify.sh "$saved/inputs"
-    python3 -B masters/replay.py "$saved/inputs/mixed.json" labelled/inputs/mixed.first.json
+    for stem in mixed normal; do
+        python3 -B masters/replay.py "$saved/inputs/$stem.json" "labelled/inputs/$stem.first.json"
+    done
 fi
 
 case "$mode" in

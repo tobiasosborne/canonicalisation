@@ -10,6 +10,8 @@ propagator, phase or field-dependent kernel enters the construction.
 Changing two external polarisations gives a separate **++−−** sum.
 Together the projections determine [both local quartic operators](#a-second-local-operator-from-mixed-helicities).
 Their one- and two-loop values recover the known independent corrections.
+A [third, non-forward state](#a-third-projection-at-right-angles) then
+measures a predicted combination of the same two numbers.
 
 The [programme](../../../docs/qed-programme.md) selects the local 1PI term
 with one directed electron circle. The [master basis](../masters/README.md)
@@ -30,13 +32,15 @@ nice -n 12 bash certify.sh /tmp/labelled-output
 
 The first command checks the four Lean modules, the full word inventory,
 literal lower-loop sums and mass matching against saved three-loop claims.
-The second recomputes both helicity projections. It writes the scalar inputs
-`z2.json` and `mixed.json`, their `.first.json` reduction claims and
-`lower.json` to a **new** directory. Omit `--emit` for the same checks
-without writing. Each input contains the full sum, including all
+The second recomputes both helicity projections, then the right-angle one
+(three to five minutes on its own, in up to four processes of 450 MB). It writes the scalar inputs
+`z2.json`, `mixed.json` and `normal.json`, their `.first.json` reduction
+claims and `lower.json` to a **new** directory. Omit `--emit` for the same
+checks without writing. Each input contains the full sum, including all
 multiplicities. The last command builds
 the [Lean IBP checker](../ibpcert/Main.lean) in a temporary directory,
-generates common scales and replays all four lists. A failed or interrupted
+generates common scales and replays all six lists. Add `--normal` to
+replay only the right-angle pair. A failed or interrupted
 run establishes no claim. To check the mixed finite part with different pivots, gamma ratios and
 Laurent arithmetic run
 
@@ -44,7 +48,11 @@ Laurent arithmetic run
 nice -n 12 python3 -B ../masters/replay.py /tmp/labelled-output/mixed.json inputs/mixed.first.json
 ```
 
-The generated inputs are completely specified by [check.py](check.py), [diagrams.py](diagrams.py) and [project.py](project.py).
+The same command with `normal` in place of `mixed` checks the third
+projection. To rerun only that calculation use
+`python3 -B right_angle.py --emit DIR`.
+
+The generated inputs are completely specified by [check.py](check.py), [diagrams.py](diagrams.py), [project.py](project.py) and [right_angle.py](right_angle.py).
 
 | Three-loop channel | Words | Orbits of size 2, 4, 8, 16 | Taylor terms | Constant rows | Quartic rows | Quartic square orbits |
 |---|---:|---|---:|---:|---:|---:|
@@ -309,11 +317,12 @@ physical projections are
 | 2 | $(1/1440)(40/9)$ | $(7/5760)(1315/252)$ |
 | 3 | $286213/2211840-452303 Z/4423680+P/1152-H/720$ | $1164733/8847360-1708583 Z/17694720+7P/4608-7H/2880$ |
 
-These are conditional research results. The ++−− numerator has one
-production method here. The exact all-plus comparison, lower-loop
-controls and mixed pole cancellations test different parts of the
-calculation. A separate derivation of the mixed bare numerator would
-provide an additional check of its finite term.
+These are conditional research results. The exact all-plus comparison,
+lower-loop controls and mixed pole cancellations test different parts of
+the calculation. The [right-angle projection](#a-third-projection-at-right-angles)
+tests the mixed sum including its finite term, with the same diagram list,
+trace recursion and reduction. A derivation of the mixed bare numerator
+that shares none of the first two would be a stronger check.
 
 ### ⟨1⟩6. Separate the two invariant couplings
 
@@ -434,3 +443,144 @@ taking Laurent coefficients and checks the period coefficients
 separately. A fast replay with `python3 -B quartic.py` uses saved
 inputs. The complete run replaces them by fresh calculations first.
 **QED.**
+
+## A third projection at right angles
+
+Two numbers per chord pattern and master describe the local quartic. Two
+probes measure them, so a third probe is a test. Take four **identical
+linear polarisations**, normal to the plane of a 90° scattering. The
+momenta are no longer opposite in pairs, and the labelled sum $N$ must
+satisfy
+
+$$
+ \boxed{\;N=\tfrac32\,P+3M\;}
+$$
+
+where $P,M$ are the all-plus and mixed sums above. [right_angle.py](right_angle.py)
+computes $N$ from the 630 diagrams. The equation holds on each of $T,M,N$
+in each chord pattern, exactly in $\mathbb Q(d)$. The same equation holds
+for the full regulated sums at one and two loops.
+
+### ⟨1⟩7. Predict the right-angle sum
+
+**Assume** the hypotheses of ⟨1⟩6, for each chord pattern separately. The
+complete placements of the external photons on a fixed pattern of internal
+chords satisfy the Ward identity of ⟨1⟩1⟨2⟩3, so gauge invariance does
+not mix AABB with ABAB.
+
+**Claim.** For each pattern $N=\frac32P+3M$ as regulated integrals. The
+coefficients follow from the external states alone.
+
+**⟨2⟩1. The state.** In components $(x,y,z,x^4)$ take
+
+$$
+k_0=(0,0,1,i),\quad k_1=(1,0,0,-i),\quad k_2=(-1,0,0,-i),\quad
+k_3=(0,0,-1,i),\qquad \epsilon_j=(0,1,0,0).
+$$
+
+They are null, sum to zero and are orthogonal to $\epsilon$. Under
+$x^0=-ix^4$ legs 0 and 3 enter along $\pm z$ and legs 1 and 2 leave along
+$\pm x$. The products are $k_0\cdot k_3=k_1\cdot k_2=-2$, and $1$ for
+the other four pairs (`normal_frame`).
+
+**⟨2⟩2. Only one invariant contributes.** For $F_i=ik_i\wedge\epsilon$,
+
+$$
+F_i\cdot F_j=-2\,k_i\cdot k_j,\qquad
+F_i\cdot\widetilde F_j=-2\,\varepsilon_{abcd}\,k_i^a\epsilon^b k_j^c\epsilon^d=0,
+$$
+
+since $\epsilon$ occurs twice in the second (`normal_contraction`). Thus
+$Y^2$ drops out.
+
+**⟨2⟩3. Count the matchings.** As in ⟨1⟩1 each unordered matching occurs
+eight times in the coefficient of $\prod t_i$ in $[(\sum t_iF_i)^2]^2$.
+After $k_i\to tk_i$ the three matchings give (`normal_factor`)
+
+$$
+8\left[(4t^2)^2+(-2t^2)^2+(-2t^2)^2\right]=192\,t^4 .
+$$
+
+**⟨2⟩4. Eliminate the couplings.** Let $\alpha,\beta$ multiply $X^2,Y^2$
+in the common units of the labelled sums. By ⟨1⟩1, ⟨1⟩6 and ⟨2⟩3
+
+$$
+P=64(\alpha-\beta),\qquad M=32(\alpha+\beta),\qquad N=192\,\alpha .
+$$
+
+Hence $2N=3P+6M$ (`normal_prediction`). Any two of the sums determine both
+couplings (`two_probes`). The equation is necessary and sufficient for a
+solution of all three to exist (`third_probe`).
+[probes.py](probes.py) computes the three rows from the momenta and
+polarisations and forms the equation from them. No coefficient is
+entered by hand. QED.
+
+**⟨2⟩5. From integrals to masters.** ⟨2⟩4 is an identity of meromorphic
+functions of $d$. The script checks it on each coefficient of $T,M,N$
+in $\mathbb Q(d)$. That is the same statement if the three masters are
+linearly independent over $\mathbb Q(d)$, which is assumed in the usual
+way, and a stronger one otherwise. The equality of coefficients is an
+exact observation in either case.
+
+### ⟨1⟩8. Compute the sum itself
+
+**⟨2⟩1. One Taylor variable.** Momentum conservation now involves all
+four legs. Scale them together. Every prefix of external momenta has a
+nonzero norm in general, so an electron line with prefix $S$ carries
+
+$$
+D_p+2t\,P_p\cdot S+t^2S^2 .
+$$
+
+Work modulo $t^5$. Put $u=-(2tP_p\cdot S+t^2S^2)/D_p$. Then the inverse
+is $D_p^{-1}(1+u+u^2+u^3+u^4)$ (`normal_reciprocal`). Forward momenta
+instead allowed two independent variables.
+
+**⟨2⟩2. Symmetry.** A permutation of the legs preserves the products
+$k_i\cdot k_j$ when it preserves the partition $(03)(12)$. This is the group of the mixed
+projection (`frame_transport`), so the 117 representatives and weights
+of ⟨1⟩6⟨2⟩3 apply. The larger all-plus group gives a wrong one-loop
+value, which the script checks.
+
+**⟨2⟩3. Average in $d$ dimensions.** At most four slots carry
+$\epsilon$ and four carry partial sums of momenta. The average is an
+invariant tensor, linear in each external slot. Expand the momentum slots
+over pairs. A pair contributes $S_i\cdot S_j$ times the average in which
+both slots carry one unit vector, orthogonal to $\epsilon$ and to the
+vectors of the other pairs (`normal_axis`, `normal_axes`). Mixed pairs
+vanish since $\epsilon\cdot k_i=0$. The same trace recursion as in
+⟨1⟩4 supplies these averages, now with orthonormal colours.
+
+**⟨2⟩4. Checks.** The trace of every representative is compared with the
+ordinary Clifford product at $d=6$. One contracted leg is compared with
+the difference of shifted and unshifted electron loops at fixed loop
+momentum, where that difference is nonzero. This covers one word with no
+internal photon, one with a single photon and both patterns with two
+(`inverse_difference`, `boundary`). At one and two loops all 6 and 60 words are summed literally.
+At three loops both lower orders vanish on every master. QED.
+
+| Right-angle channel | Taylor terms | Rows of orders 0, 2, 4 |
+|---|---:|---|
+| AABB | 3,361,360 | 390, 1,122, 3,589 |
+| ABAB | 6,417,827 | 618, 2,433, 11,550 |
+
+The claim is [normal.first.json](inputs/normal.first.json) and the digest
+of its regenerated 1.6 MB input is [stored next to it](inputs/normal.first.sha256).
+The compiled replay accepts both lists.
+
+### What the three labelled projections share
+
+| Ingredient | $P$ and $M$ | $N$ |
+|---|---|---|
+| External states, momentum products | forward, null pairs | non-forward, linear polarisation |
+| Taylor expansion of traces and propagators | two variables | separate code, one variable |
+| Contraction of the angular average | null pairs | separate code, unit axes |
+| Word inventory and symmetry classes | shared | shared |
+| Clifford trace recursion, loop routing | shared | shared |
+| Solver for invariant tensors | shared | shared |
+| Scalar reduction and master values | shared | shared |
+
+So $N$ tests the kinematic part of the mixed calculation, and the
+locality and gauge invariance of each pattern. It cannot see an error that
+multiplies all three sums of a pattern by one factor (`common_factor`).
+An incorrect diagram weight or trace normalisation would be of this kind.
