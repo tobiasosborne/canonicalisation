@@ -56,18 +56,18 @@ research check imports the library. Both read the same
 | **Run tonight, library, from a fresh clone** | | | |
 | `make rust-test` and `make lean`, side by side | `46bda00` | Passed. 545 tests, 8 skipped | 3.5 min |
 | `make check` | `46bda00` | Passed. The Lean audit covers 24,918 declarations in 338 modules | 4.6 min after the two builds |
-| `make check` again, with this page | `3299287` | Passed | 3.4 min |
+| `make check` again, with the new documents | `17b76b8` | Passed | 3.3 min |
+| `make deep-check`, which adds the curvature, atlas, table, QED and million-item checks | `17b76b8` | Passed | 4.3 min |
 | `make replay`, fresh Lean kernel | `46bda00` | Passed | 5.8 min |
 | `cargo +1.85.0 test --locked` | `46bda00` | Passed. 545 tests, 8 skipped | 3.4 min |
 | `cargo package --locked`, then its test suite | `46bda00` | Passed. 545 tests, 8 skipped. The package holds 287 files, none from `research/` | 3 min |
-| `make book` | `164db80` and `3299287` | Passed | 1 min |
+| `make book` | `164db80` and this page | Passed | 1 min |
 | **Run tonight, research, from a clean export** | | | |
 | `bash research/qed/check.sh --full` | `b9fd310` | Passed | 12 min |
 | `bash research/qed/check.sh --extended` | `1fae446` | Passed | 30 min |
 | `bash research/qed/check.sh --quick` | `1fae446` | Passed | 4 min |
 | `bash research/qed/exchange/stream.sh`, rows 2 to 26 | `1fae446` | Equal to the stored rows | 3 min |
 | **Recorded earlier, not repeated** | | | |
-| `make invar-full-check`, the part of `make deep-check` beyond `make check` | `24d4b54` | Passed | |
 | All 49 rows of the crossed stream | `8f259f3` | Equal to every independent value. The [record](../research/qed/matching/streamed.md) has the digests. The generator has not changed since | 75 min |
 | The 100-photon row by Wick rank | `b9fd310` | Equal to the stored row | 6 min |
 | **Unresolved** | | | |
