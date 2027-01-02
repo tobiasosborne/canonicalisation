@@ -135,8 +135,10 @@ Choose one verification level.
   reductions plus direct position-space moments through twelve photons,
   fixed-dimension exchange through sixteen and the scalar tables through
   degree 204. The second four-dimensional method continues to ten photons
-  and the comparison of expansions to 24. Allow time for the exact
-  integrations.
+  and the comparison of expansions to 24.
+
+On the laptop of the [run record](matching/streamed.md) the last three levels
+took about 4, 12 and 30 minutes, with other jobs running.
 
 **No level repeats the stream at every order.** Apart from `--matching`
 they all generate the rows through 16 photons. To generate all 49 and
