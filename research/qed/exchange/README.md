@@ -13,7 +13,7 @@ The [three-coordinate version](simplex.md) integrates the overall scale
 before expanding the mass factors.
 
 Run `bash research/qed/exchange/check.sh` from the repository root.
-The quick run checks both Lean files and the three-coordinate
+The quick run checks three Lean files and the three-coordinate
 calculation through sixteen photons. Add `--full` for the slower
 four-coordinate comparison through twelve photons.
 [bare.txt](bare.txt) lists the exact rows. Orders seven and eight are
@@ -130,10 +130,26 @@ can contribute.
   $|I\setminus\mathrm{tree}|$ to the minimisation for $U$.
   For a marked tree also delete the two endpoints from that difference.
   The ten partial matchings and 63 subsets suffice. `test_faces` runs
-  this check on the rooted minors. Sets containing all electrons gain
+  this check on the rooted minors. [Faces.lean](Faces.lean) repeats it
+  in the Lean kernel, taking the following support formulas as input. For
+  complementary electron times $r,s$ and closing photon $u$, the
+  adjacent-pair minor at zero field has support
+  $\{uv,rv,sv,rs\}$. The opposite-pair support is $\{uv,rs\}$.
+  A nonconstant phase term has support $uv$ times $r,s$ or $rs$.
+  Hence with 0 or 1 now denoting the order of each time, the bounds
+  are $\min(u+v,v+\min(r,s),r+s)$, $\min(u+v,r+s)$ and
+  $u+v+\min(r,s)$ respectively. The determinant support comes from
+  $uvD$ in §1. `test_face_model` compares these minima with the
+  rooted-minor inputs for every mask. Sets containing all electrons gain
   $2n$ powers. For example $C/D$ gains at least two such powers by
   $D\ge A$. An explicit power of $b$ in a minor always brings an
   additional unselected electron time when all four electrons shrink.
+  The theorem `Exchange.Faces.all_faces` checks nonnegativity with
+  this gain, the allowed equality cases for each matching, strict
+  improvement on replacing any leading mark by a phase term, and
+  positive orders of $uvE/U$ and $uvC/U$ on each marginal face.
+  When five edges shrink it also checks $\nu_I(U)=2$ and
+  $\nu_I(W^0_{ij})+1_{i\in I}+1_{j\in I}=3$.
 * ⟨2⟩2. On ordered sectors nested sets of shrinking times give the
   successive ratios. The leading monomial of $U$ attains the minima
   for all these sets simultaneously by growing a spanning forest in
@@ -311,7 +327,8 @@ also check the triangle and five-edge census, the symmetry fold,
 a missing order, an altered finite term, an altered sunset and a dropped
 photon boundary. The last mutation leaves both pole comparisons green.
 
-[Exchange.lean](Exchange.lean) and [Simplex.lean](Simplex.lean) import
+[Exchange.lean](Exchange.lean), [Faces.lean](Faces.lean) and
+[Simplex.lean](Simplex.lean) import
 only Std. [simplex_checks.py](simplex_checks.py) exercises independent
 moment projections, compares separated and combined photon families,
 and mutates a finite rational term and a finite $\zeta(3)$ term separately.

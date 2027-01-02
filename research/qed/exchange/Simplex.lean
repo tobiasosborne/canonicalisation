@@ -220,4 +220,12 @@ theorem beta_constant (x : Rat) (n : Nat) :
     have h := congrArg (fun z => x*z) ih
     grind
 
+/-- In the m=2 branch a single lcm clears t(t+1), since it clears
+    each of t,t+1. The second lcm is available for l+1. -/
+theorem consecutive (t L a b : Int) (ha : t*a=L) (hb : (t+1)*b=L) :
+    t*(t+1)*(a-b)=L := by
+  have h := congrArg (fun z => t*z) hb
+  have g := congrArg (fun z => (t+1)*z) ha
+  grind
+
 end Projective

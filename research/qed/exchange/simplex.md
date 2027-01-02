@@ -184,8 +184,25 @@ by subtracting 1 from $(1-x)^{v-1}$ and using the geometric sum.
 At two zeros the finite value is 0 by partial fractions with matching
 cutoffs. This is a linear evaluation using one common cutoff, and all
 endpoint divergences cancel because the original mixed derivative
-is integrable before expanding the simplex coordinates. The actual
-integer divisions are checked by `boundary`. QED.
+is integrable before expanding the simplex coordinates. The code checks
+both logarithm coefficients for exact cancellation.
+
+⟨1⟩3. For $t=i+j$, the multiplier of $i!j!$ in the regular cases
+$m=0,1,2$ respectively reduces to
+
+$$
+ \frac{l!}{(t+l+3)!},\qquad
+ \frac{l!}{(t+1)(l+1)(t+l+1)!},\qquad
+ \frac{(l-1)!}{t(t+1)(l+1)(t+l-1)!}.
+$$
+
+Let $N$ be four more than the degree of the accumulator and let
+$L_N=\operatorname{lcm}(1,\ldots,N)$. Then $L_N^2N!$ clears all
+three fractions. In the last case one $L_N$ clears $t(t+1)$ by
+`consecutive`, and the other clears $l+1$. The excluded cases at
+$m=2$ have multiplier a harmonic number divided by $(t+1)!(l+1)$
+with its sign as in ⟨1⟩2 or are zero. The same scale suffices.
+The integer divisions are checked by `boundary`. QED.
 
 ## 4. Restoring dimensional terms
 
