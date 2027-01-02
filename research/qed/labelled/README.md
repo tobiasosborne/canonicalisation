@@ -11,7 +11,9 @@ Changing two external polarisations gives a separate **++−−** sum.
 Together the projections determine [both local quartic operators](#a-second-local-operator-from-mixed-helicities).
 Their one- and two-loop values recover the known independent corrections.
 A [third, non-forward state](#a-third-projection-at-right-angles) then
-measures a predicted combination of the same two numbers.
+measures a predicted combination of the same two numbers. So does a
+[constant magnetic field](#a-check-without-labelled-diagrams), which uses
+no labelled diagrams.
 
 The [programme](../../../docs/qed-programme.md) selects the local 1PI term
 with one directed electron circle. The [master basis](../masters/README.md)
@@ -321,8 +323,8 @@ These are conditional research results. The exact all-plus comparison,
 lower-loop controls and mixed pole cancellations test different parts of
 the calculation. The [right-angle projection](#a-third-projection-at-right-angles)
 tests the mixed sum including its finite term, with the same diagram list,
-trace recursion and reduction. A derivation of the mixed bare numerator
-that shares none of the first two would be a stronger check.
+trace recursion and reduction. The [magnetic field](#a-check-without-labelled-diagrams)
+gives the mixed bare numerator without the first two.
 
 ### ⟨1⟩6. Separate the two invariant couplings
 
@@ -584,3 +586,73 @@ So $N$ tests the kinematic part of the mixed calculation, and the
 locality and gauge invariance of each pattern. It cannot see an error that
 multiplies all three sums of a pattern by one factor (`common_factor`).
 An incorrect diagram weight or trace normalisation would be of this kind.
+The next section fixes these factors.
+
+## A check without labelled diagrams
+
+Put the electron in a constant field and let only the two internal photons
+be quantised. Let $R_4,R_2$ be the bare coefficients of $b^4$, $b=ef/m^2$, for
+one pairing in the [self-dual field](../background/README.md) of rank four
+and in a [magnetic field](../background/README.md#a-magnetic-field-of-rank-two)
+of rank two. Let $w=2,1$ for AABB, ABAB. Then
+
+$$
+ \boxed{\;w\,R_4=P,\qquad 8w\,R_2=P+2M\;}
+$$
+
+on each of $T,M,N$ in $\mathbb Q(d)$. The first equation is the all-plus
+comparison of ⟨1⟩5. The second determines the mixed sum $M$.
+
+### ⟨1⟩9. Predict the mixed sum from two constant fields
+
+**Assume** the hypotheses of ⟨1⟩6, those of the
+[background derivation](../background/README.md#derivation), and that the local
+quartic per chord pattern is the same functional for plane waves at low
+energy and for a constant field. Each pattern includes all placements of
+the external photons, so it is gauge invariant as in ⟨1⟩7.
+
+**⟨2⟩1. Invariants.** Let the quartic of the labelled sums be
+$\alpha X^2+\beta Y^2$. For $F_{12}=f,F_{34}=g$ one has
+$X=2(f^2+g^2)$ and the Euclidean $Y=4fg$, whose square changes sign on
+continuation. The self-dual field $g=f$ gives $16(\alpha-\beta)f^4$ and the
+magnetic field $g=0$ gives $4\alpha f^4$ (`constant_fields`).
+
+**⟨2⟩2. Weights.** The background words are rooted at one of the four
+internal photon vertices, which puts a factor $1/4$ in front of their sum
+(⟨1⟩5⟨2⟩2, `conversion`). Four endpoints on a circle have two
+adjacent matchings, equal under a cyclic shift, and one crossed
+matching. The labelled sum of a channel contains all of them, $R$ only
+one. Therefore $wR/4$ equals the quartic at $f=1$, so
+$wR_4=64(\alpha-\beta)$ and $wR_2=16\alpha$.
+
+**⟨2⟩3. Eliminate.** With $P=64(\alpha-\beta)$ and $M=32(\alpha+\beta)$ from
+⟨1⟩6, $P+2M=128\,\alpha=8wR_2$ (`rank_prediction`). Likewise $N=12\,wR_2$.
+Conversely the two fields alone determine $M$ and $N$
+(`background_probes`). QED.
+
+**⟨2⟩4. Comparison.** [probes.py](probes.py) computes the rows
+$(64,-64)$ and $(16,0)$ from the field matrices and $w$ from the three
+matchings. It then requires two couplings to explain all five
+measurements, which is three independent equations per channel and master.
+The claims are read from [masters](../masters/README.md). The script rejects
+each of the following:
+
+- a changed master coefficient, or the wrong sign in one channel
+- the self-dual invariants for the magnetic field
+- a missing factor from the root
+- a spinor trace equal to the rank of the field
+- $w=1$ for AABB, or exchanged weights
+- one common factor on all three labelled sums
+
+**⟨2⟩5. What is shared.** The background code has its own Clifford trace,
+routing, tensor averages and expansion in the field. It imports nothing
+from this directory and never lists a labelled word. Both routes use
+
+- the [scalar reduction](../masters/README.md) to $T,M,N$, including its
+  rational arithmetic and master values
+- the physical assumptions above, the dimensional prescription
+  $\operatorname{tr}1=4$ and the two chord patterns.
+
+The two background fields share their generator with each other. The equality
+of the labelled and background masters was found exactly and is not a
+theorem about the Python programs.

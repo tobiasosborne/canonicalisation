@@ -508,4 +508,33 @@ theorem scalar_heat (w h u v : Rat) :
       (u+v) + w^2/4 * (-8*h + 4*h^2*v) := by
   grind
 
+/-- The same identity for an active plane. The Laplacian term is
+    proportional to the rank, the amplitude is sec(ws) in place of sec². -/
+theorem scalar_heat_plane (w h u v : Rat) :
+    u + (1+w^2*h^2)*v - w^2*h =
+      (u+v) + w^2/4 * (-4*h + 4*h^2*v) := by
+  grind
+
+/-- One plane has B² = -1, so exp(θB) = cos θ + B sin θ, and sec θ times
+    this is 1 + tan θ B. There is no term quadratic in the tangent. -/
+theorem spin_plane {X : Type} [Lean.Grind.CommRing X] (B c s r t : X)
+    (sec : r*c = 1) (tan : t = r*s) : r*(c+s*B) = 1+t*B := by
+  grind
+
+/-- Moments of four J's of rank two. The spinor trace does not enter, and the
+    factors d-2 and d-3 of the rank-four denominator are absent. -/
+def planeDenom (d : Rat) := d*(d-1)*(d+1)*(d+2)
+
+theorem plane_moments (d : Rat) :
+    g22 d*4 + 4*g24 d*2 = 2^2*planeDenom d ∧
+    g24 d*4 + g22 d*2 = 2*planeDenom d := by
+  unfold g22 g24 planeDenom
+  grind
+
+/-- With the rank-four moments in the same equations the answer differs. -/
+theorem plane_moments_need_rank (d : Rat) (ok : planeDenom d ≠ 0) :
+    ¬ (g22 d*4 + 4*g24 d*2 = 4^2*planeDenom d) := by
+  rw [(plane_moments d).1]
+  grind
+
 end Background

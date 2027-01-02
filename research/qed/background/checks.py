@@ -1,6 +1,7 @@
 """Exact checks for the weak-field vacuum family. Run with python3 -B."""
 
 from collections import Counter, defaultdict
+from concurrent.futures import ProcessPoolExecutor
 import argparse
 from hashlib import sha256
 from itertools import combinations, combinations_with_replacement, permutations
@@ -8,6 +9,7 @@ from fractions import Fraction as Q
 import json
 from math import comb, factorial, prod
 from pathlib import Path
+from unittest.mock import patch
 
 import angular
 import cycles
@@ -58,15 +60,15 @@ def sunset(term, frozen=False):
     return out
 
 
-def two_loop(n, frozen=False):
-    terms = generate.generate(n,('AA',))['AA']
+def two_loop(n, frozen=False, rank=4):
+    terms = generate.generate(n,('AA',),rank=rank)['AA']
     bare = defaultdict(int)
     for t in terms:
         for i,v in sunset(t,frozen).items():
             bare[i] -= v/16
     assert all(not v for i,v in bare.items() if i < -1)
-    # (x coth x)^2 at b^(2n), for the one-loop insertion.
-    spin = {2:Q(1,15),3:-Q(2,189),4:Q(1,675)}[n]
+    # One factor x coth x per plane at b^(2n), for the one-loop insertion.
+    spin = {4:{2:Q(1,15),3:-Q(2,189),4:Q(1,675)},2:{2:-Q(1,45)}}[rank][n]
     degree = 2*n-3
     scale = spin*factorial(degree)
     harmonic = sum(Q(1,j) for j in range(1,degree+1))
@@ -166,6 +168,75 @@ def verify_data(n, replay):
         print(f'z{n}.json digest and encoding OK. Use {mode} for regeneration.')
 
 
+PLANE_J = ((0,1,0,0),(-1,0,0,0),(0,0,0,0),(0,0,0,0))
+
+
+def sampled(label, trace_rank=2, loop_rank=2, moment_rank=2):
+    """Order b^4 in one plane, at one point in d=6 and averaged in d=4.
+
+    Three different numbers could be confused: tr 1 = 4 of the spinors, and
+    the rank that enters closed J^2 loops and the moments of J.
+    """
+    original = integrand.trace
+    def trace(word, rank=2):
+        if not word:
+            return {(0,()):trace_rank}
+        return original(word,loop_rank)
+    integrand.spin_trace.cache_clear()
+    original.cache_clear()
+    with patch.object(integrand,'trace',trace):
+        table = integrand.dressed(label,4,rank=2)
+    integrand.spin_trace.cache_clear()
+    original.cache_clear()
+    ks,_ = oracle.momenta(label,6)
+    _,ds = oracle.momenta(label,4)
+    terms = list(generate.project(table,label,4,rank=moment_rank))
+    return (oracle.unaveraged(table,ks,PLANE_J),oracle.evaluate(terms,4,ds)*ds[4]*ds[5])
+
+
+def plane_channel(label):
+    """Compare with the direct inverse, then confuse one number at a time."""
+    ks,_ = oracle.momenta(label,6)
+    direct = oracle.inverse_trace(label,ks,PLANE_J,4), oracle.plane4(label)
+    assert sampled(label,4)==direct
+    half = sampled(label,trace_rank=2)
+    assert half==tuple(x/2 for x in direct) and all(direct)
+    loops = sampled(label,4,loop_rank=4)
+    assert loops[0]!=direct[0] and loops[1]!=direct[1]
+    moments = sampled(label,4,moment_rank=4)
+    assert moments[0]==direct[0] and moments[1]!=direct[1]
+    return direct
+
+
+def verify_plane():
+    """The magnetic field of rank two, which shares the code of rank four."""
+    with ProcessPoolExecutor(2) as pool:
+        for label,(six,four) in zip(('AABB','ABAB'),pool.map(plane_channel,('AABB','ABAB'))):
+            print(f'{label} b^4 in one plane: d=4 {four}, d=6 {six}',flush=True)
+    for n in (2,4,6):
+        den,terms = angular.orbit(n,2)
+        other,weights = cycles.system(n,2)
+        for mate,poly in terms:
+            shape,sign = angular.classify(mate)
+            assert angular.times(poly,other)==angular.times(angular.scale(weights[shape],sign),den)
+    # At b^2 one invariant survives, and it is proportional to the rank.
+    one,two = (generate.generate(1,rank=r) for r in (2,4))
+    for label,terms in one.items():
+        value = lambda t,d: Q(oracle.polynomial(t['num'],d),oracle.polynomial(t['den'],d))
+        assert [t['powers'] for t in terms]==[t['powers'] for t in two[label]]
+        assert all(2*value(s,d)==value(t,d) for s,t in zip(terms,two[label]) for d in range(5,25))
+    # Ritus: the coefficient 40/9 of X^2, derived in ../twoloop.
+    bare,matched = two_loop(2,rank=2)
+    assert matched==(0,-Q(1,45)*Q(40,9))
+    print(f'two-loop b^4 in one plane: bare {bare}, after mass insertion {matched}',flush=True)
+    for rank in (0,1,3,6,True,'2'):
+        try:
+            integrand.dressed('AABB',4,rank=rank)
+        except ValueError:
+            continue
+        raise AssertionError('unsupported rank accepted')
+
+
 def verify(full,extended):
     if not __debug__:
         raise RuntimeError('checks require Python assertions, unset PYTHONOPTIMIZE')
@@ -184,6 +255,7 @@ def verify(full,extended):
     assert two_loop(2,True)[1] == (0,Q(47,60))
     assert integrand.phase_step({(0,(0,0),((0,1,1),)):1},((0,1),)) == {
         (0,(0,0),()):4}
+    verify_plane()
     for n,replay in ((2,True),(3,full),(4,extended)):
         verify_data(n,replay)
 

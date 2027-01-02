@@ -73,9 +73,9 @@ Switching two helicities gives a separate mixed projection. Together they
 determine both quartic operators in this sector. A [third projection](labelled/README.md#a-third-projection-at-right-angles),
 with four equal linear polarisations at right angles, satisfies the equation
 that two operators impose on it. It shares the diagram list, trace
-recursion and reduction with the mixed sum. A calculation of the mixed
-numerator that shares none of these except the reduction is
-[still to be integrated](integration.md#the-mixed-helicity-projection).
+recursion and reduction with the mixed sum. A [constant magnetic field](labelled/README.md#a-check-without-labelled-diagrams)
+gives the mixed sum again with no labelled diagrams. That route shares only
+the scalar reduction and the master values.
 
 The [labelled vertex rule](selfdual/README.md)
 restores the polarisation tensor and Fourier phase. It includes a

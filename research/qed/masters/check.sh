@@ -10,14 +10,19 @@ lean -DwarningAsError=true Masters.lean
 python3 finite.py | lean -DwarningAsError=true --stdin
 echo 'Lean IBP, replay and six saved Laurent claims passed'
 
-# Optionally replay the large, externally supplied original inputs.
-for file in "$@"; do
+# The magnetic four-photon input is regenerated each time and then replayed.
+# The large original inputs of the self-dual field are optional arguments.
+scratch=$(mktemp -d)
+trap 'rm -rf -- "$scratch"' EXIT
+python3 ../background/generate.py 2 "$scratch/plane.json" --rank 2
+for file in "$scratch/plane.json" "$@"; do
     [[ "$file" = /* ]] || file=$start/$file
     hash=$(sha256sum < "$file")
     case "${hash%% *}" in
         "$(cut -d' ' -f1 z2.first.sha256)") claim=z2.first.json ;;
         "$(cut -d' ' -f1 z3.first.sha256)") claim=z3.first.json ;;
         "$(cut -d' ' -f1 z4.first.sha256)") claim=z4.first.json ;;
+        "$(cut -d' ' -f1 plane.first.sha256)") claim=plane.first.json ;;
         *) echo "Unknown input digest for $file" >&2; exit 1 ;;
     esac
     python3 evaluate.py "$file" | diff -u "$claim" -

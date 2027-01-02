@@ -11,6 +11,9 @@ It leaves the three-loop integrations and on-shell subtractions open.
 | [z3.json](z3.json) | six photons | 5,181 | 17,193 | 8,192 |
 | [z4.json](z4.json) | eight photons | 15,880 | 58,678 | 32,768 |
 
+The same generator takes a [field of rank two](#a-magnetic-field-of-rank-two),
+which separates the two quartic invariants at four photons.
+
 ## Use the files
 
 Write $b=ef/m^2$, $z=e^2 F_{+\mu\nu}F_+^{\mu\nu}/m^4=4b^2$,
@@ -68,6 +71,7 @@ bash /absolute/path/to/research/qed/background/check.sh --full --extended
 python3 /absolute/path/to/research/qed/background/generate.py 2 /tmp/four.json
 python3 /absolute/path/to/research/qed/background/generate.py 3 /tmp/six.json
 python3 /absolute/path/to/research/qed/background/generate.py 4 /tmp/eight.json
+python3 /absolute/path/to/research/qed/background/generate.py 2 /tmp/plane.json --rank 2
 ```
 
 ### Scale of the computation
@@ -635,6 +639,71 @@ and angular weights are rational in $d$. No additional finite
 “evanescent correction” is to be applied to these rows in this scheme.
 A different scheme, such as a four-component photon sum, would require
 separate matching. QED.
+
+## A magnetic field of rank two
+
+The self-dual field measures one combination of the two quartic
+invariants. A field in a single plane measures another. Its coefficient
+is a prediction for the [labelled mixed-helicity sum](../labelled/README.md#a-check-without-labelled-diagrams),
+made without labelled diagrams.
+
+### ⟨1⟩10. Replace the four-plane by one plane
+
+**Assume** the hypotheses of ⟨1⟩1. Let $F=fJ$ with $J_{12}=-J_{21}=1$
+and all other entries zero, a constant magnetic field of strength $f$.
+
+**Claim.** Steps ⟨1⟩1–⟨1⟩7 hold with the rank $\rho=2$ in the places
+listed below. The trace $\operatorname{tr}1=4$, the pairings, the units
+and the routing do not change.
+
+**⟨2⟩1. Propagator.** The physical squared momentum now has two
+components, so the Laplacian in ⟨1⟩4⟨2⟩2 gives $(-4h+4h^2kPk)g$. Hence
+$h=\tan(ws)/w$ as before and $A'/A=w^2h$, so $A=\sec(ws)$
+(`scalar_heat_plane`). Here $B=\gamma_1\gamma_2$ and $B^2=-1$. Therefore
+$A\exp(wsB)=1+tB$ with $t=\tan(ws)$ (`spin_plane`). The quadratic term
+$t^2(1+B^2/2)$ of the self-dual field is absent, and each electron line
+carries at most two powers of $t$ instead of three.
+
+**⟨2⟩2. Three places where the rank enters.** A closed $J^{2s}$ loop in
+the Clifford trace is $\operatorname{tr}_{\rm vec}J^{2s}=(-1)^s\rho$. The
+mixed Hessian is $\partial_iJ\partial_jE^1_{ij}=\rho$. The moment
+equations of ⟨1⟩6 have $\rho$ for each closed cycle on the right-hand
+side. The empty Clifford word is still 4. These are the vector trace of
+$P$ and the trace of the spinor identity, which coincide only for the
+self-dual field.
+
+**⟨2⟩3. Moments.** At $s=2$ the average is $\rho/4$ times the one in
+⟨1⟩6. At $s=4$ the numerators for $(2,2),(4)$ are $4,2$ over
+$d(d-1)(d+1)(d+2)$ (`plane_moments`). The solvability argument of
+⟨1⟩6⟨2⟩3 did not use the rank.
+
+**⟨2⟩4. Invariants.** With $X=F_{\mu\nu}F_{\mu\nu}$ and
+$Y=F_{\mu\nu}\widetilde F_{\mu\nu}$, one plane has $X=2f^2$ and $Y=0$. The
+self-dual field has $X=4f^2$ and $Y^2=-X^2$ after continuation to
+Minkowski signature. QED.
+
+**⟨2⟩5. Checks.** All of these are in [checks.py](checks.py).
+
+- At a point with spectator momenta in $d=6$ the trace equals that of the
+  direct inverse of ⟨1⟩8. In $d=4$ the scalar rows equal its average
+  over all planes. For this write $J=(s+a)/2$ with independent unit
+  self-dual and anti-self-dual $s,a$. The quartic trace splits by its degree
+  in $a$, odd degrees vanish, and the cubature of ⟨1⟩8⟨2⟩2 integrates the
+  rest exactly (`plane4` in [oracle.py](oracle.py)).
+- Taking the spinor trace equal to the rank halves the result. Using 4 for
+  the closed loops, or the moments of the self-dual field, changes it.
+  Each of these errors is rejected.
+- At order $b^2$ every scalar row is half the self-dual one.
+- At two loops the absolute normalisation follows from $-\frac1{45}$,
+  the coefficient of $x^4$ in $x\coth x$. The bare value
+  $1/(15\epsilon)+73/810$ becomes $-8/81=-\frac1{45}\cdot\frac{40}9$ after the
+  mass insertion. The factor $40/9$ is the shift of $X^2$ found
+  [with two independent planes](../twoloop/README.md).
+
+The reduced three-loop result is stored as
+[plane.first.json](../masters/plane.first.json) with the
+[digest](../masters/plane.first.sha256) of its input. The input takes two seconds to
+regenerate and is not stored.
 
 ## What remains open
 

@@ -3,15 +3,18 @@
 On four-dimensional states the local quartic is α X² + β Y² with X = F·F
 and Y = F·*F in Minkowski signature. Each probe measures one fixed linear
 combination. Its coefficients are computed here from momenta and
-polarisations. Nothing is fitted to the integrated values.
+polarisations, or from the matrix of a constant field. Nothing is fitted
+to the integrated values.
 """
 
 from fractions import Fraction
 from itertools import combinations
+import json
+from pathlib import Path
 import sys
 
 import diagrams
-from quartic import rat, read
+from quartic import distinct, rat, read
 from rational import Rat, ZERO
 
 # Euclidean components. Entries are dyadic, so complex arithmetic is exact.
@@ -25,6 +28,9 @@ HELICITIES = ((1,-1j,0,0), (.5,.5j,0,0))
 RAYS = ((0,1,1),(1,0,-1),(-1,0,-1),(0,-1,1))
 
 CHANNELS = ("AABB","ABAB")
+
+# Skew blocks (F_12, F_34) of the constant fields: self-dual and magnetic.
+FIELDS = {"rank 4":(1,1), "rank 2":(1,0)}
 
 
 def wedge(k, e):
@@ -62,8 +68,27 @@ def helicity(pol):
     return projection([(k,HELICITIES[j]) for k,j in zip(momenta,pol)])
 
 
+def constant(a, b):
+    """Row of a background coefficient at F_12=a, F_34=b.
+
+    The logarithm is rooted at one of four photon vertices. Its b^4 term is
+    thus four times the quartic that the labelled sums polarise.
+    """
+    f = ((0,a,0,0),(-a,0,0,0),(0,0,0,b),(0,0,-b,0))
+    x,y = products(f,f)
+    return exact(4*x*x), exact(-4*y*y)
+
+
+def pairings():
+    """Count adjacent and crossed matchings of four points on a circle."""
+    crossed = sum((a-c)*(a-d)*(b-c)*(b-d)<0 for (a,b),(c,d) in
+                  (((0,1),(2,3)),((0,2),(1,3)),((0,3),(1,2))))
+    return {"AABB":3-crossed,"ABAB":crossed}
+
+
 ROWS = {"plus":helicity(diagrams.PLUS), "mixed":helicity(diagrams.MIXED),
-        "normal":projection([((x,0,z,1j*t),(0,1,0,0)) for x,z,t in RAYS])}
+        "normal":projection([((x,0,z,1j*t),(0,1,0,0)) for x,z,t in RAYS]),
+        **{name:constant(*blocks) for name,blocks in FIELDS.items()}}
 
 
 def masters(claim, weight=None):
@@ -73,9 +98,17 @@ def masters(claim, weight=None):
     return {ch:[rat(claim[ch]["masters"][m])*weight[ch] for m in "TMN"] for ch in CHANNELS}
 
 
+def background(stem):
+    path = Path(__file__).resolve().parents[1]/"masters"/(stem+".first.json")
+    return json.loads(path.read_text(),object_pairs_hook=distinct)
+
+
 def saved():
-    return {name:masters(read(stem+".first.json"))
-            for name,stem in (("plus","z2"),("mixed","mixed"),("normal","normal"))}
+    labelled = {name:masters(read(stem+".first.json"))
+                for name,stem in (("plus","z2"),("mixed","mixed"),("normal","normal"))}
+    fields = {name:masters(background(stem),pairings())
+              for name,stem in (("rank 4","z2"),("rank 2","plane"))}
+    return labelled | fields
 
 
 def relation(u, v, w):
@@ -118,7 +151,9 @@ def check(values=None):
     values = values or saved()
     count = consistent(values)
     wrong = {"one matching left out": dict(ROWS,normal=(160,0)),
-             "Euclidean sign of Y²": dict(ROWS,mixed=(ROWS["mixed"][0],-ROWS["mixed"][1]))}
+             "Euclidean sign of Y²": dict(ROWS,mixed=(ROWS["mixed"][0],-ROWS["mixed"][1])),
+             "self-dual invariants in one plane": {**ROWS,"rank 2":ROWS["rank 4"]},
+             "labelled root in the background": {**ROWS,"rank 2":(4,0)}}
     for name,rows in wrong.items():
         if not rejected(values,rows):
             raise ArithmeticError(f"{name} escaped the comparison")
@@ -130,9 +165,23 @@ def check(values=None):
                     raise ArithmeticError("changed master escaped the comparison")
             if not rejected(changed(values,name,ch,lambda v: [x*-1 for x in v])):
                 raise ArithmeticError("wrong sign in one channel escaped the comparison")
+    fields, half = list(FIELDS), rat({"num":[1],"den":[2]})
+    scaled = {
+        "one factor on all labelled sums": {n:2 for n in values if n not in fields},
+        "rank of the field used as tr 1": {"rank 2":half},
+        "one adjacent pairing": {n:{"AABB":half,"ABAB":1} for n in fields},
+        "adjacent weight on the crossed diagram": {n:{"AABB":1,"ABAB":2} for n in fields}}
+    for name,weights in scaled.items():
+        bad = dict(values)
+        for key,w in weights.items():
+            bad[key] = {ch:[x*(w[ch] if isinstance(w,dict) else w) for x in values[key][ch]]
+                        for ch in CHANNELS}
+        if not rejected(bad):
+            raise ArithmeticError(f"{name} escaped the comparison")
     for name in values:
         print("{:>7} = {} α {:+} β".format(name,*ROWS[name]))
     print(f"{count} equations over Q(d) hold, changed inputs rejected")
+    print("five probes, two couplings: three independent equations per channel and master")
 
 
 if __name__ == "__main__":
