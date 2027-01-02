@@ -258,6 +258,13 @@ $n!/(2^c c!)$. Here 210 of 630 classes alternate. At six photons
 15,120 of 45,360 alternate. The [proof and replay](proofs/qed-chords.md)
 cover labelled diagrams. These counts do not compare or evaluate integrals.
 
+To see these diagrams used in an amplitude, run the optional
+[bridge to the four-photon calculation](../bridge/qed/README.md). It asks
+the [word solver](answer.md#a-signed-word) which of the 630 diagrams a renaming of the photons
+or a reversal of the arrows can identify, evaluates an integrand on one
+representative per class, and recovers the sum over all of them.
+The library neither needs nor tests that integrand.
+
 ## How generation scales
 
 Start with the block of fermion flow carrying source zero, or photon zero

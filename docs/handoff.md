@@ -1,10 +1,11 @@
 # Handoff · 2 January 2027
 
-**`main` holds two independent parts.** The stabilised Rust and Lean
-library fills the repository outside `research/`. The analytic QED
-calculation lives in [research/qed](../research/qed/README.md), with its
-own checks. The library build, tests and packages never read that
-directory.
+**`main` holds two independent parts and an optional bridge.** The
+stabilised Rust and Lean library fills the repository outside `research/`
+and `bridge/`. The analytic QED calculation lives in
+[research/qed](../research/qed/README.md), with its own checks. The library
+build, tests and packages read neither directory. The
+[bridge](#how-the-two-parts-meet) uses both parts.
 
 - The **library** merges all six branches saved under `wip/2026-12-29/`,
   each with its unfinished item completed. [Below](#what-the-library-pass-added) we list what a caller
@@ -17,7 +18,7 @@ directory.
 | Branch | What it holds |
 |---|---|
 | `main` | Everything. Merges go here first |
-| `stabilisation/library` | The library without `research/`, kept for review. Outside `research/` it differs from `main` only in `README.md`, `AGENTS.md`, this page and the [QED programme](qed-programme.md) |
+| `stabilisation/library` | The library without `research/`, kept for review. Outside `research/` it differs from `main` only in `README.md`, `AGENTS.md`, `bridge/`, this page, the [QED guide](qed.md) and the [QED programme](qed-programme.md) |
 | `research/qed-analytic` | The research history. Its `research/` directory equals the one in `main` |
 | `wip/2026-12-29/*`, `wip/2026-12-31/*` | Saved drafts, superseded by the merged versions and left as they were |
 
@@ -36,13 +37,24 @@ was deliberately not rewritten.
 
 ### How the two parts meet
 
-The only link is a shared count. With one electron circle and two internal
-photons the library enumerates 630 labelled diagrams for four external
-photons and 45,360 for six. The [labelled four-photon sum](../research/qed/labelled/README.md)
-adds up integrals for the same 630 diagrams, from its own list. It agrees with
-the calculation in a constant background field, where no photon is
-labelled. At six photons and beyond only the background calculation
-has been evaluated. Nothing in the library uses a research result, and no
+At four photons and two internal photons the two parts describe the same
+630 labelled diagrams. The optional [bridge](../bridge/qed/README.md) uses this.
+It matches the library's diagrams with the research's directed words one by
+one. It takes the classes, representatives, stabilisers and weights from the
+library and evaluates the research integrand only on the representatives, 61
+for the all-plus state and 117 for ++−−. The weighted sums equal the stored
+three-loop claims over $\mathbb Q(d)$. Lean proves the sum formula for any
+integrand with one value on each class. The full check decides that
+property on all 630 diagrams. Lean does not see the integrand.
+
+The [labelled four-photon sum](../research/qed/labelled/README.md) keeps its own
+list as an independent comparison. It agrees with the calculation in a
+constant background field, where no photon is labelled. At six photons the
+bridge matches and classifies 45,360 diagrams and evaluates none. From six
+photons on, only the background calculation has been evaluated.
+
+The bridge lives on `main` only, in `bridge/`, and is not part of `make check` or
+`research/qed/check.sh`. Nothing in the library uses a research result, and no
 research check imports the library. Both read the same
 [toolchain pin](../lean/lean-toolchain).
 

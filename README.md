@@ -30,6 +30,9 @@ The library's [QED tools](docs/qed.md) work at the diagram level. A separate
 [research calculation](research/qed/README.md) has the integrated
 coefficients of one sector through 100 photons, under stated hypotheses.
 It has its own checks and the library does not depend on it.
+An optional [bridge](bridge/qed/README.md) connects the two at four photons.
+The library picks 61 of 630 labelled diagrams, and their weighted sum gives
+the stored all-plus result exactly.
 
 [Run the example](#three-wires-two-answers) · [Rust API](src/lib.rs) ·
 [Reusing an answer](docs/answer.md) · [Gluing](docs/glued.md) ·
