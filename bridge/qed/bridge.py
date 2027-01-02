@@ -104,11 +104,19 @@ class Move(NamedTuple):
         w = word[::-1] if self.reverse else word
         return diagrams.canonical(tuple(self.names[a] if a >= 0 else a for a in w))
 
+    def then(self, other):
+        return Move(self.reverse != other.reverse, tuple(other.names[a] for a in self.names))
+
 
 class Group(NamedTuple):
-    """Renamings that generate the group, with or without arrow reversal."""
+    """Renamings that generate the group, with or without arrow reversal.
+
+    Those in `odd` are given to the library with sign minus one, and the
+    reversal too if `odd_reversal` is set."""
     names: tuple
     reverse: bool
+    odd: frozenset = frozenset()
+    odd_reversal: bool = False
 
     def moves(self):
         P = len(self.names[0])
@@ -143,6 +151,28 @@ def frame(pol):
     return {g:s for g in permutations(range(4)) for s in (1,-1) if gram(s,g) == plain}
 
 
+def character(names):
+    """Sign of xy under a renaming of the all-plus frame, from its definition.
+
+    Photons 0 to 3 carry xk, yl, -xk, -yl. Renamed, photon j carries the
+    momentum of photon names[j]. That is the old state at (sx,ty) or (sy,tx)
+    after an isometry, so xy acquires the factor st. None if it is no such
+    state. No scalar product and no integrand is used."""
+    (a,s),(b,t),*rest = [(("x",1),("y",1),("x",-1),("y",-1))[j] for j in names]
+    return s*t if a != b and rest == [(a,-s),(b,-t)] else None
+
+
+def character_table(pol):
+    """The character on the 16 moves. Charge conjugation leaves x and y alone,
+    so reversal has sign plus."""
+    signs = {g:s for g in permutations(range(4)) for s in [character(g)] if s}
+    require(signs == frame(pol), "the variables and the scalar products give different signs")
+    chi = {m:signs[m.names] for m in Group(tuple(signs),True).moves()}
+    require(len(chi) == 16 and all(chi[a.then(b)] == chi[a]*chi[b] for a in chi for b in chi),
+            "the signs are not a character")
+    return chi
+
+
 # --- The library ---------------------------------------------------------
 
 def circles(P, c):
@@ -168,17 +198,26 @@ def action(word, P, group):
     photons, and the chosen renamings and reversal of the diagram."""
     n,c = len(word),(len(word)-P)//2
     here,same = tuple(range(n)),tuple(range(P+c))
-    rows = [(here[1:]+here[:1],same)] + [(here,g+same[P:]) for g in group.names]
-    rows += [(here,same[:P]+tuple(P+x for x in g)) for g in symmetric(c)] if c else []
-    rows += [(here[::-1],same)] if group.reverse else []
+    rows = [("+",here[1:]+here[:1],same)]
+    rows += [("-" if g in group.odd else "+",here,g+same[P:]) for g in group.names]
+    rows += [("+",here,same[:P]+tuple(P+x for x in g)) for g in symmetric(c)] if c else []
+    rows += [("-" if group.odd_reversal else "+",here[::-1],same)] if group.reverse else []
     return "\n".join([f"action-v1 {n} {P+c} {len(rows)}",text(word)]
-                     + [f"+ {text(p)} {text(q)}" for p,q in rows])+"\n"
+                     + [f"{s} {text(p)} {text(q)}" for s,p,q in rows])+"\n"
 
 
 class Answer(NamedTuple):
+    """Signs are +1 and -1. The sign of the answer is 0 if a symmetry is odd.
+    A turn is a sign with a move, and `fixers` generate the stabiliser."""
     rep: tuple
     order: int
-    move: Move
+    sign: int
+    turn: tuple
+    fixers: list
+
+    @property
+    def move(self):
+        return self.turn[1]
 
 
 COMPLETE, WITNESSES = 1 << 20, "witnesses"
@@ -205,18 +244,26 @@ def answer(word, P, group, scope=COMPLETE):
         claim = run(RUST/"answer",f.name,1 << 20)
     report = claim and verdict(problem,claim,scope)
     require(report, f"no verified answer for {word}")
-    expected = ("verified + [","] (stabiliser ") if scope == COMPLETE else (
+    _,found,transport,_,*fixers,_ = claim.splitlines()
+    sign = found.split()[1]
+    expected = (f"verified {sign} [","] (stabiliser ") if scope == COMPLETE else (
         "reachable [","] (stabiliser at least ")
-    require(report.startswith(expected[0]) and claim.splitlines()[1].split()[1] == "+",
-            "a relabelling changed a sign")
+    require(report.startswith(expected[0]), "the claim and its reading differ")
     rep,order = report[len(expected[0]):].rstrip(")\n").split(expected[1])
     rep = tuple(int(a) for a in rep.split(","))
-    # The transport reads positions backwards and maps labels forwards.
-    table = [int(x) for x in claim.splitlines()[2].split()[2:]]
-    n = len(word)
-    move = Move((table[1]-table[0])%n != 1, tuple(table[n:n+P]))
-    require(inward(move(outward(word,P)),P) == rep, "the transport misses the representative")
-    return Answer(rep,int(order),move)
+    n,signs = len(word),{"+":1,"-":-1,"0":0}
+    def turn(line):
+        # A move reads positions backwards and maps labels forwards.
+        s,*table = line.replace("transporter ","").split()
+        table = [int(x) for x in table]
+        return signs[s],Move((table[1]-table[0])%n != 1, tuple(table[n:n+P]))
+    a = Answer(rep,int(order),signs[sign],turn(transport),[turn(x) for x in fixers])
+    require(inward(a.move(outward(word,P)),P) == rep, "the transport misses the representative")
+    require(all(m(outward(word,P)) == outward(word,P) for _,m in a.fixers),
+            "a symmetry moves the diagram")
+    if not group.odd and not group.odd_reversal:
+        require({a.sign,a.turn[0],*(s for s,_ in a.fixers)} == {1}, "a relabelling changed a sign")
+    return a
 
 
 def partition(words, P, group):
@@ -234,6 +281,72 @@ def partition(words, P, group):
     return answers,{rep:(n,answers[rep].order) for rep,n in sorted(sizes.items())}
 
 
+def span(answer, P):
+    """The stabiliser with its signs, from the generators in an answer."""
+    start = 1,Move(False,tuple(range(P)))
+    seen,todo = {start},[start]
+    while todo:
+        s,m = todo.pop()
+        for t,g in answer.fixers:
+            new = s*t,m.then(g)
+            if new not in seen:
+                seen.add(new)
+                todo.append(new)
+    require(len(seen) == answer.order, "the symmetries do not generate the stated order")
+    return seen
+
+
+class Signed(NamedTuple):
+    """Members carried to the representative with each sign, or None if an odd
+    symmetry forces zero, and the full signed stabiliser."""
+    size: int
+    weight: tuple
+    fixers: list
+
+    @property
+    def factor(self):
+        return 0 if self.weight is None else self.weight[0]-self.weight[1]
+
+
+def signed_answer(word, P, group):
+    """One signed answer, whose symmetries must be moves of distinct effect."""
+    a = answer(word,P,group)
+    fixers = span(a,P)
+    require(len({m for _,m in fixers}) == len(fixers),
+            "a move has both signs, so the signs are not a character")
+    require((a.sign == 0) == any(s < 0 for s,_ in fixers) and a.sign in (0,a.turn[0]),
+            "the sign of the answer disagrees with its symmetries")
+    return a,sorted(fixers,reverse=True)
+
+
+def signed_partition(words, P, group, chi, plain):
+    """Signed transports, stabilisers and weights from the library's answers.
+
+    `chi` is only compared with what the library returns for the generators
+    it was given. `plain` is the partition found without signs."""
+    with ThreadPoolExecutor(WORKERS) as pool:
+        answers = dict(zip(words,pool.map(lambda w: signed_answer(w,P,group),words)))
+    members = defaultdict(list)
+    for w,(a,fixers) in answers.items():
+        members[a.rep].append(w)
+        # All transports are a symmetry followed by the one displayed.
+        every = {(s*a.turn[0],m.then(a.move)) for s,m in fixers}
+        require(every == {(s,m) for m,s in chi.items() if inward(m(outward(w,P)),P) == a.rep},
+                "the library's transports are not the signed moves to the representative")
+        require({s for s,_ in every} == ({1,-1} if a.sign == 0 else {a.sign}),
+                "the sign of a transport is ambiguous")
+    classes = {}
+    for rep,ws in sorted(members.items()):
+        a,fixers = answers[rep]
+        zero = a.sign == 0
+        require(all((answers[w][0].sign == 0) == zero for w in ws), "a class is forced in part")
+        plus = sum(answers[w][0].turn[0] > 0 for w in ws)
+        classes[rep] = Signed(len(ws),None if zero else (plus,len(ws)-plus),fixers)
+    require({r:(c.size,len(c.fixers)) for r,c in classes.items()} == plain,
+            "signs changed the classes")
+    return {w:a for w,(a,_) in answers.items()},classes
+
+
 # --- The replay in Lean --------------------------------------------------
 
 class Case(NamedTuple):
@@ -247,6 +360,35 @@ class Case(NamedTuple):
             *(f"row {r}" for r in self.rows), *(f"word {text(w)}" for w in self.words),
             *(f"move {int(m.reverse)} {text(m.names)}" for m in self.moves),
             *(f"class {n} {k} {text(w)}" for w,n,k in self.classes)))
+
+
+class SignedCase(NamedTuple):
+    """A case whose moves have signs, with an arrow for every word. Signs are
+    odd bits here. Each class is (representative, weight or None, fixers)."""
+    plain: Case
+    turns: list
+    arrows: list
+    classes: list
+
+    def body(self):
+        turn = lambda t: f"{int(t[0] < 0)} {int(t[1].reverse)} {text(t[1].names)}"
+        return self.plain._replace(moves=[]).body()+"".join(f"{line}\n" for line in (
+            *(f"turn {turn(t)}" for t in self.turns),
+            *(f"arrow {turn(t)}|{text(w)}|{text(r)}" for w,t,r in self.arrows),
+            *(x for r,n,fixers in self.classes for x in (
+                f"signed {text(r)}|{text(n or ())}", *(f"fixer {turn(t)}" for t in fixers)))))
+
+    def resigned(self, sign):
+        """Consistent signs from any rule, with weights counted anew."""
+        again = lambda t: (sign(*t),t[1])
+        arrows = [(w,again(t),r) for w,t,r in self.arrows]
+        classes = []
+        for r,_,fixers in self.classes:
+            fixers = [again(t) for t in fixers]
+            mine = [t[0] for _,t,q in arrows if q == r]
+            classes.append((r,None if any(s < 0 for s,_ in fixers) else
+                            (mine.count(1),mine.count(-1)),fixers))
+        return SignedCase(self.plain,[again(t) for t in self.turns],arrows,classes)
 
 
 def replay(P, c, cases):
@@ -370,6 +512,73 @@ def weighted(partitions):
     return claims
 
 
+def cancelled(classes, value):
+    """The xy sum from the library's signed answers. Only representatives with
+    a nonzero signed weight are evaluated. Returns the sum and their number."""
+    need = {w:c.factor for w,c in classes.items() if c.factor}
+    return combination([(n,value(w)) for w,n in need.items()]),len(need)
+
+
+def samples(answers, classes, chi):
+    """Three diagrams at order xy, which the cancellation itself does not use.
+
+    An odd symmetry gives zero, and an odd move of a nonzero value its minus.
+    The trivial character fails on the same two numbers."""
+    fixed = next(w for w,c in classes.items() if c.weight is None)
+    moved = next(w for w,a in answers.items() if a.sign < 0)
+    words = [outward(w,4) for w in (fixed,moved,answers[moved].rep)]
+    jobs = [("all-plus",[(w,1)],(1,)) for w in words]
+    found = {job[1][0][0]:masters(next(iter(out.values()))) for job,out,_,_ in pooled(evaluate,jobs)}
+    zero,f,g = (found[w] for w in words)
+    require(combination([(1,zero)]) == combination([]), "an odd symmetry does not force zero")
+    respects(chi,{words[1]:f,words[2]:g})
+    refused("the integrand does not follow the character",respects,dict.fromkeys(chi,1),
+            {words[1]:f,words[2]:g})
+
+
+def respects(chi, values):
+    """Every move multiplies every value by its sign. Moves that leave the
+    given set of diagrams are skipped."""
+    require(all(values[m(w)] == scaled(s,x) for w,x in values.items() for m,s in chi.items()
+                if m(w) in values), "the integrand does not follow the character")
+
+
+def direct(words, answers, classes, chi, values):
+    """Compare the signed answers with all 630 values at order xy."""
+    zero = combination([])
+    value = {w:values["all-plus",w,1] for w in words}
+    at = lambda w: value[outward(w,4)]
+    respects(chi,value)
+    for wrong in (dict.fromkeys(chi,1), dict.fromkeys(chi,-1),
+                  *({**chi,m:-s} for m,s in chi.items())):
+        refused("the integrand does not follow the character",respects,wrong,value)
+    vanish = {w for w in words if combination([(1,value[w])]) == zero}
+    forced = {outward(w,4) for w,a in answers.items() if a.sign == 0}
+    require(vanish == forced, "other diagrams vanish than the library says")
+    for ch in CHANNELS:
+        require(combination([(1,value[w]) for w in words if diagrams.channel(w) == ch]) == zero,
+                f"the direct {ch} sum is not zero")
+    total,count = cancelled(classes,at)
+    require(total == combination([(1,x) for x in value.values()]) == zero and not count,
+            "the signed and the direct sum differ")
+    for rep,c in classes.items():
+        mine = [w for w,a in answers.items() if a.rep == rep]
+        require(combination([(1,at(w)) for w in mine]) == combination([(c.factor,at(rep))]),
+                "a class has another signed sum")
+        # Undo each sign. Now the members add up instead of cancelling.
+        if c.weight:
+            require(combination([(answers[w].turn[0],at(w)) for w in mine])
+                    == combination([(c.size,at(rep))]) != zero, "a transport has the wrong sign")
+    blind = combination([(c.size,at(w)) for w,c in classes.items()])
+    require(all(any(x["num"]) for x in blind), "the unsigned weights should fail on T, M and N")
+    print(f"  order xy: f(gw) = chi(g) f(w) on all {len(chi)*len(words):,} pairs. Each of the"
+          f" {len(chi)} signs is needed.")
+    print(f"  order xy: {len(words)} direct values, {len(vanish)} are zero, the same {len(forced)}"
+          " the library forces. Their sum is 0 on T, M and N, as is every signed class sum.")
+    print("  order xy: the same representatives with unsigned weights give a nonzero coefficient"
+          " on each of T, M and N")
+
+
 RAW = {}  # Filled before the workers of `single` are forked.
 
 
@@ -404,7 +613,7 @@ def literal(words, frames, partitions, values):
     for name,characters in frames.items():
         good = []
         for m in everything:
-            s = characters.get(m.names,1)
+            s = characters.get(m.names,1)  # Charge conjugation has sign plus.
             moved = {w:m(w) for w in words}
             if all(values[name,moved[w],r] == values[name,w,r] for w in words for r in (0,2)):
                 good.append(m)
@@ -511,6 +720,82 @@ def damaged_answers(word, group):
                 f"changed {name} was refused for another reason")
     require(verdict(problem,"\n".join(changes["a class member that is not least"])+"\n",WITNESSES),
             "more than the minimum is wrong")
+    return list(changes)
+
+
+def signed_damage(case):
+    """Each entry changes the signs only. Words, moves and classes stay true.
+
+    The first four are consistent in themselves. Every arrow, symmetry and
+    weight is recomputed, so nothing but the stated reason can reject them."""
+    at = lambda xs,i,x: xs[:i]+[x]+xs[i+1:]
+    quarter = Move(False,(1,2,3,0))
+    yield "the sign of one move flipped", "character", case.resigned(lambda s,m: -s if m == quarter else s)
+    yield "the Wick sign in place of the character", "character", case.resigned(lambda s,m: -1)
+    yield "the trivial character", "frame", case.resigned(lambda s,m: 1)
+    yield "the sign given to reversal instead", "frame", case.resigned(lambda s,m: -1 if m.reverse else 1)
+    cs = case.classes
+    i = next(i for i,(_,n,_) in enumerate(cs) if n is None)
+    r,_,fixers = cs[i]
+    mine = [t[0] for _,t,q in case.arrows if q == r]
+    n = mine.count(1),mine.count(-1)
+    even = [t for t in fixers if t[0] > 0]
+    yield "the odd symmetries of a class left out", "stabiliser", case._replace(
+        classes=at(cs,i,(r,n,even)))
+    yield "an odd symmetry declared even", "stabiliser", case._replace(
+        classes=at(cs,i,(r,n,[(1,m) for _,m in fixers])))
+    yield "a class forced to zero given a weight", "signed weights", case._replace(
+        classes=at(cs,i,(r,n,fixers)))
+    w,(s,m),q = case.arrows[0]
+    yield "the sign of one transport flipped", "arrows", case._replace(
+        arrows=at(case.arrows,0,(w,(-s,m),q)))
+    a,b = [j for j,(_,n,_) in enumerate(cs) if n and sum(n) == 8][:2]
+    (r,(p,m),f),(q,(u,v),g) = cs[a],cs[b]
+    yield "signed weight moved between two classes", "signed weights", case._replace(
+        classes=at(at(cs,a,(r,(p+1,m-1),f)),b,(q,(u-1,v+1),g)))
+
+
+def refused(reason, f, *args):
+    """Run a check that must fail for the stated reason and no other."""
+    try:
+        f(*args)
+    except ArithmeticError as e:
+        require(str(e) == reason, f"refused for another reason: {e}")
+    else:
+        raise ArithmeticError(f"not refused: {reason}")
+
+
+def damaged_signed_answers(word, free, group):
+    """False signs sent to the library, and false claims about true signs.
+
+    `word` has an odd symmetry. `free` has none and an odd transport."""
+    same,quarter = tuple(range(4)),(1,2,3,0)
+    for bad in (group._replace(odd=group.odd^{quarter}),
+                group._replace(odd=frozenset(group.names),odd_reversal=True)):
+        refused("a move has both signs, so the signs are not a character",signed_answer,free,4,bad)
+        a = answer(free,4,bad)
+        require(a.sign == 0 and (-1,Move(False,same)) in span(a,4),
+                "the library should find an identity of sign minus one")
+    def claim(w):
+        with tempfile.NamedTemporaryFile("w",suffix=".action") as f:
+            f.write(action(w,4,group))
+            f.flush()
+            return run(RUST/"answer",f.name,1 << 20).splitlines()
+    head,found,transport,_,*fixers,_ = claim(word)
+    odd = [x for x in fixers if x.startswith("-")]
+    require(found.startswith("result 0") and len(odd) == len(fixers) == 1, "expected one odd symmetry")
+    sign = transport.split()[1]
+    plain = found.replace("0",sign,1)
+    _,hit,arrow,*rest = claim(free)
+    require(hit.startswith("result -") and arrow.startswith("transporter -"), "expected an odd transport")
+    changes = {
+        "an odd symmetry dropped":(word,[head,plain,transport,"fixers 0","order 1"]),
+        "an odd symmetry made even":(word,[head,plain,transport,"fixers 1","+"+odd[0][1:],"order 2"]),
+        "a forced zero reported as a sign":(word,[head,plain,transport,"fixers 1",odd[0],"order 2"]),
+        "an odd transport made even":(free,[head,hit.replace("-","+",1),arrow.replace("-","+",1),*rest])}
+    for name,(w,lines) in changes.items():
+        require(verdict(action(w,4,group),"\n".join(lines)+"\n",read=refusal) == "rejected answer",
+                f"{name}: refused for another reason")
     return list(changes)
 
 
@@ -646,10 +931,38 @@ def main():
         print(f"  {name}: same classes as the research, {shared} of {len(theirs)}"
               " representatives in common")
 
+    print("--- signs at order xy, all-plus frame ---")
+    chi = character_table(diagrams.PLUS)
+    require(len({tuple(m(w) for w in mine) for m in chi}) == len(chi), "two moves act alike")
+    odd = frozenset(m.names for m,s in chi.items() if s < 0)
+    signed_group = groups["all-plus frame, reversal"]._replace(odd=odd)
+    answers,signed = signed_partition(words,4,signed_group,chi,partitions["all-plus"].classes)
+    tally = Counter(a.sign for a in answers.values())
+    forced = [c for c in signed.values() if c.weight is None]
+    print(f"  {sum(s < 0 for s in chi.values())} of {len(chi)} moves have sign -1. The signs are a"
+          " character, and no two moves act alike.")
+    print(f"  the library returns {tally[1]} transports with sign +, {tally[-1]} with sign -, and"
+          f" {tally[0]} diagrams reached with both")
+    print(f"  {len(forced)} of {len(signed)} classes have an odd symmetry and are zero, with sizes"
+          f" {', '.join(str(c.size) for c in forced)}")
+    weights = Counter(c.weight for c in signed.values() if c.weight)
+    print("  the others have signed weight "+", ".join(
+        f"{p}-{m} ({k} classes)" for (p,m),k in sorted(weights.items())))
+
     print("--- replay in Lean ---")
     damage = {(name,label):(reason,bad) for name in FRAMES
               for label,reason,bad in damaged(cases[f"{name} frame, reversal"])}
-    reports = replay(4,2,[*cases.values(),*(bad for _,bad in damage.values())])
+    plain = cases["all-plus frame, reversal"]
+    case = SignedCase(plain,[(s,m) for m,s in chi.items()],
+                      [(w,a.turn,a.rep) for w,a in answers.items()],
+                      [(r,c.weight,c.fixers) for r,c in signed.items()])
+    signs = list(signed_damage(case))
+    reports = replay(4,2,[*cases.values(),*(bad for _,bad in damage.values()),
+                          case,*(bad for *_,bad in signs)])
+    report,*signs_reports = reports[len(cases)+len(damage):]
+    arrows = sum(a.turn[0] < 0 for a in answers.values())
+    require(report == f"accepted 630 diagrams, 16 moves, {len(signed)} classes, {arrows} odd arrows,"
+            f" {len(forced)} forced zeros, 0 values needed", f"signed partition: {report}")
     for (name,case),report in zip(cases.items(),reports):
         require(report == f"accepted 630 diagrams, {len(case.moves)} moves, {len(case.classes)} classes",
                 f"{name}: {report}")
@@ -660,15 +973,34 @@ def main():
     print("  rejected with the numbers of rows, words and diagrams unchanged, in both frames")
     for label in dict.fromkeys(label for _,label in damage if label):
         print("    "+label)
+    print(f"  the signed partition is accepted, {arrows} odd transports, {len(forced)} forced zeros,"
+          " no value needed")
+    for (label,reason,_),report in zip(signs,signs_reports,strict=True):
+        require(report == f"rejected {reason}", f"{label}: {report}")
+    print("  rejected with the words, moves and classes unchanged")
+    for label,reason,_ in signs:
+        print(f"    {label} ({reason})")
+    print("  two sign assignments that are no character give the library an odd identity")
+    print("  rejected by the library's answer reader: "+", ".join(damaged_signed_answers(
+        next(w for w,a in answers.items() if a.sign == 0 and a.order == 2),
+        next(w for w,a in answers.items() if a.sign < 0),signed_group)))
     labels = damaged_answers(words[17],groups["all-plus frame, reversal"]) + damaged_records(lines)
     print("  rejected by the library's own readers: "+", ".join(labels))
 
     print("--- integrals ---")
     classes = {name:part.classes for name,part in partitions.items()}
     claims = weighted(classes)
+    def unused(w):
+        raise ArithmeticError("the signed sum asked for an integrand")
+    total,count = cancelled(signed,unused)
+    require(total == combination([]) and count == 0, "the signed weights do not cancel")
+    print(f"  order xy of the all-plus state is 0 after {count} integrand evaluations instead of {len(words)}")
+    samples(answers,signed,chi)
+    print("  three sample diagrams follow the character, and contradict the trivial one")
     if opts.full:
         values = each(mine)
         literal(mine,frames,partitions,values)
+        direct(mine,answers,signed,chi,values)
     for name in FRAMES:
         value = ((lambda w: values[name,outward(w,4),2]) if opts.full else
                  (lambda w: masters(next(iter(evaluate((name,[(outward(w,4),1)],(2,)))[1].values())))))

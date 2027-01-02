@@ -26,4 +26,5 @@ trap 'rm -rf -- "$build"' EXIT
 export ELAN_TOOLCHAIN="$(cat lean/lean-toolchain)" LEAN_PATH="$PWD/lean/.lake/build/lib/lean:$build"
 (cd research/qed/labelled && lean -DwarningAsError=true -o "$build/Diagram.olean" Diagram.lean)
 lean -DwarningAsError=true -o "$build/Partition.olean" bridge/qed/Partition.lean
+lean -DwarningAsError=true -o "$build/Signed.olean" bridge/qed/Signed.lean
 python3 -B -u bridge/qed/bridge.py "${mode[@]}"
