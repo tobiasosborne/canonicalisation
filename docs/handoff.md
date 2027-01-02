@@ -46,8 +46,14 @@ for the all-plus state and 117 for ++−−. The weighted sums equal the stored
 three-loop claims over $\mathbb Q(d)$. Lean proves that the accepted classes
 are the diagrams isomorphic to a moved representative, and the sum formula for
 any integrand with one value on each class. The full check decides that
-property on all 630 diagrams. Lean does not see the integrand. We supply the
-moves and give each the sign +1.
+property on all 630 diagrams. Lean does not see the integrand.
+
+The moves and their signs are supplied by the bridge. At order $xy$ in the
+all-plus frame 8 of the 16 moves have sign −1. The library then finds 5 classes
+with an odd symmetry and 56 whose members cancel in pairs, so the sum is
+zero with **no** integrand evaluated. Lean proves this for every integrand that
+follows the signs. The full check decides on all 630 diagrams that this
+one does, and shows that unsigned weights give a wrong, nonzero answer.
 
 The [labelled four-photon sum](../research/qed/labelled/README.md) keeps its own
 list as an independent comparison. It agrees with the calculation in a
@@ -223,10 +229,12 @@ mislead a caller.
   integrand.** The stored claims it recovers came from the same integrand and
   reduction at other representatives. The quick check also assumes that the
   integrand has one value on each class, which only `--full` decides.
-- **The bridge never uses a signed move.** At order $xy$ in the all-plus frame
-  half of the 16 moves change the sign. Neither signed weights nor the
-  library's sign for these classes has been tried on that order, where the
-  true sum is zero. The comparison uses only the orders $1$ and $x^2y^2$.
+- **The signed moves are tested on one vanishing sum.** At order $xy$ in the
+  all-plus frame the library's odd transports and odd symmetries cancel all
+  630 diagrams. A sign character always gives zero, so this says nothing about
+  a nonzero signed sum. That the integrand follows the signs is an argument on
+  paper, which `--full` decides on the values and the quick check only on
+  three diagrams.
 
 ### Next discussion
 
