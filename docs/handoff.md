@@ -70,6 +70,11 @@ research check imports the library. Both read the same
 | `bash research/qed/exchange/stream.sh`, which generates all 49 rows of the crossed stream again | `089bd2b` | Equal to the stored rows | 69 min |
 | `bash research/qed/adjacent/check.sh --full` | `c707d6f` | Passed | 3 min |
 | The adjacent part in position space at 14 to 22 photons, now `adjacent/direct.py` | `553217d` | Equal to the stored rows | 47 min, in parallel |
+| **Run last, on the final tree, from a fresh clone, each exit code recorded** | | | |
+| `bash research/qed/check.sh --full` | `6b74d8a` | Passed | 10 min |
+| `bash research/qed/check.sh --extended` | `6b74d8a` | Passed | 23 min |
+| `make check` | `6b74d8a` | Passed. The Lean audit covers 24,918 declarations in 338 modules | 5 min |
+| `make book` | `6b74d8a` | Passed, 133 chapters | 1 min |
 | **Recorded earlier tonight** | | | |
 | The run that produced the 49 stored rows | `8f259f3` | Poles and $X_r$ equal to the four-dimensional and lower-loop values. The [record](../research/qed/matching/streamed.md) has the digests | 75 min |
 | **Unresolved** | | | |
