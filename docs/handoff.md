@@ -88,13 +88,19 @@ research check imports the library. Both read the same
 | `bash research/qed/check.sh --extended` | `6b74d8a` | Passed | 23 min |
 | `make check` | `6b74d8a` | Passed. The Lean audit covers 24,918 declarations in 338 modules | 5 min |
 | `make book` | `6b74d8a` | Passed, 133 chapters | 1 min |
+| **Run for the bridge, one at a time, from a fresh clone** | | | |
+| `bash bridge/qed/check.sh`, first run including both builds | `2b93bf1` | Passed. 630 diagrams matched, 61 and 117 evaluated, both stored claims recovered | 1.5 min |
+| `bash bridge/qed/check.sh --full` | `2b93bf1` | Passed. All 630 diagrams evaluated in both frames, one value on every class | 6.4 min |
+| `bash research/qed/check.sh --quick`, in an export without the library or the bridge | `2b93bf1` | Passed | 2.2 min |
+| `make check` | `2b93bf1` | Passed. Lean audit unchanged, 24,918 declarations in 338 modules | 5 min |
+| `make book` | `2b93bf1` | Passed, 133 chapters | 1 min |
 | **Recorded earlier tonight** | | | |
 | The run that produced the 49 stored rows | `8f259f3` | Poles and $X_r$ equal to the four-dimensional and lower-loop values. The [record](../research/qed/matching/streamed.md) has the digests | 75 min |
 | **Unresolved** | | | |
 | The three-loop limit, and every statement for all $n$ | | Open, see [below](#risks-and-open-questions-in-the-research) | |
 
 The library sources at `46bda00` and `24d4b54` are the same, and later commits
-on `main` leave them unchanged. The jobs ran side by side, so the
+on `main` leave them unchanged. Except for the bridge runs, the jobs ran side by side, so the
 times are longer than they would be alone.
 
 ### What the library pass added
