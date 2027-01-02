@@ -15,7 +15,8 @@ only Python 3.10+ and the existing [lower-loop
 coefficients](../twoloop/diagonal.py). The callable `batch(N,lower)`
 takes that lower-loop table explicitly, or generates it if omitted.
 The proof checks use Lean 4.37.1 through elan. The full script also
-checks all 49 rows with a separate [modular calculation](replay.py).
+checks all 49 rows with a separate [modular calculation](replay.py) and
+integrates the 14-photon row again [in position space](direct.py).
 
 ## Result and assumptions
 
@@ -501,7 +502,9 @@ This proves the claim of ⟨1⟩7 and the result by ⟨1⟩3–6. QED.
   [momentum reductions](../masters/) at $n=2,3$ and the direct
   [position-space inputs](../series/predictions.py) at $n=2,\ldots,5$.
   At $n=6$ it uses the four slots reported from a separate direct series
-  integration, transcribed as `SIX`. For example $n=2$ is
+  integration, transcribed as `SIX`. [direct.py](direct.py) runs that
+  integration for any order up to 11. See [below](#a-second-integration).
+  For example $n=2$ is
   $(112/5,332/15,-281026/405,512)$. Independent tests expand the
   $\lambda$ integral directly at $x=0$ and shift the beta jets in
   both directions. Mutations test a wrong UV subtraction, a wrong
@@ -535,6 +538,20 @@ This proves the claim of ⟨1⟩7 and the result by ⟨1⟩3–6. QED.
   divisions, uncancelled endpoint poles, a tail or period mismatch
   and resource exhaustion do not certify an answer. Higher rows
   beyond the independent comparisons are predictions of this route.
+
+## A second integration
+
+`python3 -B direct.py 7` evaluates the same AABB pairing with the
+[position-space reduction](../series/README.md) and requires equality in
+all four slots of [bare.txt](bare.txt). It uses the heat kernel trace and the
+reduction to three masters. The self-energy, the pair formula and the
+lower-loop table of this page do not enter.
+
+On 2 January 2027 all four slots agreed at $n=7$ to $11$, so the finite part
+now has two integrations **through 22 photons**. That run called the same
+functions just before the script was committed. The orders ran side by side and
+took 105, 290, 693, 1417 and 2818 seconds. The integer packing of the
+reduction stops at $n=11$. `--full` repeats $n=7$ with the script.
 
 ## A second calculation of the rational part
 

@@ -11,7 +11,7 @@ strand is settled, including when the answer is to drop it.
 | A right-angle projection that tests the ++−− coefficient at four photons, on every master in $\mathbb Q(d)$ | [labelled](labelled/README.md#a-third-projection-at-right-angles), claim in [normal.first.json](labelled/inputs/normal.first.json) | `bash research/qed/labelled/check.sh --quick` checks the saved claim, the lower loops and altered inputs. `check.sh --emit DIR` recomputes it, `certify.sh DIR --normal` replays the reduction in compiled Lean. | Shares the diagram list, trace recursion, tensor solver and reduction with the mixed sum. A common factor in all labelled sums is invisible to it. The next row fixes that factor. | Merged from `5de3489`, then audited and extended. |
 | A rank-two background that gives the ++−− coefficient without labelled diagrams, on every master in $\mathbb Q(d)$ | [background](background/README.md#a-magnetic-field-of-rank-two) for the field, [labelled](labelled/README.md#a-check-without-labelled-diagrams) for the comparison, claim in [plane.first.json](masters/plane.first.json) | `bash research/qed/background/check.sh` tests the integrand, `bash research/qed/masters/check.sh` regenerates and replays the claim, `bash research/qed/ibpcert/check.sh 2` replays it in compiled Lean, `python3 -B research/qed/labelled/probes.py` compares five probes. All are part of `--quick`. | Shares the scalar reduction and master values with the labelled sums, and the generator with the self-dual background. Four photons only. | Merged from `d6ae3ec`, then completed. |
 | A second derivation of the crossed projections: 232 trace modes, `B_lead` for $n=2$ to $50$, the parent traces, the minors and the ultraviolet census | [independent](independent/README.md) | `bash research/qed/independent/check.sh` (15 seconds) compares with the producers and all five stored tables, replays the 49 residues in the Lean kernel and runs the mutations. Part of `--quick`. | Shares the heat kernel, the signed moment rule and the cuts with the producers. Does not recompute `Xr`, `Ar`, `R0` or the derivation of `G_lead`. | Merged from `9b6c14d`, then completed. |
-| The crossed rational input and the complete on-shell sequence for $n=2$ to $50$ (100 photons) | [streamed.csv](matching/streamed.csv) with its [run record](matching/streamed.md), [sequence.csv](matching/sequence.csv) | `bash research/qed/check.sh --matching` rebuilds all 49 rows, compares $X_r$ with the four-dimensional values and replays the assembly in Lean. `bash research/qed/exchange/check.sh --hundred` integrates the last row again (six minutes). | Exact results at 49 orders under the stated integral, regulator and on-shell hypotheses. Both routes to $X_r$ use the two-loop jet $V_1$ and the heat kernel. No standard level repeats rows 9 to 49 of the stream. `bash research/qed/exchange/stream.sh` does (75 minutes). So far it has repeated rows 2 to 26. | Rows 35 to 50 adopted from a clean run at `8f259f3`. The older sweep at `6bb91bd` is superseded. [hundred.txt](exchange/hundred.txt) and [hundred.parts](exchange/hundred.parts) are kept as the record by rank. |
+| The crossed rational input and the complete on-shell sequence for $n=2$ to $50$ (100 photons) | [streamed.csv](matching/streamed.csv) with its [run record](matching/streamed.md), [sequence.csv](matching/sequence.csv) | `bash research/qed/check.sh --matching` rebuilds all 49 rows, compares $X_r$ with the four-dimensional values and replays the assembly in Lean. `bash research/qed/exchange/check.sh --hundred` integrates the last row again (six minutes). | Exact results at 49 orders under the stated integral, regulator and on-shell hypotheses. Both routes to $X_r$ use the two-loop jet $V_1$ and the heat kernel. No standard level repeats rows 9 to 50 of the stream. `bash research/qed/exchange/stream.sh` repeats all 49. It passed at `089bd2b` (69 minutes). | Rows 35 to 50 adopted from a clean run at `8f259f3`. The older sweep at `6bb91bd` is superseded. [hundred.txt](exchange/hundred.txt) and [hundred.parts](exchange/hundred.parts) are kept as the record by rank. |
 | Loop ratios through 100 photons, and their extrapolation | [growth](growth/README.md), values in [ratios.csv](growth/ratios.csv) | `bash research/qed/growth/check.sh`, part of `--quick`. It includes a [recomputation](growth/audit.py) that shares no code with the first. | Rigorous enclosures of 49 ratios. The two-loop limit is proved on paper. The three-loop limit is an extrapolation. The anomalous-moment argument is a heuristic. | Extended from 68 photons, then audited. |
 | A replay of all scalar moments through degree 204, 40,794,180 public rows | [tables](tables/README.md#degree-204-replay), raw output in [replay.txt](tables/replay.txt) | `bash research/qed/tables/check.sh --full` (89 seconds). Part of `--extended`. | Modular and low-index comparisons. No certificate for each row. | Merged from `9b45b16`, which cited a file that was never saved. Its numbers now come from a completed run at `8f259f3`. |
 | A kernel enumeration of the ultraviolet faces of the crossed diagram, and the integer scale that clears its photon endpoints | [exchange](exchange/README.md#2-regulator-matching), [simplex.md](exchange/simplex.md#3-photon-endpoints) | `bash research/qed/exchange/check.sh` checks [Faces.lean](exchange/Faces.lean) on all 64 sets of shrinking edges and compares its support formulas with the signed minors. Part of `--quick`. | The support formulas are inputs to the Lean proof. The passage from exponents to convergent sectors remains a paper argument. | Merged from `fa7e946`, then repaired and audited. |
@@ -148,8 +148,9 @@ $\alpha/2\pi$ of the electron would explain the difference.
 - The large-order behaviour at three loops has no proof, and the literature
   has not been searched systematically for the extra term.
 - Nobody outside this project has confirmed the three-loop coefficients.
-- The adjacent finite part $A_r$ enters every row as well. A separate
-  integration covers it through 12 photons. The other rows have a
+- The adjacent finite part $A_r$ enters every row as well. A [second
+  integration](adjacent/README.md#a-second-integration) covers it through
+  22 photons. The closing review extended it from 12. The other rows have a
   [modular replay](adjacent/README.md#a-second-calculation-of-the-rational-part)
   that shares the analytic pair formula and works modulo one prime.
 - An error in $V_1$ or the crossed trace would move both values of $X_r$. The
@@ -182,9 +183,12 @@ committed tree, on the machine of the [stream record](matching/streamed.md).
 | `bash research/qed/check.sh --quick` | `1fae446`, `553217d` | Passed | 4 minutes |
 | `bash research/qed/check.sh --full` | `b9fd310` | Passed | 12 minutes |
 | `bash research/qed/check.sh --extended` | `1fae446` | Passed | 30 minutes |
+| `bash research/qed/exchange/stream.sh`, all 49 rows | `089bd2b` | Equal to the stored rows | 69 minutes |
+| `bash research/qed/adjacent/check.sh --full` | `c707d6f` | Passed | 3 minutes |
 
 Other jobs ran at the same time. `1fae446` adds the second extrapolation
-and `stream.sh` to `b9fd310`. `553217d` makes three tests stricter. Every
+and `stream.sh` to `b9fd310`. `553217d` makes three tests stricter
+and `c707d6f` adds the position-space check of the adjacent part. Every
 other commit since changes only text.
 
 ## Code committed in the middle of a check
@@ -227,9 +231,7 @@ once more at `089bd2b` in seven minutes beside two other jobs.
   and $V_1$. The [worldline route](worldline/README.md) covers $V_1$ alone.
 - A second derivation of $X_r$, $A_r$ and $R_0$ in the
   [independent](independent/README.md) package, which only cross-reads them.
-- A second integration of $A_r$ beyond 12 photons. Unlike $X_r$ it has none.
-- A full run of `stream.sh`. Rows 27 to 49 have been generated once from
-  these sources and compared by hand.
+- A second integration of $A_r$ beyond 22 photons. Unlike $X_r$ it has none.
 - Mixed helicities beyond four photons, additional electron loops,
   reducible diagrams and finite photon energies.
 - A formal proof that starts from the QED functional integral. The Lean

@@ -197,7 +197,7 @@ second mass coefficient would add $(4-4n)\delta/\pi^4$. The checks confirm
 that $\delta=10^{-9}$, or a relative error of $10^{-12}$ in a single late
 $X_r$ or $R_0$, spoils the last row of ⟨2⟩2 visibly. The second method notices
 $\delta=10^{-14}$. An error in $D_n$ proportional to $U_0$ at every order
-would move the limit without spoiling the convergence. Beyond 12 photons
+would move the limit without spoiling the convergence. Beyond 22 photons
 the [adjacent part](../adjacent/README.md#a-second-calculation-of-the-rational-part)
 of $R_0$ has no second integration that could reveal one.
 

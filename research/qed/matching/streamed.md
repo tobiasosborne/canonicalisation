@@ -23,9 +23,9 @@ bash research/qed/exchange/generate.sh {2..50}   # about 75 minutes on one core
 ```
 
 `bash research/qed/exchange/stream.sh` runs the same command and compares
-every row with the stored ones. It was added after the run. On 2 January
-2027 it generated rows 2 to 26 once more at `1fae446`, in separate calls, and
-all agreed. It has not yet run through rows 27 to 50.
+every row with the stored ones. It was added after the run. A complete
+pass at `089bd2b`, from a clean export on the same machine, ran from 01:53:12
+to 03:01:48 UTC on 2 January 2027 beside other jobs. **All 49 rows agreed.**
 
 Rows 2 to 33 took eight minutes. The second process took 1:07:35 of wall
 time and 4027 seconds of user time, with a peak of 2465 MiB. The
