@@ -95,6 +95,12 @@ research check imports the library. Both read the same
 | `bash research/qed/check.sh --quick`, in an export without the library or the bridge | `2b93bf1` | Passed | 2.2 min |
 | `make check` | `2b93bf1` | Passed. Lean audit unchanged, 24,918 declarations in 338 modules | 5 min |
 | `make book` | `2b93bf1` | Passed, 133 chapters | 1 min |
+| **Run after an independent review of the bridge, one at a time, from a fresh clone** | | | |
+| `bash bridge/qed/check.sh`, first run including both builds | `95fc875` | Passed. The library's readers refuse each damaged claim for the stated reason | 1.5 min |
+| `bash bridge/qed/check.sh --full` | `95fc875` | Passed. One value on every class in both frames | 6.3 min |
+| `bash research/qed/check.sh --quick`, in an export without the library or the bridge | `95fc875` | Passed | 2.1 min |
+| `make check` | `95fc875` | Passed. Lean audit unchanged | 4.8 min |
+| `make book` | `95fc875` | Passed, 133 chapters | 0.8 min |
 | **Recorded earlier tonight** | | | |
 | The run that produced the 49 stored rows | `8f259f3` | Poles and $X_r$ equal to the four-dimensional and lower-loop values. The [record](../research/qed/matching/streamed.md) has the digests | 75 min |
 | **Unresolved** | | | |
@@ -103,6 +109,11 @@ research check imports the library. Both read the same
 The library sources at `46bda00` and `24d4b54` are the same, and later commits
 on `main` leave them unchanged. Except for the bridge runs, the jobs ran side by side, so the
 times are longer than they would be alone.
+
+The review counted the 630 and 45,360 diagrams and every class in the
+[table of the bridge](../bridge/qed/README.md) again with a separate short
+script that uses neither part, and found the same numbers. The commit that
+adds the review's rows changes only this page.
 
 ### What the library pass added
 
