@@ -136,7 +136,7 @@ Choose one verification level.
 No level repeats the stream at every order. All 49 rows take
 [about 75 minutes](matching/streamed.md) with [generate.sh](exchange/generate.sh).
 `bash research/qed/exchange/check.sh --hundred` integrates just the
-100-photon row again, with both channels from the stream.
+100-photon row again in about six minutes, with both channels from the stream.
 
 The [integration record](integration.md) lists recently recovered results,
 the commands that check them and what each leaves open.

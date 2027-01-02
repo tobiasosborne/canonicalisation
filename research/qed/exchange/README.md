@@ -362,7 +362,9 @@ correction of §2. To reproduce this result directly from the two
 scalar streams use `bash research/qed/exchange/check.sh --hundred`.
 This includes the quick checks, then computes each rank, compares the
 rational records and correction separately and verifies the total
-row. The quick checks alone reassemble those records using the separate
+row. The three ranks run as separate processes. On the machine of the
+[run record](../matching/streamed.md) this took 5 minutes 41 seconds, with
+2.5 GB for the largest process. The quick checks alone reassemble those records using the separate
 [period table](../crossed/coefficients.csv). They also reject a sign
 change in the correction and a missing rank. See
 [the scalar valuation argument](simplex.md#5-why-two-scalar-channels-suffice)
