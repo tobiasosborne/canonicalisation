@@ -179,12 +179,13 @@ committed tree, on the machine of the [stream record](matching/streamed.md).
 
 | Command | Revision | Result | Time |
 | --- | --- | --- | ---: |
-| `bash research/qed/check.sh --quick` | `1fae446` | Passed | 4 minutes |
+| `bash research/qed/check.sh --quick` | `1fae446`, `553217d` | Passed | 4 minutes |
 | `bash research/qed/check.sh --full` | `b9fd310` | Passed | 12 minutes |
 | `bash research/qed/check.sh --extended` | `1fae446` | Passed | 30 minutes |
 
 Other jobs ran at the same time. `1fae446` adds the second extrapolation
-and `stream.sh` to `b9fd310`. Later commits change only text.
+and `stream.sh` to `b9fd310`. `553217d` makes three tests stricter. Every
+other commit since changes only text.
 
 ## Code committed in the middle of a check
 
@@ -213,7 +214,8 @@ It is untouched, and no published result depends on it.
 were already public at `8f259f3`. They record the 100-photon row by Wick
 rank. Every quick check reassembles them and compares the row with
 [streamed.csv](matching/streamed.csv). `bash research/qed/exchange/check.sh --hundred`
-integrates them again. This passed on 2 January 2027 in under six minutes.
+integrates them again. This passed on 2 January 2027 in under six minutes, and
+once more at `089bd2b` in seven minutes beside two other jobs.
 
 ## Still unfinished
 
