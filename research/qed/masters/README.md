@@ -65,6 +65,11 @@ The saved results [z2.first.json](z2.first.json),
 contain the full rational master
 coefficients as well as these results after division by
 $\Gamma(1+\epsilon)^3$. All cubic poles vanish.
+The [four-photon claim for a magnetic field](plane.first.json) uses the
+same conventions with the rank-two input of the
+[background calculation](../background/README.md#a-magnetic-field-of-rank-two).
+`check.sh` regenerates that input, compares its digest and replays the claim
+by the second route. The [compiled checker](../ibpcert/README.md) replays it too.
 
 | skeleton | terms | distinct signed square orbits | $\epsilon^{-2}$ | $\epsilon^{-1}$ | finite |
 | --- | ---: | ---: | ---: | ---: | --- |

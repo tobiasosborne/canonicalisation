@@ -142,6 +142,35 @@ def angular4(label,order):
             + Fraction(9,140*3**3)*sum(map(f,diagonals)))
 
 
+def two_planes(s,a):
+    """Self-dual plus anti-self-dual matrix. Twice a unit plane if |s|=|a|=1."""
+    x,y,z = a
+    anti = ((0,x,y,z), (-x,0,-z,y), (-y,z,0,-x), (-z,-y,x,0))
+    return tuple(tuple(u+v for u,v in zip(*rows)) for rows in zip(structure(*s),anti))
+
+
+def plane4(label):
+    """Average of the order-four trace over all oriented planes in d=4.
+
+    J=(s+a)/2 with s,a independent and uniform on two unit spheres. Split the
+    quartic trace by its degree in a. Odd degrees average to zero. The parts
+    of degree (4,0) and (0,4) need the degree-four cubature, (2,2) the axes.
+    """
+    ks,_ = momenta(label,4)
+    axes = [(1,0,0),(0,1,0),(0,0,1)]
+    points = [(t,Fraction(2,15)) for t in axes]
+    points += [((1,i,j),Fraction(3,20*9)) for i,j in product((-1,1),repeat=2)]
+    zero = (0,0,0)
+    @cache
+    def f(s,a):
+        return inverse_trace(label,ks,two_planes(s,a),4)
+    total = sum(w*(f(t,zero)+f(zero,t)) for t,w in points)
+    for s,a in product(axes,repeat=2):
+        even = (f(s,a)+f(s,tuple(-x for x in a)))/2
+        total += (even-f(s,zero)-f(zero,a))/9
+    return total/2**4
+
+
 def polynomial(coeffs,d):
     return sum(c*d**j for j,c in enumerate(coeffs))
 

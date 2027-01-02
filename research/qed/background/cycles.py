@@ -101,10 +101,10 @@ def poly_gcd(a,b):
 
 
 @cache
-def system(n):
+def system(n,rank=4):
     if not n:
         return (1,),{():(1,)}
-    smaller, coeff = system(n-2)
+    smaller, coeff = system(n-2,rank)
     shapes = list(partitions(n))
     matrix, rhs = [], []
     for shape in shapes:
@@ -122,7 +122,7 @@ def system(n):
         matrix.append([row[k] for k in shapes])
         k = shape[0]
         if k==2:
-            rhs.append(scale(coeff[shape[1:]],-4))
+            rhs.append(scale(coeff[shape[1:]],-rank))
         else:
             rhs.append(scale(coeff[(k-2,)+shape[1:]],-1))
     den = times(determinant(matrix),smaller)
@@ -138,7 +138,7 @@ def system(n):
 
 
 @cache
-def mixed(cycles):
+def mixed(cycles,rank=4):
     """Uncontract one internal edge of J², using the same denominator throughout."""
     for i,word in enumerate(cycles):
         if 2 not in word:
@@ -151,12 +151,12 @@ def mixed(cycles):
         for loops,full in restore(mate,pair):
             sign,key = classify(colors,full)
             if sign:
-                p = mixed(key)
+                p = mixed(key,rank)
                 if p:
                     ans = plus(ans,(0,)*loops+scale(p,sign))
         return ans
     shape = tuple(map(len,cycles))
-    return system(sum(shape))[1][shape]
+    return system(sum(shape),rank)[1][shape]
 
 
 @cache
@@ -165,7 +165,7 @@ def pair_key(a,b):
 
 
 @lru_cache(maxsize=6000)
-def paths(a,b,word,rest,closed):
+def paths(a,b,word,rest,closed,rank=4):
     """Extend from endpoint b or close the current oriented path."""
     result = defaultdict(tuple)
     sign,cycle = necklace(word)
@@ -173,9 +173,9 @@ def paths(a,b,word,rest,closed):
         done = tuple(sorted(closed+(cycle,)))
         if rest:
             i,j,h = rest[0]
-            table = paths(i,j,(h,),rest[1:],done)
+            table = paths(i,j,(h,),rest[1:],done,rank)
         else:
-            table = {():mixed(done)}
+            table = {():mixed(done,rank)}
         dot = pair_key(a,b)
         for dots,p in table.items():
             result[tuple(sorted(dots+(dot,)))] = scale(p,sign)
@@ -183,36 +183,36 @@ def paths(a,b,word,rest,closed):
         rem = rest[:k]+rest[k+1:]
         for x,y,s in ((i,j,1),(j,i,(-1)**h)):
             dot = pair_key(b,x)
-            for dots,p in paths(a,y,word+(h,),rem,closed).items():
+            for dots,p in paths(a,y,word+(h,),rem,closed,rank).items():
                 key = tuple(sorted(dots+(dot,)))
                 result[key] = plus(result[key],scale(p,s))
     return {k:v for k,v in result.items() if v}
 
 
 @cache
-def denominator(order):
+def denominator(order,rank=4):
     den = (1,)
     for n in range(2,order+1,2):
-        (factor,),_ = cancel([system(n)[0]],den,n)
+        (factor,),_ = cancel([system(n,rank)[0]],den,n)
         den = times(den,factor)
     return den
 
 
 @cache
-def base_average(dots,order):
+def base_average(dots,order,rank=4):
     if not dots:
-        return {():denominator(order)}
+        return {():denominator(order,rank)}
     n = sum(h for _,_,h in dots)
     if n%2:
         return {}
     if n>order:
         raise ValueError('too many field factors')
-    coeff = divide(denominator(order),system(n)[0])
+    coeff = divide(denominator(order,rank),system(n,rank)[0])
     i,j,h = dots[0]
-    return {key:times(p,coeff) for key,p in paths(i,j,(h,),dots[1:],()).items()}
+    return {key:times(p,coeff) for key,p in paths(i,j,(h,),dots[1:],(),rank).items()}
 
 @cache
-def average(dots,order):
+def average(dots,order,rank=4):
     """Reuse the orbit of a dot monomial under permutations of its ≤4 labels."""
     labels = sorted({i for a,b,h in dots for i in (a,b)})
     best = None
@@ -224,4 +224,4 @@ def average(dots,order):
             best,back = candidate,perm
             sign = (-1)**sum(h for a,b,h in dots if inv[a]>inv[b])
     return {tuple(sorted(pair_key(back[i],back[j]) for i,j in pairs)):scale(p,sign)
-            for pairs,p in base_average(best,order).items()}
+            for pairs,p in base_average(best,order,rank).items()}

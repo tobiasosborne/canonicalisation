@@ -8,8 +8,8 @@ strand is settled, including when the answer is to drop it.
 | Result | Canonical home | Evidence and commands | Limitations | Disposition |
 | --- | --- | --- | --- | --- |
 | A four-dimensional calculation of the crossed finite coefficient $X_r$ for $n=2$ to $50$ (100 photons) | [crossed/bulk](crossed/bulk/README.md), values in [coefficients.csv](crossed/bulk/coefficients.csv) | `bash research/qed/crossed/check.sh` compares with every stored stream row (now $n=2$ to $34$, and $50$). `--full` integrates all 49 rows again. | Exact agreement at finitely many orders, with no theorem for all $n$. The heat kernel and the two-loop jet $V_1$ are common to both routes. Details below. | Merged from `ed1653a`, then audited and extended. |
-| A right-angle projection that tests the ++−− coefficient at four photons, on every master in $\mathbb Q(d)$ | [labelled](labelled/README.md#a-third-projection-at-right-angles), claim in [normal.first.json](labelled/inputs/normal.first.json) | `bash research/qed/labelled/check.sh --quick` checks the saved claim, the lower loops and altered inputs. `check.sh --emit DIR` recomputes it, `certify.sh DIR --normal` replays the reduction in compiled Lean. | Shares the diagram list, trace recursion, tensor solver and reduction with the mixed sum. A common factor in all labelled sums is invisible to it. | Merged from `5de3489`, then audited and extended. |
-| A rank-two background that gives the ++−− coefficient without labelled diagrams | None yet. The draft is `origin/wip/2026-12-31/qed-analytic-background` at `d6ae3ec`. | None public. See below. | Not merged, not documented as a result. | **Open.** |
+| A right-angle projection that tests the ++−− coefficient at four photons, on every master in $\mathbb Q(d)$ | [labelled](labelled/README.md#a-third-projection-at-right-angles), claim in [normal.first.json](labelled/inputs/normal.first.json) | `bash research/qed/labelled/check.sh --quick` checks the saved claim, the lower loops and altered inputs. `check.sh --emit DIR` recomputes it, `certify.sh DIR --normal` replays the reduction in compiled Lean. | Shares the diagram list, trace recursion, tensor solver and reduction with the mixed sum. A common factor in all labelled sums is invisible to it. The next row fixes that factor. | Merged from `5de3489`, then audited and extended. |
+| A rank-two background that gives the ++−− coefficient without labelled diagrams, on every master in $\mathbb Q(d)$ | [background](background/README.md#a-magnetic-field-of-rank-two) for the field, [labelled](labelled/README.md#a-check-without-labelled-diagrams) for the comparison, claim in [plane.first.json](masters/plane.first.json) | `bash research/qed/background/check.sh` tests the integrand, `bash research/qed/masters/check.sh` regenerates and replays the claim, `bash research/qed/ibpcert/check.sh 2` replays it in compiled Lean, `python3 -B research/qed/labelled/probes.py` compares five probes. All are part of `--quick`. | Shares the scalar reduction and master values with the labelled sums, and the generator with the self-dual background. Four photons only. | Merged from `d6ae3ec`, then completed. |
 
 ## The four-dimensional crossed calculation
 
@@ -63,34 +63,29 @@ input was reproduced byte for byte by a fresh run.
   Euclidean sign of $Y^2$ and the symmetry group of the wrong frame.
 - The three-loop sum runs in several processes. The result is unchanged.
 
-**Open: the rank-two background.** In a magnetic field $F=fJ$ with $J$ of
-rank two, $X=2f^2$ and $Y=0$. In the self-dual field of rank four,
-$X=4f^2$ and $Y^2=-X^2$. Let $R_2,R_4$ be the coefficients of $b^4$ for one
-pairing and $w=2,1$ the number of pairings of type AABB, ABAB. The expected
-relations are $wR_4=P$ and $8wR_2=P+2M$. Lean checks this algebra
-(`constant_fields`, `rank_prediction`, `background_probes` in
-[Diagram.lean](labelled/Diagram.lean)).
+## The rank-two background
 
-Trial runs of the draft in a scratch directory, with its own generator and
-the reduction of [masters](masters/README.md), gave these results.
+**Recovered.** The draft `d6ae3ec` let the generator accept a field of
+rank two but had no public option, checks or documentation. The default
+self-dual input is unchanged byte for byte.
 
-- The default rank-four input is byte-identical to [z2.json](background/z2.json).
-- The second relation holds on each master in both channels over $\mathbb Q(d)$.
-- At order $b^2$ the rank-two coefficient is half the rank-four one on each
-  master, as the single invariant $X$ requires.
+**Added.**
 
-These are observations, not a public check. To finish:
+- `--rank 2` in [generate.py](background/generate.py). The reduced claim and the digest
+  of its input are stored. The input is regenerated in every check.
+- The derivation for one plane, with its heat kernel, spin factor and moments
+  in [Background.lean](background/Background.lean).
+- Comparison with the direct inverse at a point in $d=6$ and averaged over
+  all planes in $d=4$. The two-loop value $-8/81$ tests the absolute
+  normalisation.
+- Two rows in [probes.py](labelled/probes.py). Mutations confuse the rank with
+  $\operatorname{tr}1=4$, exchange the channel weights, drop the root factor
+  and multiply all labelled sums by a common factor. All are rejected.
 
-1. Merge `d6ae3ec`. Add a `--rank 2` option to
-   [generate.py](background/generate.py). Generation takes seconds.
-2. Store the reduced claim and input digest beside the
-   [other master claims](masters/README.md). Replay them with
-   [replay.py](masters/replay.py) and the compiled Lean checker.
-3. Compare the rank-two integrand with the finite-dimensional inverse in
-   [oracle.py](background/oracle.py), and its tensor averages between the
-   two projection codes. Add mutations that confuse the rank of $J$ with
-   $\operatorname{tr}1=4$.
-4. Add the two background rows to [probes.py](labelled/probes.py). They fix
-   the normalisation that the labelled sums cannot see.
-5. Extend the derivation in [background](background/README.md): one plane
-   gives $B^2=-1$, $A=\sec(ws)$ and spin factor $1+tB$.
+**Open.**
+
+- At six and eight photons the magnetic field measures a different
+  combination of invariants. No labelled sum is available there to
+  compare with.
+- The agreement is exact at four photons. That the constant field and the
+  low-energy amplitude give the same quartic is a hypothesis.

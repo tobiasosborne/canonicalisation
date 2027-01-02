@@ -38,6 +38,9 @@ here with warnings as errors, checks the closed [examples](Examples.lean),
 prints the axiom reports, runs the [oracle and corruptions](tests.py),
 checks each input digest and replays both skeletons. The working files
 are local to `build/`. The executable also accepts one skeleton at a time.
+With the argument 2 the script also replays the four-photon claim of the
+[magnetic field](../background/README.md#a-magnetic-field-of-rank-two). Its
+input and scales are regenerated in `build/`.
 
 ```sh
 build/replay ../background/z3.json ../masters/z3.first.json ABAB hints/z3.ABAB.json

@@ -42,4 +42,15 @@ for n in "$@"; do
         echo "Replaying z$n $key"
         build/replay "../background/z$n.json" "$claim" "$key" "hints/z$n.$key.json"
     done
+    if [[ $n == 2 ]]; then
+        # The magnetic input is small enough to regenerate with its scales.
+        python3 ../background/generate.py 2 build/plane.json --rank 2
+        (cd build && sha256sum --check -) < ../masters/plane.first.sha256
+        for key in AABB ABAB; do
+            echo "Replaying the magnetic input $key"
+            run=(build/replay build/plane.json ../masters/plane.first.json "$key")
+            "${run[@]}" --graph | python3 scales.py > "build/plane.$key.json"
+            "${run[@]}" "build/plane.$key.json"
+        done
+    fi
 done
