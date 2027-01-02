@@ -491,3 +491,33 @@ exceptional evaluations in the kernel, verify the C++ layout or
 Python implementation, or certify every output number. The table
 supplies scalar integrals only. Applying the exchange source, its
 boundaries and on-shell matching are separate calculations.
+
+## Degree 204 replay
+
+[replay.txt](replay.txt) is the unedited output of one end-to-end run at
+00:51:49 UTC on 2 January 2027. The sources were a clean export of `8f259f3`,
+and this directory's programs have not changed since. The run took
+**89 seconds** of wall time and 90 of user time, with a peak of 603 MiB, on
+an Intel Core i7-1365U with 30 GiB of RAM. The machine was shared. This is
+a feasibility measurement, with no speed comparison. From this directory use
+`/usr/bin/time -v bash check.sh --full`. The run used g++ 13.3.0
+(`-std=c++17 -O3 -Wall -Wextra -Werror -pedantic`), GMP 6.3.0
+(`-lgmpxx -lgmp`), Lean 4.37.1 with one thread and Python 3.12.3.
+The script runs the stages sequentially at nice level 12.
+
+| Half-dimension at zero | Public rows per projection | Photon pairs |
+| ---: | ---: | ---: |
+| 2 | 1,456,935 | 1 |
+| 3 | 5,827,740 | 4 |
+| 4 | 13,112,415 | 9 |
+
+Both projections together visit 40,794,180 public rows. [check.cpp](check.cpp)
+counts them as it looks up each one with $a=0$, and requires the total
+$(H-1)^2\binom{207}{3}$ for each half-dimension $H$ and projection. The
+stream also computes auxiliary and out-of-support cells to complete
+the active layers. The measurement includes compiling the checker,
+Lean, generation, consistency tests, 1,010 cross-dimension identities
+per projection, the exact low-index comparisons and the modular replay.
+The 109-row seed file occupies 8,480 bytes. The other moments are
+regenerated and consumed in memory. There is no stored per-row
+certificate or kernel proof of those individual values.
