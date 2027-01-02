@@ -60,22 +60,22 @@ research check imports the library. Both read the same
 | `make deep-check`, which adds the curvature, atlas, table, QED and million-item checks | `17b76b8` | Passed | 4.3 min |
 | `make replay`, fresh Lean kernel | `46bda00` | Passed | 5.8 min |
 | `cargo +1.85.0 test --locked` | `46bda00` | Passed. 545 tests, 8 skipped | 3.4 min |
-| `cargo package --locked`, then its test suite | `46bda00` | Passed. 545 tests, 8 skipped. The package holds 287 files, none from `research/` | 3 min |
+| `cargo package --locked`, then its test suite | `46bda00` | Passed. 545 tests, 8 skipped. The package holds 287 files, none from `research/` | 1.3 min for the suite |
 | `make book` | `164db80` and this page | Passed | 1 min |
 | **Run tonight, research, from a clean export** | | | |
 | `bash research/qed/check.sh --full` | `b9fd310` | Passed | 12 min |
 | `bash research/qed/check.sh --extended` | `1fae446` | Passed | 30 min |
-| `bash research/qed/check.sh --quick` | `1fae446` | Passed | 4 min |
+| `bash research/qed/check.sh --quick` | `553217d` | Passed | 4 min |
+| `bash research/qed/exchange/check.sh --hundred`, the 100-photon row by Wick rank | `089bd2b` | Equal to the stored row | 7 min |
 | `bash research/qed/exchange/stream.sh`, rows 2 to 26 | `1fae446` | Equal to the stored rows | 3 min |
 | **Recorded earlier, not repeated** | | | |
-| All 49 rows of the crossed stream | `8f259f3` | Equal to every independent value. The [record](../research/qed/matching/streamed.md) has the digests. The generator has not changed since | 75 min |
-| The 100-photon row by Wick rank | `b9fd310` | Equal to the stored row | 6 min |
+| All 49 rows of the crossed stream | `8f259f3` | Poles and $X_r$ equal to the four-dimensional and lower-loop values. The [record](../research/qed/matching/streamed.md) has the digests. The generator has not changed since | 75 min |
 | **Unresolved** | | | |
 | A complete run of `research/qed/exchange/stream.sh` | | Rows 27 to 50 have not been through this command | 75 min expected |
 | The three-loop limit, and every statement for all $n$ | | Open, see [below](#risks-and-open-questions-in-the-research) | |
 
-The library sources at `46bda00` and `24d4b54` are the same. Later commits
-on `main` change only documentation. The jobs ran side by side, so the
+The library sources at `46bda00` and `24d4b54` are the same, and later commits
+on `main` leave them unchanged. The jobs ran side by side, so the
 times are longer than they would be alone.
 
 ### What the library pass added
@@ -155,12 +155,21 @@ mislead a caller.
   known two-loop limit. This is evidence at finite order for the ratio in
   this sector. The expansion is not proved and nobody outside the project has
   confirmed the coefficients. See the [growth page](../research/qed/growth/README.md).
-- **Both finite parts share two inputs.** The crossed rational number $X_r$
-  comes from two integrations that agree at all 49 orders. Both use the same heat
-  kernel and the finite two-loop term $V_1$. An error there would move both.
-  The [worldline route](../research/qed/worldline/README.md) checks $V_1$ at
-  every order. The momentum calculation avoids the kernel, through
-  eight photons only.
+- **The two values of $X_r$ share two inputs.** This crossed rational number
+  comes from two integrations that agree at all 49 orders. Both read the heat
+  kernel, Wick contractions and spin trace from
+  [one file](../research/qed/series/kernel.py), and both use the finite
+  two-loop term $V_1$. An error there would move both. The
+  [worldline route](../research/qed/worldline/README.md) checks $V_1$ at
+  every order, and the [independent package](../research/qed/independent/README.md)
+  derives the trace again from the same heat kernel. The momentum calculation
+  avoids the kernel, through eight photons only.
+- **The adjacent finite part $A_r$ has one integration beyond 12 photons.** It
+  enters every three-loop coefficient and thus the ratio above. The
+  [later rows](../research/qed/adjacent/README.md)
+  are recomputed only modulo the prime 65,537, from the same analytic
+  formula. That formula agrees with other integrations at five orders.
+  An error it makes only at higher orders would pass.
 - **The second derivation has gaps.** The [independent package](../research/qed/independent/README.md)
   reads $X_r$, the adjacent finite part $A_r$ and the finite remainder $R_0$
   only to compare stored tables. It does not recompute them.
