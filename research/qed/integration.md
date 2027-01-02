@@ -10,6 +10,7 @@ strand is settled, including when the answer is to drop it.
 | A four-dimensional calculation of the crossed finite coefficient $X_r$ for $n=2$ to $50$ (100 photons) | [crossed/bulk](crossed/bulk/README.md), values in [coefficients.csv](crossed/bulk/coefficients.csv) | `bash research/qed/crossed/check.sh` compares with every stored stream row (now $n=2$ to $34$, and $50$). `--full` integrates all 49 rows again. | Exact agreement at finitely many orders, with no theorem for all $n$. The heat kernel and the two-loop jet $V_1$ are common to both routes. Details below. | Merged from `ed1653a`, then audited and extended. |
 | A right-angle projection that tests the ++−− coefficient at four photons, on every master in $\mathbb Q(d)$ | [labelled](labelled/README.md#a-third-projection-at-right-angles), claim in [normal.first.json](labelled/inputs/normal.first.json) | `bash research/qed/labelled/check.sh --quick` checks the saved claim, the lower loops and altered inputs. `check.sh --emit DIR` recomputes it, `certify.sh DIR --normal` replays the reduction in compiled Lean. | Shares the diagram list, trace recursion, tensor solver and reduction with the mixed sum. A common factor in all labelled sums is invisible to it. The next row fixes that factor. | Merged from `5de3489`, then audited and extended. |
 | A rank-two background that gives the ++−− coefficient without labelled diagrams, on every master in $\mathbb Q(d)$ | [background](background/README.md#a-magnetic-field-of-rank-two) for the field, [labelled](labelled/README.md#a-check-without-labelled-diagrams) for the comparison, claim in [plane.first.json](masters/plane.first.json) | `bash research/qed/background/check.sh` tests the integrand, `bash research/qed/masters/check.sh` regenerates and replays the claim, `bash research/qed/ibpcert/check.sh 2` replays it in compiled Lean, `python3 -B research/qed/labelled/probes.py` compares five probes. All are part of `--quick`. | Shares the scalar reduction and master values with the labelled sums, and the generator with the self-dual background. Four photons only. | Merged from `d6ae3ec`, then completed. |
+| A second derivation of the crossed projections: 232 trace modes, `B_lead` for $n=2$ to $50$, the parent traces, the minors and the ultraviolet census | [independent](independent/README.md) | `bash research/qed/independent/check.sh` (15 seconds) compares with the producers and all five stored tables, replays the 49 residues in the Lean kernel and runs the mutations. Part of `--quick`. | Shares the heat kernel, the signed moment rule and the cuts with the producers. Does not recompute `Xr`, `Ar`, `R0` or the derivation of `G_lead`. | Merged from `9b6c14d`, then completed. |
 
 ## The four-dimensional crossed calculation
 
@@ -89,3 +90,29 @@ self-dual input is unchanged byte for byte.
   compare with.
 - The agreement is exact at four photons. That the constant field and the
   low-energy amplitude give the same quartic is a hypothesis.
+
+## The independent review of the projections
+
+**Recovered.** The draft `9b6c14d` came from a review of `3ae71f3`. It
+held four Python libraries and four Lean files, with no program that used
+them. One Lean proof did not compile. Once run, every reconstruction
+agreed with the stored values. No stored number changed.
+
+**Added.**
+
+- [audit.py](independent/audit.py), which passes producer output to the
+  reconstructions, and [checks.py](independent/checks.py) with the mutations.
+- The repaired `coeff_congr` in [Replay.lean](independent/Replay.lean), with its
+  statement unchanged, and [replay.py](independent/replay.py), which states the
+  49 residues, seven minors and the census as closed theorems.
+- A test that the reconstructions import no producer.
+
+**Open.**
+
+- The signed moment rule of [banana.md](crossed/banana.md) is common to both
+  evaluations of `B_lead`. A direct integration checks the complete $\zeta(3)$
+  coefficient only through 16 photons.
+- `R0` beyond the orders in the [matching](matching/README.md) table and the
+  derivation of `G_lead` have no second route in this package.
+- The bounds on pole orders in [Masters.lean](independent/Masters.lean) take the
+  continued beta and Dirichlet integrals as premises.

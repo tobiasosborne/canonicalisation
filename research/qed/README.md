@@ -64,7 +64,9 @@ supplies the [rational crossed input](matching/streamed.csv). Higher rows
 are partial, with [one rational number](matching/periods.md) still required
 per order. A [separate integral in four dimensions](crossed/bulk/README.md)
 reproduces this number at every stored order and at 100 photons. It also
-fixes a prediction for the missing rows before they are computed. The [loop ratios](growth/README.md) include rational bounds
+fixes a prediction for the missing rows before they are computed. A
+[second derivation](independent/README.md) of the crossed trace and of the
+four-mass projection agrees at all 49 orders. The [loop ratios](growth/README.md) include rational bounds
 for the numerical error in evaluating the periods.
 
 At four photons, a [sum over the 630 ordinary labelled diagrams](labelled/README.md)
@@ -107,6 +109,7 @@ Choose one verification level.
 - `--matching` checks the saved data, the exact change of basis, all
   49 lower-loop and period projections and the mass algebra.
 - `--quick` runs the focused checks for the individual methods as well,
+  including the [second derivation](independent/README.md) of the projections,
   including the [compiled Lean reduction checker](ibpcert/README.md)
   at four photons and the [ratio enclosures](growth/README.md).
 - `--full` also regenerates the four- and six-photon momentum inputs
