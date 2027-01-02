@@ -186,16 +186,29 @@ def table (P : Nat) (w : Word) : Graph :=
     if a < P then w.length + a
     else ((List.range w.length).find? fun j => j != i && w[j]? == some a).getD i)
 
-/-- Rename the external photons and, if asked, reverse every arrow. -/
+/-- Rename external photon `j` to `names[j]` and, if asked, reverse every arrow. -/
 structure Move where
   reverse : Bool
   names : List Nat
   deriving DecidableEq, Repr
 
+/-- The move on a diagram itself. Vertices and internal photons stay in place. -/
+def Move.graph (m : Move) (g : Graph) : Graph :=
+  ⟨[], if m.reverse then inverse g.next else g.next, g.photon.map fun x =>
+    if x < g.size then x else g.size + m.names.getD (x - g.size) (x - g.size)⟩
+
+/-- The same move on a word. -/
 def Move.act (P : Nat) (m : Move) (w : Word) : Word :=
   normal P ((if m.reverse then w.reverse else w).map fun a => m.names.getD a a)
 
 def acts (P : Nat) (moves : List Move) : List (Word → Word) := moves.map (Move.act P)
+
+/-- On every representative, moving the diagram and then asking the library for
+its normal form gives the table of the moved word. -/
+def exhibited (P : Nat) (moves : List Move) (cs : List (Class Word)) : Bool :=
+  cs.all fun c => moves.all fun m =>
+    let g := m.graph (table P c.rep)
+    diagram g && decide (least g = table P (m.act P c.rep))
 
 /-- Everything the replay establishes about its four lists. Here `n` and `p`
 count the vertices and the named photons other than photon zero. -/
@@ -204,6 +217,8 @@ structure Accepted (n p : Nat) (rows : List QEDBatch.Row) (words : List Word)
   library : Replay.Complete n p rows
   bijection : (words.map (table (p+1))).Perm (rows.map QEDBatch.Row.input)
   partition : Exact (acts (p+1) moves) words cs
+  moved : ∀ c ∈ cs, ∀ m ∈ moves, Diagram (m.graph (table (p+1) c.rep)) ∧
+    least (m.graph (table (p+1) c.rep)) = table (p+1) (m.act (p+1) c.rep)
 
 /-- The library's own replay, run on the same rows. -/
 def complete (n p : Nat) (rows : List QEDBatch.Row) : Bool :=
@@ -215,7 +230,7 @@ def accept (n p : Nat) (rows : List QEDBatch.Row) (words : List Word)
     (moves : List Move) (cs : List (Class Word)) : Bool :=
   complete n p rows &&
   decide ((words.map (table (p+1))).Perm (rows.map QEDBatch.Row.input)) &&
-  exact (acts (p+1) moves) words cs
+  exact (acts (p+1) moves) words cs && exhibited (p+1) moves cs
 
 variable {n p : Nat} {rows : List QEDBatch.Row} {words : List Word}
   {moves : List Move} {cs : List (Class Word)}
@@ -223,8 +238,11 @@ variable {n p : Nat} {rows : List QEDBatch.Row} {words : List Word}
 theorem accepted (ok : accept n p rows words moves cs = true) :
     Accepted n p rows words moves cs := by
   simp only [accept, Bool.and_eq_true, decide_eq_true_eq] at ok
-  obtain ⟨⟨a, b⟩, c⟩ := ok
-  refine ⟨?_, b, exact_iff.mp c⟩
+  obtain ⟨⟨⟨a, b⟩, c⟩, e⟩ := ok
+  refine ⟨?_, b, exact_iff.mp c, ?_⟩
+  rotate_left
+  · simpa only [exhibited, List.all_eq_true, Bool.and_eq_true, decide_eq_true_eq,
+      diagram_iff] using e
   unfold complete at a
   split at a
   · rename_i t run
@@ -249,6 +267,30 @@ theorem unique_word {g : Graph} (hg : Rooted g n p) :
     (R := fun x y => table (p+1) x = table (p+1) y → x = y) (fun _ _ _ => rfl)
     (nd.imp fun h q => absurd q h) (nd.imp fun h q => absurd q.symm h) hv hw (q.trans e.symm)
 
+theorem rooted {w : Word} (hw : w ∈ words) : Rooted (table (p+1) w) n p :=
+  mem_tables.mp (a.perm.mem_iff.mp (List.mem_map_of_mem hw))
+
+/-- A class in the library's own terms. It holds the diagrams isomorphic, with
+external names and arrows respected, to a moved copy of its representative. -/
+theorem class_iff {c : Class Word} (hc : c ∈ cs) {w : Word} (hw : w ∈ words) :
+    w ∈ orbit (acts (p+1) moves) c.rep ↔
+      ∃ m ∈ moves, Same (m.graph (table (p+1) c.rep)) (table (p+1) w) := by
+  have shape := (a.rooted hw).single.diagram
+  constructor
+  · intro h
+    obtain ⟨k, hk, rfl⟩ := mem_orbit.mp h
+    obtain ⟨m, hm, rfl⟩ := List.mem_map.mp hk
+    obtain ⟨d, e⟩ := a.moved c hc m hm
+    exact ⟨m, hm, (least_eq_iff d shape).mp (e.trans (a.rooted hw).least_eq.symm)⟩
+  · rintro ⟨m, hm, same⟩
+    obtain ⟨d, e⟩ := a.moved c hc m hm
+    have image : m.act (p+1) c.rep ∈ orbit (acts (p+1) moves) c.rep :=
+      mem_orbit.mpr ⟨_, List.mem_map_of_mem hm, rfl⟩
+    have eq := e.symm.trans (((least_eq_iff d shape).mpr same).trans (a.rooted hw).least_eq)
+    obtain ⟨v, _, _, unique⟩ := a.unique_word (a.rooted hw)
+    rw [unique w hw rfl, ← unique _ ((a.partition.mem _).mpr ⟨c, hc, image⟩) eq]
+    exact image
+
 section Sum
 variable {R : Type} [Lean.Grind.CommRing R]
 open Labelled (total)
@@ -262,15 +304,15 @@ theorem labelled_sum (f : Graph → R)
   rw [← Labelled.permute f a.perm, total_map]
   exact weighted_sum a.partition (fun w => f (table (p+1) w)) constant
 
-/-- Invariance under each single move is enough. -/
-theorem invariant_sum (f : Graph → R)
-    (invariant : ∀ w ∈ words, ∀ m ∈ moves,
-      f (table (p+1) (m.act (p+1) w)) = f (table (p+1) w)) :
+/-- The hypothesis stated on diagrams. The integrand does not depend on the
+numbering of the vertices, and the listed moves preserve it. -/
+theorem invariant_sum (f : Graph → R) (numbering : ∀ g h, Same g h → f g = f h)
+    (invariant : ∀ g, Rooted g n p → ∀ m ∈ moves, f (m.graph g) = f g) :
     total f (tables n p) = total (fun c => (c.weight : R) * f (table (p+1) c.rep)) cs := by
-  refine a.labelled_sum f
-    (constant_of_invariant a.partition (fun w => f (table (p+1) w)) fun w hw m hm => ?_)
-  obtain ⟨k, hk, rfl⟩ := List.mem_map.mp hm
-  exact invariant w hw k hk
+  refine a.labelled_sum f fun c hc w hw => ?_
+  obtain ⟨m, hm, same⟩ := (a.class_iff hc ((a.partition.mem w).mpr ⟨c, hc, hw⟩)).mp hw
+  rw [← numbering _ _ same]
+  exact invariant _ (a.rooted ((a.partition.mem _).mpr ⟨c, hc, a.partition.here c hc⟩)) m hm
 
 /-- The sign of the closed electron loop, as the library reports it. -/
 def sign (g : Graph) : R := if (classify g).negative then -1 else 1
@@ -327,6 +369,12 @@ theorem constant_needed :
 
 /-- info: 'Bridge.Accepted.unique_word' depends on axioms: [propext, Classical.choice, Quot.sound] -/
 #guard_msgs in #print axioms Accepted.unique_word
+
+/-- info: 'Bridge.Accepted.class_iff' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in #print axioms Accepted.class_iff
+
+/-- info: 'Bridge.Accepted.invariant_sum' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in #print axioms Accepted.invariant_sum
 
 /-- info: 'Bridge.Accepted.signed_sum' depends on axioms: [propext, Classical.choice, Quot.sound] -/
 #guard_msgs in #print axioms Accepted.signed_sum

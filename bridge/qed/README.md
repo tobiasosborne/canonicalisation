@@ -145,11 +145,12 @@ enumeration. QED.
 ### ⟨1⟩2. The classes are exactly the orbits
 
 **⟨2⟩1.** A move renames the external photons and may reverse the arrows.
-Afterwards start again at photon 0 and name the internal photons in
-order (`Move.act`).
+On a diagram the vertices and internal photons stay in place
+(`Move.graph`). On a word, start again at photon 0 afterwards and name the
+internal photons in order (`Move.act`).
 
 **⟨2⟩2.** The replay checks the following for the listed moves $G$ and
-classes (`exact`, `exact_iff`).
+classes (`exact`, `exact_iff`, `exhibited`).
 
 1. The distinct images of the representatives, taken together, are the
    630 words, each once.
@@ -157,6 +158,8 @@ classes (`exact`, `exact_iff`).
 3. Its stated weight is its number of distinct images.
 4. Its stated stabiliser order $k$ is the number of moves fixing the
    representative, and $w\,k=|G|$.
+5. Move the diagram of a representative and take the library's normal form.
+   The result is the table of the moved word.
 
 **⟨2⟩3.** Apply any sequence of moves to a representative. By 2 the
 result stays in the class. By 1 and the definition of an image, every member is one move
@@ -164,7 +167,13 @@ away. So a class is everything that can be reached (`Exact.linked`).
 
 **⟨2⟩4.** By 1 two different classes share no word. No diagram can
 be moved into both (`Exact.separate`), so nothing was split. The weights add up to 630
-(`Exact.mass`). The argument uses no group law, since 2 was checked. QED.
+(`Exact.mass`). The argument uses no group law, since 2 was checked.
+
+**⟨2⟩5.** Two diagrams have the same normal form exactly when they are isomorphic
+with external names and arrows respected ([`least_eq_iff`](../../lean/Canon/QEDGraphCanonical.lean)).
+With 5 and ⟨1⟩1, a listed diagram belongs to a class exactly when it is
+isomorphic to a moved copy of the representative (`Accepted.class_iff`).
+This states the classes without reference to words. QED.
 
 ### ⟨1⟩3. Which moves preserve the integrand
 
@@ -201,10 +210,11 @@ reduction identities. QED, conditional on the stated hypotheses. ⟨1⟩5 replac
 
 **⟨2⟩1.** By ⟨1⟩2 the sum over the words is a sum over the classes. On a class
 with one value $f(r)$ it is $w_r f(r)$ (`weighted_sum`, which uses
-[`Labelled.reuse`](../../research/qed/labelled/Diagram.lean)). Invariance under each
-single move suffices (`constant_of_invariant`, `Accepted.invariant_sum`).
+[`Labelled.reuse`](../../research/qed/labelled/Diagram.lean)).
 
 **⟨2⟩2.** Transfer to the library's diagrams by ⟨1⟩1 (`Accepted.labelled_sum`).
+By ⟨1⟩2⟨2⟩5 it suffices that $f$ ignores the numbering of the vertices and is
+preserved by each listed move of a diagram (`Accepted.invariant_sum`).
 
 **⟨2⟩3.** Every rooted circle has negative sign by the library's
 classification theorem. Take out the common factor (`Accepted.signed_sum`). QED.
@@ -230,7 +240,7 @@ claims into the renormalised coefficients. **QED.**
 
 | Level | What it covers |
 |---|---|
-| Proved in Lean | An accepted list of rows is complete. A list of words, moves and classes accepted by `accept` gives the bijection, exact orbits, sizes and stabilisers, and the signed weighted sum for **any** $f$ constant on the classes. |
+| Proved in Lean | An accepted list of rows is complete. A list of words, moves and classes accepted by `accept` gives the bijection, classes that are exactly the diagrams isomorphic to a moved representative, their sizes and stabilisers, and the signed weighted sum for **any** $f$ constant on the classes. |
 | Decided on the data | `accept` runs on the actual 630 rows, words, moves and classes, in Lean's evaluator rather than its kernel. The library's Lean programs verify the minimum, the transport and the stabiliser for all 630 words under each choice of moves, and the sign of every diagram. Python decides the rational comparisons. With `--full` it also decides that $f$ is constant on classes. |
 | Tested | Translation between notations by two inverse functions. Comparison with the research's own list and classes. Rejection of the changes below. A finite ordinary Dirac trace for every diagram evaluated. |
 | Assumed | That the evaluator computes the QED contribution, with Feynman gauge, the Wick rule, charge conjugation, translation invariance, tensor averaging in $d$ dimensions, the local expansion and the master reduction. In the quick check also that $f$ is constant on classes. |

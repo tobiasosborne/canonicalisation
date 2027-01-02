@@ -49,7 +49,8 @@ private def verdict (n p : Nat) (c : Case) : String :=
   else if !complete n p rows then "rejected library rows"
   else if !decide ((words.map (table (p+1))).Perm (rows.map QEDBatch.Row.input)) then
     "rejected bijection"
-  else "rejected partition"
+  else if !exact (acts (p+1) moves) words classes then "rejected partition"
+  else "rejected moves"
 
 def main (args : List String) : IO UInt32 := do
   let some [n, p] := (args.take 2).mapM canonicalNat?

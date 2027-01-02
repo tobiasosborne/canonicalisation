@@ -43,8 +43,9 @@ It matches the library's diagrams with the research's directed words one by
 one. It takes the classes, representatives, stabilisers and weights from the
 library and evaluates the research integrand only on the representatives, 61
 for the all-plus state and 117 for ++−−. The weighted sums equal the stored
-three-loop claims over $\mathbb Q(d)$. Lean proves the sum formula for any
-integrand with one value on each class. The full check decides that
+three-loop claims over $\mathbb Q(d)$. Lean proves that the accepted classes
+are the diagrams isomorphic to a moved representative, and the sum formula for
+any integrand with one value on each class. The full check decides that
 property on all 630 diagrams. Lean does not see the integrand.
 
 The [labelled four-photon sum](../research/qed/labelled/README.md) keeps its own
@@ -221,6 +222,9 @@ For the library:
    before the QED calculation needs it?
 4. Should the gluing producer choose transports that keep the cut, so
    that the composition theorem covers every cut reading it reports?
+5. The [bridge](../bridge/qed/README.md) writes its own word problem to rename the
+   photons of a diagram and reverse its arrows, one process per diagram.
+   Should `qed` offer these classes directly, with one replay for a whole list?
 
 **The goal is a [compiler for mathematical physics](vision.md).** We want
 the cost of a calculation to follow the amount of genuinely distinct
