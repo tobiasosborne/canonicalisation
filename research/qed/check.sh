@@ -29,7 +29,7 @@ level=()
 [[ $mode == --quick ]] || level=("$mode")
 for part in forests selfdual twoloop worldline series; do run_part "$part"; done
 for part in crossed subtraction; do run_part "$part" "${level[@]}"; done
-for part in matching growth; do run_part "$part"; done
+for part in matching growth independent; do run_part "$part"; done
 
 if [[ $mode == --quick ]]; then
     run_part labelled --quick
