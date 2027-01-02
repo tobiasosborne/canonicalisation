@@ -1,6 +1,7 @@
 """Exact enclosures for the finite-order two- and three-loop ratios."""
 from argparse import ArgumentParser
 from fractions import Fraction as Q
+from math import factorial
 from pathlib import Path
 import sys
 
@@ -10,6 +11,7 @@ from match import coefficients
 
 PLACES = 24
 UNIT = 10**PLACES
+DEPTH = 8
 
 
 def atan(d, m):
@@ -67,6 +69,22 @@ def ratios(row, bounds):
     return result
 
 
+def weights(n, k):
+    """Finite differences of x^k f(x)/k!. They remove 1/x,...,1/x^k at n-k..n."""
+    return {n-k+i: Q((-1)**(k-i)*(n-k+i)**k, factorial(i)*factorial(k-i))
+            for i in range(k+1)}
+
+
+def combine(table, column, n, k):
+    """Enclose the weighted sum of one ratio. Each sign picks its endpoint."""
+    low = high = Q()
+    for m, w in weights(n, k).items():
+        a, b = table[m][column:column+2]
+        low += w*(a if w > 0 else b)
+        high += w*(b if w > 0 else a)
+    return low, high
+
+
 def digits(value):
     raw = value*UNIT
     if raw < 0 or raw.denominator != 1:
@@ -79,6 +97,34 @@ def csv_rows(rows, bounds):
     yield "n,two_low,two_high,three_low,three_high"
     for row in rows:
         yield ",".join([str(row.n), *map(digits,ratios(row, bounds))])
+
+
+def limits(table, bounds):
+    """Distances from 1 and from 1/2-1/(8 pi^2) after removing k powers."""
+    a, b = bounds[:2]
+    n = max(table)
+    for k in range(DEPTH+1):
+        two, three = combine(table, 0, n, k), combine(table, 2, n, k)
+        yield k, two[0]-1, two[1]-1, three[0]-Q(1, 2)+1/(8*b), three[1]-Q(1, 2)+1/(8*a)
+
+
+def lean_limits(table, bounds):
+    """Closed statements about the last DEPTH+1 rows."""
+    n = max(table)
+    w = weights(n, DEPTH)
+    data = ",".join(f"({m},{x},{','.join(map(str, table[m]))})" for m, x in w.items())
+    *_, (_, a, b, c, d) = limits(table, bounds)
+    a, b, c, d = (v for x in ((a, b), (c, d)) for v in narrow(*x, 12))
+    yield f"""def tail : List (Rat × Rat × Rat × Rat × Rat × Rat) := [{data}]
+def low (w a b : Rat) : Rat := if 0 ≤ w then w*a else w*b
+theorem tail_weights : (List.range {DEPTH+1}).all (fun j =>
+    (tail.map fun (m,w,_) => w/m^j).sum = if j = 0 then 1 else 0) = true := by decide +kernel
+theorem tail_two : 1+({a}) ≤ (tail.map fun (_,w,a,b,_,_) => low w a b).sum ∧
+    (tail.map fun (_,w,a,b,_,_) => low w b a).sum ≤ 1+({b}) := by decide +kernel
+theorem tail_three :
+    1/2-1/(8*pb)+({c}) ≤ (tail.map fun (_,w,_,_,a,b) => low w a b).sum ∧
+    (tail.map fun (_,w,_,_,a,b) => low w b a).sum ≤ 1/2-1/(8*pa)+({d}) ∧
+    1/2-1/(8*pa)+({d}) < 1/2-1/80 := by decide +kernel"""
 
 
 def lean(rows, bounds):
@@ -121,6 +167,7 @@ theorem zeta_sums : za ≤ zLow ∧ zHigh ≤ zb := by decide +kernel
     0 ≤ z ∧ 0 ≤ p ∧ h ≤ 0 ∧ 0 ≤ c ∧ c ≤ d ∧ d-c ≤ 2/{UNIT} ∧
     c*(pb*pb) ≤ r+z*za+p*pa+h*(pb*lb) ∧ r+z*zb+p*pb+h*(pa*la) ≤ d*(pa*pa)
     := by decide +kernel"""
+    yield from lean_limits({row.n: ratios(row, bounds) for row in rows}, bounds)
 
 
 def main():
@@ -128,11 +175,17 @@ def main():
     mode = parser.add_mutually_exclusive_group()
     mode.add_argument("--lean", action="store_true")
     mode.add_argument("--check", action="store_true")
+    mode.add_argument("--limits", action="store_true",
+                      help="remove powers of 1/n from the last rows")
     args = parser.parse_args()
     bounds = constants()
-    rows = [r for r in coefficients().values() if r.x_rational is not None]
+    rows = list(coefficients().values())
     if args.lean:
         print(*lean(rows, bounds), sep="\n")
+    elif args.limits:
+        print("k,two-1,three-1/2+1/(8 pi^2)")
+        for k, a, b, c, d in limits({r.n: ratios(r, bounds) for r in rows}, bounds):
+            print(f"{k},{float((a+b)/2):.2e},{float((c+d)/2):.2e}")
     else:
         text = "\n".join(csv_rows(rows, bounds))+"\n"
         if args.check:

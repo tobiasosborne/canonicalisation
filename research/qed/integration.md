@@ -7,10 +7,12 @@ strand is settled, including when the answer is to drop it.
 
 | Result | Canonical home | Evidence and commands | Limitations | Disposition |
 | --- | --- | --- | --- | --- |
-| A four-dimensional calculation of the crossed finite coefficient $X_r$ for $n=2$ to $50$ (100 photons) | [crossed/bulk](crossed/bulk/README.md), values in [coefficients.csv](crossed/bulk/coefficients.csv) | `bash research/qed/crossed/check.sh` compares with every stored stream row (now $n=2$ to $34$, and $50$). `--full` integrates all 49 rows again. | Exact agreement at finitely many orders, with no theorem for all $n$. The heat kernel and the two-loop jet $V_1$ are common to both routes. Details below. | Merged from `ed1653a`, then audited and extended. |
+| A four-dimensional calculation of the crossed finite coefficient $X_r$ for $n=2$ to $50$ (100 photons) | [crossed/bulk](crossed/bulk/README.md), values in [coefficients.csv](crossed/bulk/coefficients.csv) | `bash research/qed/crossed/check.sh` compares with the stream at all 49 orders. `--full` integrates all 49 rows again. | Exact agreement at finitely many orders, with no theorem for all $n$. The heat kernel and the two-loop jet $V_1$ are common to both routes. Details below. | Merged from `ed1653a`, then audited and extended. |
 | A right-angle projection that tests the ++−− coefficient at four photons, on every master in $\mathbb Q(d)$ | [labelled](labelled/README.md#a-third-projection-at-right-angles), claim in [normal.first.json](labelled/inputs/normal.first.json) | `bash research/qed/labelled/check.sh --quick` checks the saved claim, the lower loops and altered inputs. `check.sh --emit DIR` recomputes it, `certify.sh DIR --normal` replays the reduction in compiled Lean. | Shares the diagram list, trace recursion, tensor solver and reduction with the mixed sum. A common factor in all labelled sums is invisible to it. The next row fixes that factor. | Merged from `5de3489`, then audited and extended. |
 | A rank-two background that gives the ++−− coefficient without labelled diagrams, on every master in $\mathbb Q(d)$ | [background](background/README.md#a-magnetic-field-of-rank-two) for the field, [labelled](labelled/README.md#a-check-without-labelled-diagrams) for the comparison, claim in [plane.first.json](masters/plane.first.json) | `bash research/qed/background/check.sh` tests the integrand, `bash research/qed/masters/check.sh` regenerates and replays the claim, `bash research/qed/ibpcert/check.sh 2` replays it in compiled Lean, `python3 -B research/qed/labelled/probes.py` compares five probes. All are part of `--quick`. | Shares the scalar reduction and master values with the labelled sums, and the generator with the self-dual background. Four photons only. | Merged from `d6ae3ec`, then completed. |
 | A second derivation of the crossed projections: 232 trace modes, `B_lead` for $n=2$ to $50$, the parent traces, the minors and the ultraviolet census | [independent](independent/README.md) | `bash research/qed/independent/check.sh` (15 seconds) compares with the producers and all five stored tables, replays the 49 residues in the Lean kernel and runs the mutations. Part of `--quick`. | Shares the heat kernel, the signed moment rule and the cuts with the producers. Does not recompute `Xr`, `Ar`, `R0` or the derivation of `G_lead`. | Merged from `9b6c14d`, then completed. |
+| The crossed rational input and the complete on-shell sequence for $n=2$ to $50$ (100 photons) | [streamed.csv](matching/streamed.csv) with its [run record](matching/streamed.md), [sequence.csv](matching/sequence.csv) | `bash research/qed/check.sh --matching` rebuilds all 49 rows, compares $X_r$ with the four-dimensional values and replays the assembly in Lean. `bash research/qed/exchange/check.sh --hundred` integrates the last row again. | Exact results at 49 orders under the stated integral, regulator and on-shell hypotheses. Both routes to $X_r$ use the two-loop jet $V_1$ and the heat kernel. No standard level repeats rows 9 to 49 of the stream. | Rows 35 to 50 adopted from a clean run at `8f259f3`. The older sweep at `6bb91bd` is superseded. [hundred.txt](exchange/hundred.txt) and [hundred.parts](exchange/hundred.parts) are kept as the record by rank. |
+| Loop ratios through 100 photons, and their extrapolation | [growth](growth/README.md), values in [ratios.csv](growth/ratios.csv) | `bash research/qed/growth/check.sh`, part of `--quick` | Rigorous enclosures of 49 ratios. The limit is an extrapolation. The anomalous-moment argument is a heuristic. | Extended from 68 photons. |
 | A kernel enumeration of the ultraviolet faces of the crossed diagram, and the integer scale that clears its photon endpoints | [exchange](exchange/README.md#2-regulator-matching), [simplex.md](exchange/simplex.md#3-photon-endpoints) | `bash research/qed/exchange/check.sh` checks [Faces.lean](exchange/Faces.lean) on all 64 sets of shrinking edges and compares its support formulas with the signed minors. Part of `--quick`. | The support formulas are inputs to the Lean proof. The passage from exponents to convergent sectors remains a paper argument. | Merged from `fa7e946`, then repaired and audited. |
 
 ## The four-dimensional crossed calculation
@@ -39,11 +41,6 @@ separately at all 49 orders.
 
 **Open.**
 
-- Stream rows $n=35$ to $49$ are not stored here yet. The values in
-  [frozen.txt](crossed/bulk/frozen.txt) were fixed before the stream
-  reached $n=41$, so rows $41$ to $49$ will be a blind test. Adding them
-  to [streamed.csv](matching/streamed.csv) and raising `COMPLETE_TO` in
-  [match.py](matching/match.py) is enough for the comparison to use them.
 - The identification of the integral with the Python sums is a paper
   argument with tests. Lean checks only the algebra.
 - Cancellation of the nonphysical periods is verified order by order.
@@ -117,6 +114,38 @@ agreed with the stored values. No stored number changed.
   derivation of `G_lead` have no second route in this package.
 - The bounds on pole orders in [Masters.lean](independent/Masters.lean) take the
   continued beta and Dirichlet integrals as premises.
+
+## The sequence through 100 photons
+
+**Recovered.** An interrupted sweep at `6bb91bd` had left raw rows through
+$n=40$ outside the repository. They served as a comparison only. All rows
+were computed again in one pass and [checked](matching/streamed.md) before
+any was stored. No row disagreed with any check, including the nine whose
+values had been predicted blind.
+
+**Changed.**
+
+- The `--partial` option and the blank entries of the sequence are gone,
+  since no order is incomplete. A missing row is now an error everywhere.
+- The matching checks alter every $X_r$ and show that the poles do not notice.
+  Only the four-dimensional value refuses the altered row.
+- [ratios.py](growth/ratios.py) can remove powers of $1/n$ from the last rows.
+
+**A surprise.** The three-loop ratio does not extrapolate to $(\alpha\pi)^2/2$,
+the limit quoted in the [programme](../../docs/qed-programme.md), but to
+$(\alpha\pi)^2/2-\alpha^2/8$ within $5\cdot10^{-11}$ in units of $(\alpha\pi)^2$.
+The [growth page](growth/README.md#what-the-rows-say-about-the-limit)
+says what is assumed. A moment $\alpha/2\pi$ of the electron would explain
+the difference.
+
+**Open.**
+
+- The large-order behaviour has no proof, and the literature has not been
+  searched systematically for the extra term.
+- An error in $V_1$ or the heat kernel would move both values of $X_r$. The
+  [worldline route](worldline/README.md) checks $V_1$ at all 49 orders. The
+  [momentum calculation](background/README.md) avoids the kernel through
+  eight photons only.
 
 ## The ultraviolet faces
 

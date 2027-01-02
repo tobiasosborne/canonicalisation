@@ -5,8 +5,8 @@ in this calculation, and the [scalar stream](../../exchange/simplex.md)
 obtains it in $4-2\epsilon$ dimensions. Here we integrate the same diagram
 in **exactly four dimensions** with a different regulator, and convert
 at the end. At 100 photons the answer is a 254-digit integer divided by
-a 144-digit one. The two calculations agree at every order where the
-repository stores both.
+a 144-digit one. The two calculations agree at every order from 4 to 100
+photons.
 
 ```bash
 python3 -B research/qed/crossed/bulk/compare.py          # the comparison
@@ -38,18 +38,18 @@ the dimensional finite part has rational term $X_r=$ `rational` $+a_n$.
 [compare.py](compare.py) checks the last column at all 49 orders. It then
 compares $X_r$ and both dimensional poles with **every** row in
 [streamed.csv](../../matching/streamed.csv) and
-[hundred.txt](../../exchange/hundred.txt). New stream rows are picked up
-without any change to the script. At present these are $n=2$ to $34$
-and $n=50$. The direct fixed-dimension rows through $n=8$ already have
-to equal the stream in the matching checks.
+[hundred.txt](../../exchange/hundred.txt), so all 49 orders are covered.
+The direct fixed-dimension rows through $n=8$ also have to equal the stream
+in the matching checks.
 
-**A blind test for later.** [frozen.txt](frozen.txt) lists the 49 values
+**A blind test.** [frozen.txt](frozen.txt) lists the 49 values
 of $X_r$ as written at 23:26:42 UTC on 1 January 2027, with SHA-256
 `bbe35fb94f880079764a8f749b3687cb403e1aa2a0eeb76460f2db367322d474`.
 The table it came from is unchanged since commit `ed1653a` of the
 previous day. The stream had produced no row for $n=41$ to $49$ by then.
-The script insists on this digest, so those rows will test a prediction
-fixed in advance.
+Its first one followed 41 minutes later. All nine agree with the prediction.
+The [run record](../../matching/streamed.md) lists the times. The script
+still insists on the digest.
 
 ## What the agreement does and does not establish
 

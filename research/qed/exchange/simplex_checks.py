@@ -18,7 +18,16 @@ class ScalarChecks(unittest.TestCase):
     def test_archive(self):
         parts=Path(__file__).with_name("hundred.parts").read_text()
         row=hundred.check(parts)
+        text=(hundred.HERE.parent/"matching/streamed.csv").read_text().splitlines()[1:]
+        stream={int(n):tuple(map(Q,v)) for n,*v in (t.split(",") for t in text)}
+        self.assertEqual(list(stream),list(range(2,51)))
+        self.assertEqual(stream[50],row[:3])
+        self.assertTrue(all(stream[n]==v[:3] for n,v in saved().items()))
+        hundred.check_poles(stream)
         hundred.check_poles({**saved(),50:row})
+        for n in (2,35,50):
+            with self.assertRaisesRegex(ArithmeticError,"pole check"):
+                hundred.check_poles({n:(stream[n][0],stream[n][1]+1)})
         with self.assertRaisesRegex(ArithmeticError,"pole check"):
             hundred.check_poles({2:(Q(0),Q(0))})
         with self.assertRaisesRegex(ArithmeticError,"three ranks"):

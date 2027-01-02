@@ -170,13 +170,11 @@ class Tables(unittest.TestCase):
         for i, rows in enumerate(TABLES):
             for n in rows:
                 for key, value in rows[n].items():
-                    # Ar and R0 are inputs of this audit. See the last test.
-                    if value is None or (i, key) == (1, "Ar"):
+                    # Ar is an input of this audit. See the last test.
+                    if (i, key) == (1, "Ar"):
                         continue
                     data = list(TABLES)
                     data[i] = {**rows, n: {**rows[n], key: value+1}}
-                    if i == 3 and key == "R0" and rows[n]["R"] is None:
-                        continue
                     self.rejects(*data)
                     count += 1
         print(f"{count} altered table entries rejected")
@@ -185,18 +183,13 @@ class Tables(unittest.TestCase):
         self.rejects(*TABLES, banana={n: v for n, v in BANANA.items() if n != 50})
 
     def test_coverage(self):
-        """Longer streams are accepted only when the sequence follows."""
+        """A missing row is refused, also if both files stop early together."""
         raw, adjacent, exchange, sequence, stream = TABLES
-        last = max(stream)
-        self.rejects(raw, adjacent, exchange, sequence, {n: r for n, r in stream.items() if n != last})
-        self.rejects(raw, adjacent, exchange, sequence, {n: r for n, r in stream.items() if n != 5})
-        if last < tables.LAST:
-            n = last+1
-            row = sequence[n]
-            more = {**stream, n: {"Xd": row["Xd"], "Xs": row["Xs"], "Xr": Q(1)}}
-            self.rejects(raw, adjacent, exchange, sequence, more)
-            full = {**row, "Xr": Q(1), "R": row["R0"]+Q(1, 128*4**n)}
-            tables.verify(BANANA, raw, adjacent, exchange, {**sequence, n: full}, more)
+        for gap in (5, tables.LAST):
+            fewer = {n: r for n, r in stream.items() if n != gap}
+            self.rejects(raw, adjacent, exchange, sequence, fewer)
+            shorter = {n: r for n, r in sequence.items() if n != gap}
+            self.rejects(raw, adjacent, exchange, shorter, fewer)
 
     def test_files(self):
         """Parse errors, gaps and unreduced fractions are not repaired."""
@@ -206,16 +199,16 @@ class Tables(unittest.TestCase):
         bad = {"gap": lines[:3]+lines[4:], "header": ["n,Xs,Xd,Xr"]+lines[1:],
                "fraction": [lines[0], lines[1].replace("-32/5", "-64/10")]+lines[2:],
                "blank": [lines[0], lines[1].rsplit(",", 1)[0]+","]+lines[2:],
-               "short": lines[:5]}
+               "short": lines[:-1]}
         with tempfile.TemporaryDirectory() as folder:
             path = Path(folder)/"streamed.csv"
             path.write_text(text)
-            self.assertEqual(tables.read(path, columns, None), TABLES[4])
+            self.assertEqual(tables.read(path, columns), TABLES[4])
             for name, rows in bad.items():
                 self.assertNotEqual(rows, lines, name)
                 path.write_text("\n".join(rows)+"\n")
                 with self.assertRaises(ValueError, msg=name):
-                    tables.read(path, columns, None)
+                    tables.read(path, columns)
 
     def test_not_covered(self):
         """One consistent change of Xr passes. This audit does not compute it."""

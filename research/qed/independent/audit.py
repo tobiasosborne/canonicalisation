@@ -53,9 +53,9 @@ def main():
     print("63 sets of short times and 10 contractions: no negative margin, 8 marginal sets")
 
     raw, adjacent, exchange, sequence, stream = tables.load()
-    last = tables.verify(residues(), raw, adjacent, exchange, sequence, stream)
+    tables.verify(residues(), raw, adjacent, exchange, sequence, stream)
     print(f"n=2..{tables.LAST}: B_lead recomputed, pole and period columns recomputed from the lower loops")
-    print(f"n=2..{last}: stored Xr equal in all files, and R=R0+Xr/(128*4^n). Xr and R0 are not recomputed")
+    print(f"n=2..{tables.LAST}: stored Xr equal in all files, and R=R0+Xr/(128*4^n). Xr and R0 are not recomputed")
 
 
 if __name__ == "__main__":

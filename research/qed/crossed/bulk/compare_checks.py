@@ -34,24 +34,26 @@ class Mutations(unittest.TestCase):
 
     def test_accepts(self):
         seen = compare.compare(self.predict(), self.stream)
-        self.assertEqual(seen, sorted({n for n, *_ in self.stream}))
-        complete = list(range(2, compare.COMPLETE_TO + 1))
-        self.assertEqual(seen[: len(complete)], complete)
-        self.assertIn(50, seen)
+        self.assertEqual(seen, list(compare.ORDERS))
+        self.assertEqual([row[1] for row in self.stream if row[0] == 50],
+                         ["streamed.csv", "hundred.txt"])
 
     def test_finite_part(self):
         # The poles and both periods stay correct. Only the stream sees it.
         for n in (2, 17, 50):
             row = self.predict(bulk=self.altered(n, (0, 0), self.bulk[n][0, 0] + 1))
             self.refuse("X_r", compare.compare, row, self.stream)
+        # Each stored row by itself, with correct poles.
+        good = self.predict()
+        for i, (n, source, double, simple, x, zeta) in enumerate(self.stream):
+            stream = [*self.stream]
+            stream[i] = (n, source, double, simple, x + 1, zeta)
+            self.refuse(f"X_r.*{source}.*{n}", compare.compare, good, stream)
         # An arc shift from the wrong order has the same effect.
         row = list(self.shifts[9])
         row[2] = self.shifts[8][2]
         shifts = self.shifts | {9: tuple(row)}
         self.refuse("X_r", compare.compare, self.predict(shifts=shifts), self.stream)
-        # Without a stored row the frozen prediction is the only guard.
-        row = self.predict(bulk=self.altered(45, (0, 0), self.bulk[45][0, 0] + 1))
-        self.assertNotEqual({n: r[2] for n, r in row.items()}, compare.frozen())
 
     def test_periods_and_poles(self):
         for n in (2, 45, 50):

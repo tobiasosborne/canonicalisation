@@ -7,9 +7,9 @@ from pathlib import Path
 from tempfile import TemporaryDirectory
 from unittest import TestCase, main
 
-from match import (BLIND, COMPLETE_TO, MOMENTUM, PROJECTED_TO, ROOT, U,
-                   assemble, coefficients, correction, distinct, heat, load,
-                   matched, mul, on_shell, project, read_claim, read_rows)
+from match import (BLIND, LAST, MOMENTUM, ROOT, U, assemble,
+                   coefficients, correction, distinct, heat, load, matched, mul,
+                   on_shell, project, read_claim, read_rows)
 import bridge
 from diagonal import batch
 from sunset import self_dual
@@ -111,41 +111,57 @@ class Matching(TestCase):
             bad = on_shell(n, raw, (one,two))
             self.assertEqual(bad['1']-good['1'], Q(1,128*4**n))
 
-    def test_projected_and_complete(self):
+    def test_complete(self):
         table = coefficients()
-        self.assertEqual(list(table), list(range(2, PROJECTED_TO+1)))
+        self.assertEqual(list(table), list(range(2, LAST+1)))
         for n, row in table.items():
             self.assertEqual(8*row.pi2 + 5*row.pi2_log2, 0)
-            if n > COMPLETE_TO:
-                self.assertIsNone(row.x_rational)
-                with self.assertRaisesRegex(ValueError, "missing crossed"):
-                    row.finite()
-            else:
-                self.assertIsNotNone(row.x_rational)
-                self.assertEqual(set(row.finite()), set(LABELS))
+            self.assertEqual(set(row.finite()), set(LABELS))
         # Fixed-dimension blind predictions at the first two higher orders.
         self.assertEqual(table[7].finite()["1"], Q(85252995186870793,52003876336828416))
         self.assertEqual(table[8].zeta, Q(3742668261104954171,382805968326492160))
 
     def test_projection_mutations(self):
-        table = batch(PROJECTED_TO)
-        cuts = read_rows(ROOT/'crossed'/'coefficients.csv', PROJECTED_TO,
+        table = batch(LAST)
+        cuts = read_rows(ROOT/'crossed'/'coefficients.csv', LAST,
                          "n,G_lead,B_lead,X_zeta3")
-        adjacent = read_rows(ROOT/'adjacent'/'bare.txt', PROJECTED_TO)
-        crossed = read_rows(ROOT/'matching'/'streamed.csv', COMPLETE_TO, "n,Xd,Xs,Xr")
-        for n in (2, COMPLETE_TO, PROJECTED_TO):
-            values = [adjacent[n], cuts[n], (*crossed[n], cuts[n][2]) if n in crossed else None]
+        adjacent = read_rows(ROOT/'adjacent'/'bare.txt', LAST)
+        crossed = read_rows(ROOT/'matching'/'streamed.csv', LAST, "n,Xd,Xs,Xr")
+        for n in range(2, LAST+1):
+            values = [adjacent[n], cuts[n], (*crossed[n], cuts[n][2])]
             for k, row in enumerate(values):
-                if row is None:
-                    continue
                 for j in range(len(row)):
                     if k != 1 and j == 2:
-                        # The rational remainder requires actual integration.
+                        # See test_finite_term for the crossed entry.
                         continue
                     damaged = values.copy()
                     damaged[k] = row[:j]+(row[j]+1,)+row[j+1:]
                     with self.assertRaises(ArithmeticError):
                         assemble(n, table[n], *damaged)
+
+    def test_finite_term(self):
+        """A wrong finite term keeps every pole. Only the other integral sees it.
+
+        The saved four-dimensional values never enter the sequence.
+        """
+        lines = (ROOT/'crossed'/'bulk'/'frozen.txt').read_text().splitlines()
+        second = {int(n): Q(x) for n, x in map(str.split, lines)}
+        cuts = read_rows(ROOT/'crossed'/'coefficients.csv', LAST,
+                         "n,G_lead,B_lead,X_zeta3")
+        adjacent = read_rows(ROOT/'adjacent'/'bare.txt', LAST)
+        table = coefficients()
+        self.assertEqual({n: row.x_rational for n, row in table.items()}, second)
+        for n, lower in batch(LAST).items():
+            good = table[n]
+            wrong = (good.x_double, good.x_simple, good.x_rational+1, cuts[n][2])
+            if n in BLIND:
+                # Here the matching itself holds a second value.
+                with self.assertRaisesRegex(ArithmeticError, "coordinate-space"):
+                    assemble(n, lower, adjacent[n], cuts[n], wrong)
+                continue
+            bad = assemble(n, lower, adjacent[n], cuts[n], wrong)
+            self.assertEqual(bad.finite()['1']-good.finite()['1'], good.weight)
+            self.assertNotEqual(bad.x_rational, second[n])
 
     def test_pinned_input_shape(self):
         with TemporaryDirectory() as tmp:
@@ -159,7 +175,7 @@ class Matching(TestCase):
 
     def test_bad_inputs(self):
         with self.assertRaises(ValueError):
-            matched(COMPLETE_TO+1)
+            matched(LAST+1)
         for n in MOMENTUM:
             one, two = self_dual(n)
             raw = load(n)

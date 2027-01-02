@@ -58,16 +58,22 @@ of ζ(3). At fourteen and sixteen photons this prediction agreed with
 the blind fixed-dimension calculation. The [local subtraction](subtraction/README.md)
 also predicts both poles of X before any finite integration.
 
-The [combined sequence](matching/sequence.csv) currently contains complete
-candidate results through 68 photons. The [scaled simplex method](exchange/simplex.md)
-supplies the [rational crossed input](matching/streamed.csv). Higher rows
-are partial, with [one rational number](matching/periods.md) still required
-per order. A [separate integral in four dimensions](crossed/bulk/README.md)
-reproduces this number at every stored order and at 100 photons. It also
-fixes a prediction for the missing rows before they are computed. A
+The [combined sequence](matching/sequence.csv) contains complete candidate
+results **through 100 photons**, one row for each even photon number from 4.
+The [scaled simplex method](exchange/simplex.md) supplies the
+[rational crossed input](matching/streamed.csv), which is
+[one rational number](matching/periods.md) per order.
+A [separate integral in four dimensions](crossed/bulk/README.md)
+reproduces this number at all 49 orders. For 82 to 98 photons its values
+were fixed [before the others were computed](matching/streamed.md).
+The two integrations share the heat kernel and the finite two-loop term,
+which the [worldline route](worldline/README.md) checks separately. A
 [second derivation](independent/README.md) of the crossed trace and of the
 four-mass projection agrees at all 49 orders. The [loop ratios](growth/README.md) include rational bounds
-for the numerical error in evaluating the periods.
+for the numerical error in evaluating the periods. Extrapolated in $1/n$
+the two-loop ratio tends to the conjectured value. The three-loop ratio
+misses it by a small constant, $1/(8\pi^2)$ in units of $(\alpha\pi)^2$.
+This is finite-order evidence with a heuristic explanation, not a proof.
 
 At four photons, a [sum over the 630 ordinary labelled diagrams](labelled/README.md)
 recovers both all-plus master triples before expanding the regulator.
@@ -94,7 +100,7 @@ requires neither. The Rust library build stays independent.
 
 ```bash
 python3 -B research/qed/matching/match.py 2
-python3 -B research/qed/matching/match.py 50 --partial
+python3 -B research/qed/matching/match.py 50
 bash research/qed/check.sh --matching
 bash research/qed/check.sh --quick
 bash research/qed/check.sh --full
@@ -102,12 +108,14 @@ bash research/qed/check.sh --extended
 ```
 
 The first command matches four photons using stored bare inputs.
-Use any pair count from 2 through 34 for a complete row. The second
-command prints the 100-photon expression with the missing term named.
+The second prints the 100-photon coefficient. Any pair count from 2
+through 50 gives a complete row.
 Choose one verification level.
 
 - `--matching` checks the saved data, the exact change of basis, all
-  49 lower-loop and period projections and the mass algebra.
+  49 lower-loop and period projections, the 49 complete rows and the mass
+  algebra. It compares the saved crossed rational parts with the
+  four-dimensional values.
 - `--quick` runs the focused checks for the individual methods as well,
   including the [second derivation](independent/README.md) of the projections,
   including the [compiled Lean reduction checker](ibpcert/README.md)
@@ -124,6 +132,11 @@ Choose one verification level.
   fixed-dimension exchange through sixteen and the scalar tables through
   degree 204. The second four-dimensional method continues to ten photons.
   Allow time for the exact integrations.
+
+No level repeats the stream at every order. All 49 rows take
+[about 75 minutes](matching/streamed.md) with [generate.sh](exchange/generate.sh).
+`bash research/qed/exchange/check.sh --hundred` integrates just the
+100-photon row again, with both channels from the stream.
 
 The [integration record](integration.md) lists recently recovered results,
 the commands that check them and what each leaves open.

@@ -208,9 +208,8 @@ are premises.
 - Any one stored number in the five tables changes, except the
   adjacent `Ar`. The same holds for gaps, blanks and unreduced fractions.
 
-The table checks read the number of stored orders from the files. They
-continue to apply when [streamed.csv](../matching/streamed.csv) grows
-towards $n=50$.
+All tables must cover $n=2$ to $50$. A stream that stops early is refused,
+also if [sequence.csv](../matching/sequence.csv) stops at the same order.
 
 ## What is not checked
 

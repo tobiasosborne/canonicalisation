@@ -1,16 +1,14 @@
 """Rebuild the on-shell table and generate closed Lean checks of its entries."""
 import argparse
 from pathlib import Path
-from match import (ROOT, COMPLETE_TO, PROJECTED_TO, batch, coefficients, read_rows)
+from match import (ROOT, LAST, batch, coefficients, read_rows)
 
 
 def csv_text(rows):
     yield "n,U0,F,Xd,Xs,Xr,R0,R,Z,P,H"
     for n, row in rows.items():
-        xr, rational = ("", "") if row.x_rational is None else (
-            row.x_rational, row.finite()['1'])
         yield ",".join(map(str, (n, row.one, row.two, row.x_double,
-                                row.x_simple, xr, row.offset, rational,
+                                row.x_simple, row.x_rational, row.offset, row.finite()['1'],
                                 row.zeta, row.pi2, row.pi2_log2)))
 
 
@@ -19,11 +17,11 @@ def window(values):
 
 
 def lean(rows):
-    a = read_rows(ROOT/"adjacent"/"bare.txt", PROJECTED_TO)
-    x = read_rows(ROOT/"matching"/"streamed.csv", COMPLETE_TO, "n,Xd,Xs,Xr")
-    cuts = read_rows(ROOT/"crossed"/"coefficients.csv", PROJECTED_TO,
+    a = read_rows(ROOT/"adjacent"/"bare.txt", LAST)
+    x = read_rows(ROOT/"matching"/"streamed.csv", LAST, "n,Xd,Xs,Xr")
+    cuts = read_rows(ROOT/"crossed"/"coefficients.csv", LAST,
                      "n,G_lead,B_lead,X_zeta3")
-    lower = batch(PROJECTED_TO)
+    lower = batch(LAST)
     yield """import Periods
 open QED.Matching
 set_option maxHeartbeats 4000000
@@ -51,8 +49,7 @@ set_option maxRecDepth 8000
     periods {n} g ({banana}) 0 1 0 = ({row.zeta}) ∧
     periods {n} g ({banana}) 1 0 0 = ({row.pi2}) ∧
     periods {n} g ({banana}) 0 0 1 = ({row.pi2_log2}) := by decide +kernel"""
-        if n in x:
-            yield f"""theorem complete_{n} :
+        yield f"""theorem complete_{n} :
     let u : Window Rat := {window(one)}
     let v : Window Rat := {window(two)}
     let a : Window Rat := {window(a[n][:3])}
@@ -77,7 +74,7 @@ def main():
         if args.check:
             if Path(__file__).with_name("sequence.csv").read_bytes() != text.encode("ascii"):
                 raise SystemExit("stored sequence differs from the computed rows")
-            print(f"Checked n=2..{PROJECTED_TO} projections, complete n=2..{COMPLETE_TO}.")
+            print(f"Checked projections and complete rows at n=2..{LAST}.")
         else:
             print(text, end="")
 

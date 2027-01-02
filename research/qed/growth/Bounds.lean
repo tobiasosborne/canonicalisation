@@ -54,6 +54,24 @@ theorem three {P Z L pa pb za zb la lb r z p h lo hi : K}
   apply quotient (mul_pos hp' hp') hlo hhi (product hp0 hp0 pp pp)
     (product hp1 hp1 pq pq) <;> grind
 
+/-- A weight of either sign picks its endpoint of an enclosure. -/
+theorem weighted {w x a b : K} (ha : a ≤ x) (hb : x ≤ b) :
+    (0 ≤ w → w*a ≤ w*x ∧ w*x ≤ w*b) ∧ (w ≤ 0 → w*b ≤ w*x ∧ w*x ≤ w*a) :=
+  ⟨fun h => ⟨mul_le_mul_of_nonneg_left ha h, mul_le_mul_of_nonneg_left hb h⟩,
+   fun h => ⟨mul_le_mul_of_nonpos_left hb h, mul_le_mul_of_nonpos_left ha h⟩⟩
+
+/-- A Pauli term k*s beside the mass m has anomalous moment a=2mk in the
+squared operator. If s vanishes on one chirality only one factor of the
+mass is shifted, and the moment enters with half its weight. -/
+theorem pauli (m k s a : K) (h : a = 2*m*k) :
+    (m+k*s)*(m+k*s) = m*m + a*s + k*k*(s*s) ∧
+    2*((m+k*s)*m) = 2*(m*m) + a*s := by
+  constructor <;> grind
+
+/-- Second order of cos(πa) at a=α/2π, in units (απ)². -/
+theorem moment_shift (p e : K) (hp : p ≠ 0) (he : e ≠ 0) :
+    -(p*p)/2*((e/(2*p))*(e/(2*p)))/((e*p)*(e*p)) = -1/(8*(p*p)) := by grind
+
 /-- A finite geometric identity at any point in the unit cube. -/
 def cubeSum (t : K) : Nat → K
   | 0 => 0
