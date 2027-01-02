@@ -1,4 +1,5 @@
 """Small arithmetic replay for the archived 100-photon calculation."""
+from concurrent.futures import ThreadPoolExecutor
 from fractions import Fraction as Q
 from pathlib import Path
 import sys
@@ -62,7 +63,8 @@ def replay(binary):
     """Compute each rank anew without access to the cut table."""
     n = ORDER
     edges = ref.edge_rows(2*n)
-    ranks = [generate.rank(binary,n,k,edges,mode="both") for k in range(3)]
+    with ThreadPoolExecutor(3) as pool:  # each rank is a process of its own
+        ranks = list(pool.map(lambda k: generate.rank(binary,n,k,edges,mode="both"),range(3)))
     correction = lower_difference(n,edges,ref.sunset_table(n))
     parts = "".join(line(n,k,-1,*v[:4]) for k,v in enumerate(ranks))+line(correction)
     if parts != (HERE/"hundred.parts").read_text():

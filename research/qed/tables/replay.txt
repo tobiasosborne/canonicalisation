@@ -1,0 +1,33 @@
+rational H=2 degree=204 rows=1456935
+rational H=3 degree=204 rows=5827740
+rational H=4 degree=204 rows=13112415
+1010 dimension identities checked.
+zeta3 H=2 degree=204 rows=1456935
+zeta3 H=3 degree=204 rows=5827740
+zeta3 H=4 degree=204 rows=13112415
+1010 dimension identities checked.
+Replayed both exceptional reductions and 2352 exact scalar rows.
+Mixed-dimension replay agreed in both projections on six degree-204 rows modulo 1000000007.
+	Command being timed: "bash check.sh --full"
+	User time (seconds): 89.96
+	System time (seconds): 0.58
+	Percent of CPU this job got: 101%
+	Elapsed (wall clock) time (h:mm:ss or m:ss): 1:29.31
+	Average shared text size (kbytes): 0
+	Average unshared data size (kbytes): 0
+	Average stack size (kbytes): 0
+	Average total size (kbytes): 0
+	Maximum resident set size (kbytes): 617904
+	Average resident set size (kbytes): 0
+	Major (requiring I/O) page faults: 0
+	Minor (reclaiming a frame) page faults: 230089
+	Voluntary context switches: 3626
+	Involuntary context switches: 973
+	Swaps: 0
+	File system inputs: 248
+	File system outputs: 1704
+	Socket messages sent: 0
+	Socket messages received: 0
+	Signals delivered: 0
+	Page size (bytes): 4096
+	Exit status: 0
