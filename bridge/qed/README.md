@@ -255,7 +255,7 @@ Each keeps every count, and the classes still add up to 630 wherever that is lis
 
 | Change | Rejected by |
 |---|---|
-| A diagram replaced by a copy of another, or its arrows reversed | Library rows |
+| A diagram replaced by a copy of another, one of its arrows turned back, or all of them reversed | Library rows |
 | A word replaced by a copy of another, or read against the arrows | Bijection |
 | Two names exchanged in a representative | Partition and integrals |
 | One unit of weight moved between classes | Partition and integrals |

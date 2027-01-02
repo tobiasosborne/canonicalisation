@@ -457,6 +457,8 @@ def damaged(case):
     w,(v,_,_) = classes[0][0],classes[other]
     yield "a diagram replaced by a copy of another", "library rows", case._replace(rows=put(rows,0,rows[1]))
     yield "all arrows of one diagram reversed", "library rows", case._replace(rows=put(rows,i,"|".join(turned)))
+    turned[1] = text([1,0,*range(3,8),0])
+    yield "one arrow of a diagram turned back", "library rows", case._replace(rows=put(rows,i,"|".join(turned)))
     yield "a word replaced by a copy of another", "bijection", case._replace(words=put(words,0,words[1]))
     yield "a word read against the arrows", "bijection", case._replace(words=put(words,i,backward))
     yield "two names exchanged in a representative", "partition", case._replace(classes=swapped(False))
