@@ -50,10 +50,12 @@ property on all 630 diagrams. Lean does not see the integrand.
 
 The moves and their signs are supplied by the bridge. At order $xy$ in the
 all-plus frame 8 of the 16 moves have sign −1. The library then finds 5 classes
-with an odd symmetry and 56 whose members cancel in pairs, so the sum is
-zero with **no** integrand evaluated. Lean proves this for every integrand that
-follows the signs. The full check decides on all 630 diagrams that this
-one does, and shows that unsigned weights give a wrong, nonzero answer.
+with an odd symmetry and 56 whose members cancel in pairs. So the sum is
+zero for every integrand that follows the signs, with **none** evaluated.
+Lean proves that step for any data its check accepts, and the check runs on the
+630 diagrams in Lean's evaluator. The full check decides on all 630 diagrams
+that this integrand follows the signs, and shows that unsigned weights give a
+wrong, nonzero answer.
 
 The [labelled four-photon sum](../research/qed/labelled/README.md) keeps its own
 list as an independent comparison. It agrees with the calculation in a
@@ -108,7 +110,7 @@ research check imports the library. Both read the same
 | `make check` | `95fc875` | Passed. Lean audit unchanged | 4.8 min |
 | `make book` | `95fc875` | Passed, 133 chapters | 0.8 min |
 | **Run with the library's signs at order $xy$, one at a time, from a fresh clone** | | | |
-| `bash bridge/qed/check.sh`, first run including both builds | `e6f9250` | Passed. 315 odd transports, 5 classes forced to zero, no integrand needed at that order, nine false sign assignments refused in Lean | 1.6 min |
+| `bash bridge/qed/check.sh`, first run including both builds | `e6f9250` | Passed. 315 odd transports, of which 15 lie in the 5 classes forced to zero, no integrand needed at that order, nine changes of sign refused in Lean | 1.6 min |
 | `bash bridge/qed/check.sh --full` | `e6f9250` | Passed. All 630 values follow the signs under all 16 moves, their sum is zero, unsigned weights give a nonzero answer | 6.4 min |
 | `make book` | `e6f9250` | Passed, 133 chapters | 0.8 min |
 | **Recorded earlier tonight** | | | |
@@ -238,10 +240,10 @@ mislead a caller.
   integrand has one value on each class, which only `--full` decides.
 - **The signed moves are tested on one vanishing sum.** At order $xy$ in the
   all-plus frame the library's odd transports and odd symmetries cancel all
-  630 diagrams. A sign character always gives zero, so this says nothing about
-  a nonzero signed sum. That the integrand follows the signs is an argument on
-  paper, which `--full` decides on the values and the quick check only on
-  three diagrams.
+  630 diagrams. A nontrivial sign character always gives zero on a complete
+  list, so this says nothing about a nonzero signed sum. That the integrand
+  follows the signs is an argument on paper, which `--full` decides on the
+  values. The quick check tries three diagrams and six of the 16 moves.
 
 ### Next discussion
 

@@ -115,6 +115,9 @@ the moves and read off what it returns for each of the 630 diagrams.
 | Their members with sign $+$ and with sign $-$ | 300 and 300 | In each class $2-2$, $4-4$ or $8-8$, so the signed weight is zero |
 | Representatives that must be evaluated | **0** of 61 | The sum over 630 diagrams is zero |
 
+For each of the 30 forced diagrams the library also displays one transport. It is odd for 15 of them,
+but both signs occur there, so that sign means nothing. Hence the replay reports 315 odd transports.
+
 With the class sizes as weights, as at the even orders, the same 61
 representatives give a nonzero answer. `--full` shows this next to the sum of all
 630 values, which is zero.
@@ -311,6 +314,8 @@ class. Every signed weight that exists is zero (`Cancel.weight`).
 (`frameSign`). On all 24 renamings this is the sign seen by the
 scalar products, and it exists exactly for the 8 that preserve the frame
 (`frame_products`). The signs multiply (`frame_mul`). Lean's kernel decides both.
+These theorems do not cover reversal. Its sign $+1$ is the argument of ⟨1⟩3⟨2⟩3, and `signs`
+requires that value as part of its definition (`framed`).
 [bridge.py](bridge.py) checks all $16^2$ products, and that the 16 moves act differently on
 the 630 words, so $\chi$ is a character of the group that acts.
 
@@ -339,7 +344,9 @@ $T,M,N$ over $\mathbb Q(d)$. It fails if any one of the 16 signs is changed. The
 the 30 that the library forces. In each of the other 56 classes the
 members times their signs add up to the class size times $f(r)\ne0$. The direct sum is zero in both
 channels, and the unsigned weights give a nonzero coefficient on each of $T$, $M$ and $N$.
-The quick check tries three diagrams, which the cancellation does not use. **QED.**
+The quick check tries three diagrams, which the cancellation does not use. One has an odd symmetry and
+must vanish. The other two are linked by an odd move and must have opposite nonzero values. Six of
+the 16 moves relate those two or fix them, so this is a sample and not a decision. **QED.**
 
 **The smallest example** is one loop, with no internal photon and six words. The
 rotation $j\mapsto j+1$ fixes the circle `0123` and is odd, so `0123` and its reversal `0321`

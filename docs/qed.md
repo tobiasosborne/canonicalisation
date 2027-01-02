@@ -263,8 +263,8 @@ To see these diagrams used in an amplitude, run the optional
 the [word solver](answer.md#a-signed-word) which of the 630 diagrams a renaming of the photons
 or a reversal of the arrows can identify, evaluates an integrand on one
 representative per class, and recovers the sum over all of them. At one
-order the moves carry signs, and the solver's odd symmetries and transports
-show that the sum is zero with no integrand at all.
+order the moves carry signs. For any integrand that follows them, the solver's
+odd symmetries and transports make the sum zero, and none is evaluated.
 The library neither needs nor tests that integrand.
 
 ## How generation scales
