@@ -1,37 +1,32 @@
 # Handoff · 2 January 2027
 
-**The library stabilisation candidate is complete and `main` contains it
-since 2 January 2027.** It starts from `e356138` and merges all six
-branches saved under `wip/2026-12-29/`, each with its unfinished item
-completed. The branch `stabilisation/library` holds the library alone and
-is kept for review. Its library, tests and tools are the same as those
-in `main`. The saved branches are untouched. The sixteen-loop census
-remains paused.
+**`main` holds two independent parts.** The stabilised Rust and Lean
+library fills the repository outside `research/`. The analytic QED
+calculation lives in [research/qed](../research/qed/README.md), with its
+own checks. The library build, tests and packages never read that
+directory.
 
-Analytic QED work is separate. It lives under `research/qed/` on `main`
-and on the branch `research/qed-analytic`. That directory does not exist
-here. The library build, tests and packages never use it.
+- The **library** merges all six branches saved under `wip/2026-12-29/`,
+  each with its unfinished item completed. [Below](#what-the-library-pass-added) we list what a caller
+  gains. The sixteen-loop census remains paused.
+- The **research** has the three-loop coefficient of one sector for every
+  even photon number from 4 to 100, under stated hypotheses. The sector has one
+  electron loop and only one-particle-irreducible, all-plus contributions.
+  There is no formula for all photon numbers.
 
-### What became of the stopped work
+| Branch | What it holds |
+|---|---|
+| `main` | Everything. Merges go here first |
+| `stabilisation/library` | The library without `research/`, kept for review. Outside `research/` it differs from `main` only in `README.md`, `AGENTS.md`, this page and the [QED programme](qed-programme.md) |
+| `research/qed-analytic` | The research history. Its `research/` directory equals the one in `main` |
+| `wip/2026-12-29/*`, `wip/2026-12-31/*` | Saved drafts, superseded by the merged versions and left as they were |
 
-The analytic QED agents stopped on 31 December when their quota ran out.
-They left six uncommitted drafts, saved under `wip/2026-12-31/` on top of
-`research/qed-analytic` at `8f259f3` or earlier. All six have since been
-checked, completed and merged into the research branch. The file
-`research/qed/integration.md` on `main` says for each where the result
-lives, which command checks it and what it leaves open. The six saved
-tips remain as they were. Use the merged versions instead.
+Work on the research stopped on 31 December with six unfinished drafts.
+All six have been checked, completed and merged. The
+[integration record](../research/qed/integration.md) says where each result
+lives, which command checks it and what it leaves open.
 
-| Saved branch | Tip | Subject |
-|---|---|---|
-| `qed-analytic-background` | `d6ae3ec` | A magnetic background at four photons |
-| `qed-review-projections` | `9b6c14d` | A second derivation of the crossed projections |
-| `qed-crossed-bulk` | `ed1653a` | The crossed diagram in four dimensions |
-| `qed-exchange` | `fa7e946` | Ultraviolet faces of the crossed diagram |
-| `qed-four-photons` | `5de3489` | A right-angle test at four photons |
-| `qed-hundred-photons` | `9b45b16` | The scalar tables through degree 204 |
-
-**Known limitation of the history.** Three commits of this branch,
+**Known limitation of the history.** Three commits of the release branch,
 `6a6ea33`, `8c2ce85` and `7b3403d`, show absolute home directory paths of
 the development machine in `benches/baseline.md`, `benches/baseline.py`
 and `docs/measurements/stabilisation.meta`. The last of the three removed
@@ -39,7 +34,49 @@ them. Commits before `e356138` contain such paths too, and two archived
 review notes in `archive/v1/docs/review-2026-11/` still do. The history
 was deliberately not rewritten.
 
-### What this pass added
+### How the two parts meet
+
+The only link is a shared count. With one electron circle and two internal
+photons the library enumerates 630 labelled diagrams for four external
+photons and 45,360 for six. The [labelled four-photon sum](../research/qed/labelled/README.md)
+adds up integrals for the same 630 diagrams, from its own list. It agrees with
+the calculation in a constant background field, where no photon is
+labelled. At six photons and beyond only the background calculation
+has been evaluated. Nothing in the library uses a research result, and no
+research check imports the library. Both read the same
+[toolchain pin](../lean/lean-toolchain).
+
+### What was tested
+
+"Tonight" means the night of 2 January 2027, on one laptop with Linux Mint
+22.3, Rust 1.99.1 and the [pinned Lean toolchain](../lean/lean-toolchain).
+
+| Command | Revision | Result | Time |
+|---|---|---|---|
+| **Run tonight, library, from a fresh clone** | | | |
+| `make rust-test` and `make lean`, side by side | `46bda00` | Passed. 545 tests, 8 skipped | 3.5 min |
+| `make check` | `46bda00` | Passed. The Lean audit covers 24,918 declarations in 338 modules | 4.6 min after the two builds |
+| `make replay`, fresh Lean kernel | `46bda00` | Passed | 5.8 min |
+| `cargo +1.85.0 test --locked` | `46bda00` | Passed. 545 tests, 8 skipped | 3.4 min |
+| `cargo package --locked`, then its test suite | `46bda00` | Passed. 545 tests, 8 skipped. The package holds 287 files, none from `research/` | 3 min |
+| `make book` | `164db80` and this page | Passed | 1 min |
+| **Run tonight, research, from a clean export** | | | |
+| `bash research/qed/check.sh --full` | `b9fd310` | Passed | 12 min |
+| `bash research/qed/check.sh --extended` | `1fae446` | **Not finished** when this page was written |  |
+| `bash research/qed/check.sh --quick` | Each research merge before `b9fd310` | Passed, as reported by the workers who made them | |
+| **Recorded earlier, not repeated** | | | |
+| `make invar-full-check`, the part of `make deep-check` beyond `make check` | `24d4b54` | Passed | |
+| All 49 rows of the crossed stream | `8f259f3` | Equal to every independent value. The [record](../research/qed/matching/streamed.md) has the digests. The generator has not changed since | 75 min |
+| The 100-photon row by Wick rank | `b9fd310` | Equal to the stored row | 6 min |
+| **Unresolved** | | | |
+| A complete run of `research/qed/exchange/stream.sh` | | Tried on five small orders only | 75 min expected |
+| The three-loop limit, and every statement for all $n$ | | Open, see [below](#risks-and-open-questions-in-the-research) | |
+
+The library sources at `46bda00` and `24d4b54` are the same. Later commits
+on `main` change only documentation. The jobs ran side by side, so the
+times are longer than they would be alone.
+
+### What the library pass added
 
 | Area | What a caller gets | Where to read | Replayed by |
 |---|---|---|---|
@@ -51,15 +88,16 @@ was deliberately not rewritten.
 | QED diagrams | A selector for one closed electron cycle. With no electron legs, at least one photon leg and at least one loop, an accepted replay list is proved complete. Marked propagators with exact multiplicities, a direct list of one-circle diagrams and the two-chord split | [Guide](qed.md), [marks](proofs/qed-mark.md), [circles](proofs/qed-chords.md) | `make qed-check` |
 | Measurement driver | One command that runs the three existing instruments on matched inputs and keeps every raw sample. One small baseline is recorded | [Method](../benches/baseline.md), [baseline](measurements/stabilisation.md) | `benches/baseline.py` |
 
-**Physics boundary.** The QED work counts and classifies diagrams. With
+**Physics boundary.** The library's QED code counts and classifies diagrams. With
 one electron circle and two internal photons there are 630 labelled
 diagrams for four external photons and 45,360 for six. One third
 alternate and two thirds are adjacent, for every positive number of
 external photons. The physical Wick sign of a diagram is kept apart from
 the relabelling character, which is always positive. No mark forces a
-diagram to vanish. No amplitude, counterterm or loop integral was computed.
+diagram to vanish. The library computes no amplitude, counterterm or
+loop integral.
 
-### Limits to keep in view
+### Limits of the library
 
 Each page states its own limits. These are the ones most likely to
 mislead a caller.
@@ -104,7 +142,46 @@ mislead a caller.
   CPU of a shared laptop. It locates costs on those inputs and predicts
   nothing about other workloads. We make no general claim about speed.
 
+### Risks and open questions in the research
+
+- **The three-loop ratio may not tend to the predicted value.** If the
+  ratio $c_n^{(3)}/c_n^{(1)}$ has an expansion in powers of $1/n$, the 49 exact rows
+  put its limit at $0.487334852\,(\alpha\pi)^2$. This agrees with
+  $(\alpha\pi)^2/2-\alpha^2/8$ to about twelve digits, and not with the
+  [prediction](qed-programme.md#3-turn-the-sequence-into-a-generating-function)
+  $(\alpha\pi)^2/2$. Two extrapolations agree, and both recover the
+  known two-loop limit. This is evidence at finite order for the ratio in
+  this sector. The expansion is not proved and nobody outside the project has
+  confirmed the coefficients. See the [growth page](../research/qed/growth/README.md).
+- **Both finite parts share two inputs.** The crossed rational number $X_r$
+  comes from two integrations that agree at all 49 orders. Both use the same heat
+  kernel and the finite two-loop term $V_1$. An error there would move both.
+  The [worldline route](../research/qed/worldline/README.md) checks $V_1$ at
+  every order. The momentum calculation avoids the kernel, through
+  eight photons only.
+- **The second derivation has gaps.** The [independent package](../research/qed/independent/README.md)
+  reads $X_r$, the adjacent finite part $A_r$ and the finite remainder $R_0$
+  only to compare stored tables. It does not recompute them.
+- **No standard level generates rows 9 to 49 of the crossed stream.**
+  `bash research/qed/exchange/stream.sh` does and compares them. It takes about
+  75 minutes and has only been tried on small orders. The stored rows come
+  from a [recorded run](../research/qed/matching/streamed.md) of the same generator.
+- **Key three-loop statements are unproved for all $n$.** These are the
+  cancellation of the extra periods, the agreement of the two integrations and
+  the limit. Lean checks algebra and finite data. The integrals, the regulator and
+  the on-shell conditions are hypotheses.
+
 ### Next discussion
+
+For the research:
+
+1. Can the large-order behaviour of the three-loop integrals be derived, so
+   that the limit of the ratio is settled one way or the other?
+2. Is there a recurrence in $n$ with a derivation valid at every step?
+3. Which outside calculation could confirm one three-loop coefficient
+   beyond four photons?
+
+For the library:
 
 1. Should Rust record an accepted Lean replay, so that `Exact` can be
    reached for coverage, quartic and open answers?
@@ -126,8 +203,8 @@ unchanged?
 **The agreed sequence** is to stabilise the Rust library and its Lean
 checks, then tackle [three-loop photon scattering](qed-programme.md).
 The [five research programmes](vision.md#five-research-programmes) explain
-what we want these phases to contribute. The compiler and amplitude
-calculation are future work.
+what we want these phases to contribute. The library is stable and the
+amplitude calculation has its first sector. The compiler is future work.
 
 The [original project](../archive/README.md) is unchanged. The active
 build uses Rust 1.85 or later and [Lean 4.37.1](../lean/lean-toolchain).
@@ -202,12 +279,12 @@ symmetries. The [algorithm roadmap](plan.md) explains the individual engines.
 
 ## Phase 2. Compute a physical amplitude
 
-After stabilisation, start the [QED programme](qed-programme.md) by
-recovering both known two-loop light-by-light coefficients. Then
-derive the three-loop all-plus contribution with one closed electron
-loop, test the large-multiplicity prediction through 100 photons and
-seek a formula for arbitrary even multiplicity. Keep that sector
-distinct from the full scattering amplitude.
+The [QED programme](qed-programme.md) began by recovering both known
+two-loop light-by-light coefficients. The three-loop all-plus
+contribution with one closed electron loop is now [computed](../research/qed/README.md)
+through 100 photons. What remains is a formula for arbitrary even
+multiplicity, a proof of the large-multiplicity behaviour and the other
+sectors. Keep this sector distinct from the full scattering amplitude.
 
 Judge the result on two questions. What physics could we calculate that
 was previously out of reach? Which new reduction can another domain use
@@ -288,7 +365,7 @@ measurements distinguish finding an answer from checking it.
 
 ## Verification
 
-The candidate contains 553 Rust tests, including 52 documentation tests.
+The library contains 553 Rust tests, including 52 documentation tests.
 A default run skips eight opt-in tests. The Lean audit covers 24,918
 declarations across 338 modules.
 
@@ -298,7 +375,8 @@ fresh kernel. The suite passed on Rust 1.85, and so did the suite of the
 packaged crate. Each run of the suite passed 545 tests and skipped
 eight. Later commits change only documentation and recorded
 measurements. `make check` and `make book` passed again at `8be2e4a`.
-The commit of 2 January 2027 on this branch changes only this page.
+The library sources have not changed since. The [table above](#what-was-tested)
+says what was repeated on `main`.
 
 At the starting point `e356138` the suite passed 480 tests, including 37
 documentation tests, on both the default toolchain and Rust 1.85, with the
@@ -314,6 +392,7 @@ make replay
 cargo +1.85.0 test --locked
 make invar-full-check
 make book
+bash research/qed/check.sh --quick   # the research, independent of the library
 ```
 
 `make check` includes the primitive graph replay. `make replay` checks the

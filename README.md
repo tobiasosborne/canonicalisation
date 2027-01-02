@@ -24,9 +24,12 @@ directed QED diagrams. It keeps the representative, every transport, the
 input symmetries and the sign. It also records which of these have been
 checked. Try [two glued vertices](#one-diagram-three-readings) to see why
 the result keeps every symmetry, even when a coefficient vanishes.
-Next comes [three-loop photon scattering in massive QED](docs/qed-programme.md).
+The first large test is [three-loop photon scattering in massive QED](docs/qed-programme.md).
 We seek a closed-form generating function for any even number of photons.
-Our [QED tools](docs/qed.md) currently work at the diagram level.
+The library's [QED tools](docs/qed.md) work at the diagram level. A separate
+[research calculation](research/qed/README.md) has the integrated
+coefficients of one sector through 100 photons, under stated hypotheses.
+It has its own checks and the library does not depend on it.
 
 [Run the example](#three-wires-two-answers) · [Rust API](src/lib.rs) ·
 [Reusing an answer](docs/answer.md) · [Gluing](docs/glued.md) ·

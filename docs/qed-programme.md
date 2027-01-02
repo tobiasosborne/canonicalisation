@@ -1,10 +1,12 @@
 # Three-loop photon scattering at arbitrary multiplicity
 
-**Next research phase, after [library stabilisation](handoff.md).**
+**Current research phase. The [library](handoff.md) is stable and the first
+target is computed through 100 photons, without a closed form.**
 Find a closed-form generating function for low-energy photon amplitudes
 at three loops in four-dimensional spinor QED with a massive electron.
 The [current QED library](qed.md) supplies diagrams, signs, multiplicities
-and checks. Renormalisation, integral reduction and evaluation are open work.
+and checks. Renormalisation, integral reduction and evaluation take place in
+the separate [analytic calculation](../research/qed/README.md).
 
 This is the first major physics test of the [compiler vision](vision.md).
 Can symmetry change which terms we have to construct in the first
@@ -32,6 +34,11 @@ interaction in this sector. Retain the loop coupling factors in $c_n^{(L)}$.
 labelled photons, including its polarisation tensor and normalisation.
 The hundred-photon case is $c_{50}^{(3)}$. It is a milestone on the way
 to a formula valid for every $n\ge 2$.
+
+> **Status on 2 January 2027.** The [research sequence](../research/qed/matching/sequence.csv)
+> gives $c_n^{(3)}$ exactly for $n=2$ to $50$, under the stated integral,
+> regulator and on-shell hypotheses. No formula or recurrence is proved
+> for every $n$.
 
 A full result would cover the other helicities and fermion-loop sectors
 and include the contributions required to pass from local vertices to
@@ -118,6 +125,20 @@ $$
 
 Report finite-order evidence and its uncertainty separately from any
 proof of the limit. Check current literature before claiming novelty.
+
+> **Status on 2 January 2027.** The prediction above is the one we set out
+> to test. The ratio is computed through $N=100$ in this sector, which has one
+> electron loop and only one-particle-irreducible, all-plus contributions.
+> The corresponding two-loop ratio tends to $\alpha\pi$, as expected.
+> At three loops the ratio reaches $0.47197\,(\alpha\pi)^2$ at $N=100$.
+> [Two extrapolations](../research/qed/growth/README.md)
+> give $0.487334852\,(\alpha\pi)^2$, which agrees with
+> $(\alpha\pi)^2/2-\alpha^2/8$ and not with $(\alpha\pi)^2/2$.
+> Both assume an expansion in powers of $1/n$ that we have not proved.
+> **The open question** is whether this is the true limit and, if so, where
+> the extra term comes from. The electron's anomalous moment would explain
+> it, but that argument is a heuristic. The coefficients have no
+> confirmation from outside this project.
 
 ## Evidence to publish
 
