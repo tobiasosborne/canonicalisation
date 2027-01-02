@@ -52,6 +52,13 @@ def run(*args, stdin=None):
     return done.stdout if done.returncode == 0 else None
 
 
+def refusal(*args, stdin=None):
+    """The reason a library reader gives for rejecting its input."""
+    done = subprocess.run([str(a) for a in args], input=stdin, capture_output=True, text=True)
+    require(done.returncode == 1, f"{args[0]}: no rejection, exit code {done.returncode}")
+    return done.stderr.strip()
+
+
 # --- One diagram in three notations -------------------------------------
 # A library row numbers the vertices along the arrows from photon 0. Entry v
 # of its photon table is a mate below n or the external photon n+j. A word
@@ -177,13 +184,13 @@ class Answer(NamedTuple):
 COMPLETE, WITNESSES = 1 << 20, "witnesses"
 
 
-def verdict(problem, claim, scope=COMPLETE):
+def verdict(problem, claim, scope=COMPLETE, read=run):
     """Lean's reading of a claim about the word problem of a diagram."""
     with tempfile.TemporaryDirectory() as tmp:
         paths = [Path(tmp)/"action",Path(tmp)/"answer"]
         for path,body in zip(paths,(problem,claim)):
             path.write_text(body)
-        return run(LEAN/"canon-answer-check",*paths,scope)
+        return read(LEAN/"canon-answer-check",*paths,scope)
 
 
 def answer(word, P, group, scope=COMPLETE):
@@ -358,7 +365,7 @@ def weighted(partitions):
     for name,classes in partitions.items():
         print(f"  {name}: {len(classes)} representatives for {sum(n for n,_ in classes.values())}"
               f" diagrams, {terms[name]:,} Taylor terms, {cost[name]:.0f} s of integrand CPU")
-    print(f"  T, M, N equal the stored claims over Q(d), lower orders vanish"
+    print(f"  T, M, N equal the stored claims over Q(d), the lower orders evaluated vanish"
           f" ({time.time()-start:.0f} s, {WORKERS} processes)")
     return claims
 
@@ -499,7 +506,11 @@ def damaged_answers(word, group):
         "order of the stabiliser": [head,found,transport,*rest[:-1],f"order {2*order}"]}
     require(verdict(problem,"\n".join([head,found,transport,*rest])+"\n"), "lost the true claim")
     for name,lines in changes.items():
-        require(verdict(problem,"\n".join(lines)+"\n") is None, f"changed {name} was accepted")
+        # A malformed claim would give another message.
+        require(verdict(problem,"\n".join(lines)+"\n",read=refusal) == "rejected answer",
+                f"changed {name} was refused for another reason")
+    require(verdict(problem,"\n".join(changes["a class member that is not least"])+"\n",WITNESSES),
+            "more than the minimum is wrong")
     return list(changes)
 
 
@@ -509,9 +520,9 @@ def damaged_records(lines):
     order,loops,negative,proper = fields[8].split()
     require(negative == "1", "unexpected Wick sign")
     fields[8] = text((order,loops,0,proper))
-    for name,bad in (("Wick sign",["|".join(fields),*lines[1:]]),("repeated record",[lines[1],*lines[1:]])):
-        done = run(LEAN/"canon-qed-check",0,4,3,"proper","one",len(lines),stdin="\n".join(bad)+"\n")
-        require(done is None, f"{name} was accepted")
+    for at,bad in ((1,["|".join(fields),*lines[1:]]),(2,[lines[1],*lines[1:]])):
+        reason = refusal(LEAN/"canon-qed-check",0,4,3,"proper","one",len(lines),stdin="\n".join(bad)+"\n")
+        require(reason.endswith(f"invalid or repeated class at record {at}"), f"other reason: {reason}")
     return ["the Wick sign of a record","a repeated record"]
 
 
@@ -646,7 +657,7 @@ def main():
     for ((name,label),(reason,_)),report in zip(damage.items(),reports[len(cases):]):
         require(report.startswith("accepted") if label is None else report == f"rejected {reason}",
                 f"{name}, {label}: {report}")
-    print("  rejected with every count unchanged, in both frames")
+    print("  rejected with the numbers of rows, words and diagrams unchanged, in both frames")
     for label in dict.fromkeys(label for _,label in damage if label):
         print("    "+label)
     labels = damaged_answers(words[17],groups["all-plus frame, reversal"]) + damaged_records(lines)

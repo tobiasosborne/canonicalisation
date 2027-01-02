@@ -31,8 +31,10 @@ of two internal photons fill seven places, and the internal photons have
 no names and no ends of their own, so there are $7!/(2^2\,2!)=630$.
 Each has exactly one electron circle, no symmetry fixing its external names,
 and weight one. Calling two of them "the same" requires a move that the
-library does not make by itself. The library computes the classes for each
-choice of moves.
+library does not make by itself. We give it the moves and ask for the
+representative and the stabiliser of each of the 630 words. A class is the
+set of words with the same representative. Its size times the order of the
+stabiliser must equal the number of moves.
 
 | Moves allowed | Number of moves | Classes | Sizes, as number × size |
 |---|---:|---:|---|
@@ -80,12 +82,14 @@ same on all 630, so it is a common factor. The research writes it once, as
 the minus in front of the trace, and strips it from the stored sums.
 
 **The relabelling sign** tells how a diagram's contribution changes along a
-move. For the library's moves it is always $+1$. The integrand has its own
-sign here. Exchanging photons 0 and 2 in the all-plus frame changes the sign
-of $xy$. That does nothing at orders 1 and $x^2y^2$, and reverses the
-order $xy$. Library weights are therefore valid at the two even orders.
-They give a wrong, nonzero answer at order $xy$, where the true sum is
-zero. `--full` shows both.
+move. The library takes it as an input with each move. **We set it to $+1$
+for every move, so it is our assumption about the integrand and not
+something the library finds.** It holds at orders 1 and $x^2y^2$.
+Exchanging photons 0 and 2 in the all-plus frame changes the sign
+of $xy$, which reverses the order $xy$. So do half of the 16 moves. Weights
+without signs are therefore valid at the two even orders, and the all-plus
+comparison uses only these. They give a wrong, nonzero answer at order $xy$,
+where the true sum is zero. `--full` shows both.
 
 ## What the symmetry saves
 
@@ -225,7 +229,8 @@ classification theorem. Take out the common factor (`Accepted.signed_sum`). QED.
 reduces and compares with the stored
 [all-plus](../../research/qed/labelled/inputs/z2.first.json) and
 [mixed](../../research/qed/labelled/inputs/mixed.first.json) claims. Each channel
-agrees on $T,M,N$ over $\mathbb Q(d)$. The lower orders vanish. The stored claims came from other
+agrees on $T,M,N$ over $\mathbb Q(d)$. Order 1 vanishes in both frames, and order $xy$ in the
+mixed one. In the all-plus frame only `--full` evaluates order $xy$. The stored claims came from other
 representatives. Of 61 and 117 only 2 and 3 coincide.
 
 **⟨2⟩2.** With `--full` the triple $f(g)$ is computed for **every** diagram in both frames.
@@ -245,13 +250,24 @@ claims into the renormalised coefficients. **QED.**
 | Tested | Translation between notations by two inverse functions. Comparison with the research's own list and classes. Rejection of the changes below. A finite ordinary Dirac trace for every diagram evaluated. |
 | Assumed | That the evaluator computes the QED contribution, with Feynman gauge, the Wick rule, charge conjugation, translation invariance, tensor averaging in $d$ dimensions, the local expansion and the master reduction. In the quick check also that $f$ is constant on classes. |
 
+**The agreement does not test the physics.** The stored claims came from the
+same integrand, tensor average and reduction at other representatives. The
+comparison tests the list of diagrams, the classes and the weights.
+
+**One gap.** We never give the library a move with sign $-1$. At order $xy$
+in the all-plus frame half of the moves would need it, and signed weights should
+then give zero. This is not tested.
+
 Lean never sees an integrand. It knows $f$ only as a function, and the numbers that Python computes are
 outside it. Text parsing, files and native execution are trusted or
 tested as in the library's own [verification boundary](../../docs/proofs/README.md#scope-of-verification).
 
 ## Changes that must be rejected
 
-Each keeps every count, and the classes still add up to 630 wherever that is listed.
+The numbers of rows and words stay the same, and the class sizes still add up
+to 630. Merging, splitting and leaving out reversal change the number of
+classes or moves. For the library's readers we also check the message, so a
+claim that merely fails to parse does not count as rejected.
 
 | Change | Rejected by |
 |---|---|

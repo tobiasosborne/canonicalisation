@@ -46,7 +46,8 @@ for the all-plus state and 117 for ++−−. The weighted sums equal the stored
 three-loop claims over $\mathbb Q(d)$. Lean proves that the accepted classes
 are the diagrams isomorphic to a moved representative, and the sum formula for
 any integrand with one value on each class. The full check decides that
-property on all 630 diagrams. Lean does not see the integrand.
+property on all 630 diagrams. Lean does not see the integrand. We supply the
+moves and give each the sign +1.
 
 The [labelled four-photon sum](../research/qed/labelled/README.md) keeps its own
 list as an independent comparison. It agrees with the calculation in a
@@ -206,6 +207,15 @@ mislead a caller.
   cancellation of the extra periods, the agreement of the two integrations and
   the limit. Lean checks algebra and finite data. The integrals, the regulator and
   the on-shell conditions are hypotheses.
+
+- **The bridge tests the diagram list, the classes and the weights, not the
+  integrand.** The stored claims it recovers came from the same integrand and
+  reduction at other representatives. The quick check also assumes that the
+  integrand has one value on each class, which only `--full` decides.
+- **The bridge never uses a signed move.** At order $xy$ in the all-plus frame
+  half of the 16 moves change the sign. Neither signed weights nor the
+  library's sign for these classes has been tried on that order, where the
+  true sum is zero. The comparison uses only the orders $1$ and $x^2y^2$.
 
 ### Next discussion
 

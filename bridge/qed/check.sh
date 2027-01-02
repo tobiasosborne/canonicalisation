@@ -13,15 +13,17 @@ case "${1:---quick}" in
 esac
 (( $# <= 1 )) || { echo "expected at most one option" >&2; exit 2; }
 
-# The two builds share nothing.
+# The two builds share nothing. Let both finish before reporting a failure.
 cargo build --locked --release --quiet --example qed --example qed_chords --example answer & rust=$!
-(cd lean && lake build canon-qed-check canon-qed-chords-check canon-answer-check >/dev/null) & lean=$!
-wait "$rust"
-wait "$lean"
+(cd lean && lake build --quiet canon-qed-check canon-qed-chords-check canon-answer-check >&2) & lean=$!
+failed=0
+wait "$rust" || failed=1
+wait "$lean" || failed=1
+(( failed == 0 )) || { echo "a build failed" >&2; exit 1; }
 
 build=$(mktemp -d)
 trap 'rm -rf -- "$build"' EXIT
 export ELAN_TOOLCHAIN="$(cat lean/lean-toolchain)" LEAN_PATH="$PWD/lean/.lake/build/lib/lean:$build"
-(cd research/qed/labelled && lean -o "$build/Diagram.olean" Diagram.lean)
+(cd research/qed/labelled && lean -DwarningAsError=true -o "$build/Diagram.olean" Diagram.lean)
 lean -DwarningAsError=true -o "$build/Partition.olean" bridge/qed/Partition.lean
 python3 -B -u bridge/qed/bridge.py "${mode[@]}"
