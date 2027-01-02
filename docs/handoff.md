@@ -107,6 +107,10 @@ research check imports the library. Both read the same
 | `bash research/qed/check.sh --quick`, in an export without the library or the bridge | `95fc875` | Passed | 2.1 min |
 | `make check` | `95fc875` | Passed. Lean audit unchanged | 4.8 min |
 | `make book` | `95fc875` | Passed, 133 chapters | 0.8 min |
+| **Run with the library's signs at order $xy$, one at a time, from a fresh clone** | | | |
+| `bash bridge/qed/check.sh`, first run including both builds | `e6f9250` | Passed. 315 odd transports, 5 classes forced to zero, no integrand needed at that order, nine false sign assignments refused in Lean | 1.6 min |
+| `bash bridge/qed/check.sh --full` | `e6f9250` | Passed. All 630 values follow the signs under all 16 moves, their sum is zero, unsigned weights give a nonzero answer | 6.4 min |
+| `make book` | `e6f9250` | Passed, 133 chapters | 0.8 min |
 | **Recorded earlier tonight** | | | |
 | The run that produced the 49 stored rows | `8f259f3` | Poles and $X_r$ equal to the four-dimensional and lower-loop values. The [record](../research/qed/matching/streamed.md) has the digests | 75 min |
 | **Unresolved** | | | |
@@ -120,6 +124,9 @@ The review counted the 630 and 45,360 diagrams and every class in the
 [table of the bridge](../bridge/qed/README.md) again with a separate short
 script that uses neither part, and found the same numbers. The commit that
 adds the review's rows changes only this page.
+
+The rows on signs are also followed by a change to this page only. The library and
+`research/` are the same as at `95fc875`, so their own checks were not repeated.
 
 ### What the library pass added
 
