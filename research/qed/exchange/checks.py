@@ -1,5 +1,7 @@
 """Small independent checks, UV counterexamples and exact saved inputs."""
+from collections import Counter
 from fractions import Fraction as Q
+from itertools import product
 import json
 from pathlib import Path
 import sys
@@ -111,6 +113,32 @@ class Checks(unittest.TestCase):
         triangles = {(0,1,4),(2,3,4),(1,2,5),(0,3,5)}
         pentads = {tuple(sorted(all_legs-{i})) for i in range(4)}
         self.assertEqual(possible,triangles|pentads)
+
+    def test_face_model(self):
+        # The support formulas assumed by Faces.lean, against the signed minors.
+        def cost(orders,mark=None,phase=False):
+            skip = set(mark or ())
+            return min(sum(orders[i] for i in range(6) if i not in skip and i not in tree)
+                       for _,g,tree in impl.minors("X",mark) if bool(g)==phase)
+        wrong = Counter()
+        for orders in product(range(2),repeat=6):
+            a,b,c,d,u,v = orders
+            cubic = min(a+b+min(c,d),c+d+min(a,b))
+            self.assertEqual(cost(orders),min(u+v+min(a,b,c,d),v+min(a,b)+min(c,d),
+                                              u+min(a,d)+min(b,c),cubic))
+            self.assertEqual(cost(orders,phase=True),u+v+cubic)
+            for i,j,r,s,x,y in [(0,1,c,d,u,v),(2,3,a,b,u,v),(1,2,d,a,v,u),
+                                (0,3,b,c,v,u),(0,2,b,d,u,v),(1,3,a,c,u,v)]:
+                marked = cost(orders,(i,j))
+                model = min(x+y,r+s)
+                if j-i!=2:
+                    wrong["closing photon"] += marked!=min(model,x+min(r,s))
+                    wrong["dropped term"] += marked!=model
+                    model = min(model,y+min(r,s))
+                self.assertEqual(marked,model)
+                self.assertEqual(cost(orders,(i,j),True),x+y+min(r,s))
+        # Exchanging the two photons or forgetting a tree must be visible.
+        self.assertTrue(all(wrong[k] for k in ("closing photon","dropped term")))
 
 
 if __name__=="__main__":

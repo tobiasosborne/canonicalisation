@@ -11,6 +11,7 @@ strand is settled, including when the answer is to drop it.
 | A right-angle projection that tests the ++−− coefficient at four photons, on every master in $\mathbb Q(d)$ | [labelled](labelled/README.md#a-third-projection-at-right-angles), claim in [normal.first.json](labelled/inputs/normal.first.json) | `bash research/qed/labelled/check.sh --quick` checks the saved claim, the lower loops and altered inputs. `check.sh --emit DIR` recomputes it, `certify.sh DIR --normal` replays the reduction in compiled Lean. | Shares the diagram list, trace recursion, tensor solver and reduction with the mixed sum. A common factor in all labelled sums is invisible to it. The next row fixes that factor. | Merged from `5de3489`, then audited and extended. |
 | A rank-two background that gives the ++−− coefficient without labelled diagrams, on every master in $\mathbb Q(d)$ | [background](background/README.md#a-magnetic-field-of-rank-two) for the field, [labelled](labelled/README.md#a-check-without-labelled-diagrams) for the comparison, claim in [plane.first.json](masters/plane.first.json) | `bash research/qed/background/check.sh` tests the integrand, `bash research/qed/masters/check.sh` regenerates and replays the claim, `bash research/qed/ibpcert/check.sh 2` replays it in compiled Lean, `python3 -B research/qed/labelled/probes.py` compares five probes. All are part of `--quick`. | Shares the scalar reduction and master values with the labelled sums, and the generator with the self-dual background. Four photons only. | Merged from `d6ae3ec`, then completed. |
 | A second derivation of the crossed projections: 232 trace modes, `B_lead` for $n=2$ to $50$, the parent traces, the minors and the ultraviolet census | [independent](independent/README.md) | `bash research/qed/independent/check.sh` (15 seconds) compares with the producers and all five stored tables, replays the 49 residues in the Lean kernel and runs the mutations. Part of `--quick`. | Shares the heat kernel, the signed moment rule and the cuts with the producers. Does not recompute `Xr`, `Ar`, `R0` or the derivation of `G_lead`. | Merged from `9b6c14d`, then completed. |
+| A kernel enumeration of the ultraviolet faces of the crossed diagram, and the integer scale that clears its photon endpoints | [exchange](exchange/README.md#2-regulator-matching), [simplex.md](exchange/simplex.md#3-photon-endpoints) | `bash research/qed/exchange/check.sh` checks [Faces.lean](exchange/Faces.lean) on all 64 sets of shrinking edges and compares its support formulas with the signed minors. Part of `--quick`. | The support formulas are inputs to the Lean proof. The passage from exponents to convergent sectors remains a paper argument. | Merged from `fa7e946`, then repaired and audited. |
 
 ## The four-dimensional crossed calculation
 
@@ -116,3 +117,18 @@ agreed with the stored values. No stored number changed.
   derivation of `G_lead` have no second route in this package.
 - The bounds on pole orders in [Masters.lean](independent/Masters.lean) take the
   continued beta and Dirichlet integrals as premises.
+
+## The ultraviolet faces
+
+**Recovered.** The draft `fa7e946` had not been run. Both Lean files
+compiled. Its new test failed on a missing import and passed once that was
+added. No statement or formula changed.
+
+**Added.**
+
+- The test now also exchanges the two photons and drops one spanning tree
+  from the supports. Both changes disagree with the signed minors.
+- Altered copies of [Faces.lean](exchange/Faces.lean) without the gain of
+  four field powers, with the wrong closing photon, without a marginal
+  triangle, with a wrong pentad degree and with a phase term of leading
+  order were all refused by Lean. This was a manual test.
