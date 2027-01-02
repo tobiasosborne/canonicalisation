@@ -65,13 +65,14 @@ research check imports the library. Both read the same
 | **Run tonight, research, from a clean export** | | | |
 | `bash research/qed/check.sh --full` | `b9fd310` | Passed | 12 min |
 | `bash research/qed/check.sh --extended` | `1fae446` | Passed | 30 min |
-| `bash research/qed/check.sh --quick` | `553217d` | Passed | 4 min |
+| `bash research/qed/check.sh --quick` | `3e747aa` | Passed | 4 min |
 | `bash research/qed/exchange/check.sh --hundred`, the 100-photon row by Wick rank | `089bd2b` | Equal to the stored row | 7 min |
-| `bash research/qed/exchange/stream.sh`, rows 2 to 26 | `1fae446` | Equal to the stored rows | 3 min |
-| **Recorded earlier, not repeated** | | | |
-| All 49 rows of the crossed stream | `8f259f3` | Poles and $X_r$ equal to the four-dimensional and lower-loop values. The [record](../research/qed/matching/streamed.md) has the digests. The generator has not changed since | 75 min |
+| `bash research/qed/exchange/stream.sh`, which generates all 49 rows of the crossed stream again | `089bd2b` | Equal to the stored rows | 69 min |
+| `bash research/qed/adjacent/check.sh --full` | `c707d6f` | Passed | 3 min |
+| The adjacent part in position space at 14 to 22 photons, now `adjacent/direct.py` | `553217d` | Equal to the stored rows | 47 min, in parallel |
+| **Recorded earlier tonight** | | | |
+| The run that produced the 49 stored rows | `8f259f3` | Poles and $X_r$ equal to the four-dimensional and lower-loop values. The [record](../research/qed/matching/streamed.md) has the digests | 75 min |
 | **Unresolved** | | | |
-| A complete run of `research/qed/exchange/stream.sh` | | Rows 27 to 50 have not been through this command | 75 min expected |
 | The three-loop limit, and every statement for all $n$ | | Open, see [below](#risks-and-open-questions-in-the-research) | |
 
 The library sources at `46bda00` and `24d4b54` are the same, and later commits
@@ -164,19 +165,19 @@ mislead a caller.
   every order, and the [independent package](../research/qed/independent/README.md)
   derives the trace again from the same heat kernel. The momentum calculation
   avoids the kernel, through eight photons only.
-- **The adjacent finite part $A_r$ has one integration beyond 12 photons.** It
+- **The adjacent finite part $A_r$ has one integration beyond 22 photons.** It
   enters every three-loop coefficient and thus the ratio above. The
   [later rows](../research/qed/adjacent/README.md)
   are recomputed only modulo the prime 65,537, from the same analytic
-  formula. That formula agrees with other integrations at five orders.
-  An error it makes only at higher orders would pass.
+  formula. That formula agrees with a direct integration at the ten orders
+  from $n=2$ to $11$. An error it makes only at higher orders would pass.
 - **The second derivation has gaps.** The [independent package](../research/qed/independent/README.md)
   reads $X_r$, the adjacent finite part $A_r$ and the finite remainder $R_0$
   only to compare stored tables. It does not recompute them.
-- **No standard level generates rows 9 to 49 of the crossed stream.**
-  `bash research/qed/exchange/stream.sh` does and compares them, in about
-  75 minutes. So far it has repeated rows 2 to 26. The stored rows come
-  from a [recorded run](../research/qed/matching/streamed.md) of the same generator.
+- **No standard level generates rows 9 to 50 of the crossed stream.** Run
+  `bash research/qed/exchange/stream.sh` after any change to the generator. It
+  takes over an hour. The [record](../research/qed/matching/streamed.md)
+  lists the runs so far.
 - **Key three-loop statements are unproved for all $n$.** These are the
   cancellation of the extra periods, the agreement of the two integrations and
   the limit. Lean checks algebra and finite data. The integrals, the regulator and
