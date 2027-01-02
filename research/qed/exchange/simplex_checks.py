@@ -11,6 +11,7 @@ from checks import saved
 import generate
 import hundred
 import simplex as sx
+import stream
 from exchange import edge_rows, lower, minors
 
 
@@ -44,6 +45,18 @@ class ScalarChecks(unittest.TestCase):
         self.assertEqual(data,saved())
         self.assertEqual(z[3],data[3][-1:])
         self.assertEqual(dict(generate.generate(BINARY,[2],True))[2],data[2])
+
+    def test_stream(self):
+        rows=[" ".join(map(str,(n,*v)))+"\n" for n,v in generate.generate(BINARY,[2,3,4])]
+        with patch("builtins.print"):
+            stream.compare(rows,["2","3","4"])
+            changed=rows[:2]+[rows[2].replace(" ","  ",1)]
+            for lines,orders in ((rows,["2","3"]),(rows[:2],["2","3","4"]),
+                                 (rows[1:],["2","3","4"]),(changed,["2","3","4"])):
+                with self.assertRaises(ArithmeticError):
+                    stream.compare(lines,orders)
+        self.assertEqual(stream.stored()["50"]+"\n",
+                         Path(__file__).with_name("hundred.txt").read_text())
 
     def test_lower(self):
         edges=edge_rows(6)

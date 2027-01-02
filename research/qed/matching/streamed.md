@@ -22,6 +22,10 @@ git diff --exit-code 8f259f3 HEAD -- research/qed/exchange/{generate.py,generate
 bash research/qed/exchange/generate.sh {2..50}   # about 75 minutes on one core
 ```
 
+`bash research/qed/exchange/stream.sh` runs the same command and compares
+every row with the stored ones. It was added after the run and has been
+used on a few small orders only.
+
 Rows 2 to 33 took eight minutes. The second process took 1:07:35 of wall
 time and 4027 seconds of user time, with a peak of 2465 MiB. The
 times of the individual rows are in UTC and include whatever else ran on the

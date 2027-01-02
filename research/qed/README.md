@@ -70,10 +70,13 @@ The two integrations share the heat kernel and the finite two-loop term,
 which the [worldline route](worldline/README.md) checks separately. A
 [second derivation](independent/README.md) of the crossed trace and of the
 four-mass projection agrees at all 49 orders. The [loop ratios](growth/README.md) include rational bounds
-for the numerical error in evaluating the periods. Extrapolated in $1/n$
-the two-loop ratio tends to the conjectured value. The three-loop ratio
-misses it by a small constant, $1/(8\pi^2)$ in units of $(\alpha\pi)^2$.
-This is finite-order evidence with a heuristic explanation, not a proof.
+for the numerical error in evaluating the periods. At two loops the ratio
+tends to the conjectured value. If the three-loop ratio has an expansion
+in $1/n$, the 49 rows place its limit for this sector at
+$\frac12-\frac1{8\pi^2}$ in units of $(\alpha\pi)^2$ and not at the
+conjectured $\frac12$. This is numerical evidence with a heuristic
+explanation. The expansion is unproved and the coefficients have no
+outside confirmation.
 
 At four photons, a [sum over the 630 ordinary labelled diagrams](labelled/README.md)
 recovers both all-plus master triples before expanding the regulator.
@@ -118,23 +121,32 @@ Choose one verification level.
   four-dimensional values.
 - `--quick` runs the focused checks for the individual methods as well,
   including the [second derivation](independent/README.md) of the projections,
-  including the [compiled Lean reduction checker](ibpcert/README.md)
-  at four photons and the [ratio enclosures](growth/README.md).
+  the [compiled Lean reduction checker](ibpcert/README.md) at four photons
+  and the [loop ratios](growth/README.md) with both extrapolations.
 - `--full` also regenerates the four- and six-photon momentum inputs
   and both reductions, position-space moments through eight photons,
   fixed-dimension exchange through twelve and adjacent through 100.
   It regenerates and checks the four-photon labelled inputs for both
   helicity projections and the right-angle one.
   It integrates the crossed diagram again in four dimensions, through
-  100 photons by one method and eight by another.
+  100 photons by one method and eight by another. Two expansions of the
+  first integrand are compared in every channel through 16 photons.
 - `--extended` adds eight-photon momentum regeneration and both
   reductions plus direct position-space moments through twelve photons,
   fixed-dimension exchange through sixteen and the scalar tables through
-  degree 204. The second four-dimensional method continues to ten photons.
-  Allow time for the exact integrations.
+  degree 204. The second four-dimensional method continues to ten photons
+  and the comparison of expansions to 24. Allow time for the exact
+  integrations.
 
-No level repeats the stream at every order. All 49 rows take
-[about 75 minutes](matching/streamed.md) with [generate.sh](exchange/generate.sh).
+**No level repeats the stream at every order.** Apart from `--matching`
+they all generate the rows through 16 photons. To generate all 49 and
+compare each with the stored one, allow
+[about 75 minutes](matching/streamed.md) for
+
+```bash
+bash research/qed/exchange/stream.sh
+```
+
 `bash research/qed/exchange/check.sh --hundred` integrates just the
 100-photon row again in about six minutes, with both channels from the stream.
 
