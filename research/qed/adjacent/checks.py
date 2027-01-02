@@ -1,4 +1,4 @@
-"""Independent bare inputs and mutations. No graph reducer runs here."""
+"""Independent bare inputs and mutations. The graph reducer runs at n=3 only."""
 import ast
 from fractions import Fraction as Q
 import json
@@ -8,6 +8,7 @@ import unittest
 from unittest.mock import patch
 
 import adjacent as impl
+import direct
 
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -44,6 +45,16 @@ class Checks(unittest.TestCase):
         self.assertEqual(self.rows[6],tuple(map(Q,SIX.split())))
         for n,row in self.rows.items():
             self.assertEqual(row[3],32*4**n)
+
+    def test_position_space(self):
+        table,row = direct.stored(),direct.direct(3)
+        direct.compare(3,row,table)
+        for i in range(4):
+            wrong = row[:i]+(row[i]+1,)+row[i+1:]
+            with self.assertRaises(ArithmeticError):
+                direct.compare(3,wrong,table)
+        with self.assertRaises(ArithmeticError):
+            direct.compare(4,row,table)
 
     def test_low_order(self):
         # I[1,0] = L/x, I[2,0] = 1/(1+x).

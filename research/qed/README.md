@@ -71,7 +71,8 @@ in the heat kernel and the same finite two-loop term. The
 [worldline route](worldline/README.md) checks the second separately. A
 [second derivation](independent/README.md) of the crossed trace and of the
 four-mass projection agrees at all 49 orders. The adjacent finite part has
-a second integration through 12 photons only. Beyond that its rows are
+a [second integration](adjacent/README.md#a-second-integration) through
+22 photons only. Beyond that its rows are
 [recomputed modulo one prime](adjacent/README.md#a-second-calculation-of-the-rational-part)
 from the same analytic formula. The [loop ratios](growth/README.md) include rational bounds
 for the numerical error in evaluating the periods. At two loops the ratio
@@ -130,6 +131,7 @@ Choose one verification level.
 - `--full` also regenerates the four- and six-photon momentum inputs
   and both reductions, position-space moments through eight photons,
   fixed-dimension exchange through twelve and adjacent through 100.
+  One adjacent row, at 14 photons, is integrated again in position space.
   It regenerates and checks the four-photon labelled inputs for both
   helicity projections and the right-angle one.
   It integrates the crossed diagram again in four dimensions, through
@@ -152,6 +154,8 @@ compare each with the stored one, allow
 ```bash
 bash research/qed/exchange/stream.sh
 ```
+
+This passed at `089bd2b` on 2 January 2027.
 
 `bash research/qed/exchange/check.sh --hundred` integrates just the
 100-photon row again in about six minutes, with both channels from the stream.

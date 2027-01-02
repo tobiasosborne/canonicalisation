@@ -13,4 +13,5 @@ python3 -B checks.py
 if [[ ${1:-} == --full ]]; then
     python3 -B adjacent.py 50 | diff -u bare.txt -
     python3 -B replay.py
+    python3 -B direct.py 7
 fi

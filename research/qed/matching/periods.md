@@ -42,7 +42,8 @@ which has its own [independent check](../worldline/README.md). An error in
 $V_1$ would move both by the same amount.
 
 The other rational input is the adjacent finite part $A_r$ inside `R0`. A
-separate integration covers it through 12 photons. Its later rows have only a
+[second integration](../adjacent/README.md#a-second-integration) covers it
+through 22 photons. Its later rows have only a
 [replay modulo one prime](../adjacent/README.md#a-second-calculation-of-the-rational-part)
 of the same analytic formula.
 
