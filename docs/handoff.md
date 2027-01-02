@@ -113,6 +113,9 @@ research check imports the library. Both read the same
 | `bash bridge/qed/check.sh`, first run including both builds | `e6f9250` | Passed. 315 odd transports, of which 15 lie in the 5 classes forced to zero, no integrand needed at that order, nine changes of sign refused in Lean | 1.6 min |
 | `bash bridge/qed/check.sh --full` | `e6f9250` | Passed. All 630 values follow the signs under all 16 moves, their sum is zero, unsigned weights give a nonzero answer | 6.4 min |
 | `make book` | `e6f9250` | Passed, 133 chapters | 0.8 min |
+| **Run after an independent review of the signs, one at a time, from a fresh clone** | | | |
+| `bash bridge/qed/check.sh`, first run including both builds | `d24ee45` | Passed. Same counts as above | 1.9 min |
+| `make book` | `d24ee45` | Passed, 133 chapters | 0.9 min |
 | **Recorded earlier tonight** | | | |
 | The run that produced the 49 stored rows | `8f259f3` | Poles and $X_r$ equal to the four-dimensional and lower-loop values. The [record](../research/qed/matching/streamed.md) has the digests | 75 min |
 | **Unresolved** | | | |
@@ -129,6 +132,10 @@ adds the review's rows changes only this page.
 
 The rows on signs are also followed by a change to this page only. The library and
 `research/` are the same as at `95fc875`, so their own checks were not repeated.
+
+The review of the signs changed wording only, so it did not repeat `--full`. It
+derived the 16 signs again from the external state and counted the signed
+classes with a separate script that uses neither part. All numbers agree.
 
 ### What the library pass added
 
