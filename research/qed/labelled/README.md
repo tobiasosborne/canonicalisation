@@ -15,6 +15,13 @@ measures a predicted combination of the same two numbers. So does a
 [constant magnetic field](#a-check-without-labelled-diagrams), which uses
 no labelled diagrams.
 
+The 630 words here come from [diagrams.py](diagrams.py) alone. On the
+`main` branch an optional check in `bridge/qed` at the top of the repository
+matches them one by one with the diagrams listed by the Rust library. It
+evaluates this integrand on the library's 61 and 117 representatives
+and recovers the stored claims. That directory is absent from the research
+branch, and nothing here needs it.
+
 The [programme](../../../docs/qed-programme.md) selects the local 1PI term
 with one directed electron circle. The [master basis](../masters/README.md)
 and [helicity convention](../selfdual/README.md) are shared with the
