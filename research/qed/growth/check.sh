@@ -11,3 +11,4 @@ lean -DautoImplicit=false -DwarningAsError=true -o "$scratch/Bounds.olean" Bound
 python3 -B ratios.py --check
 python3 -B ratios.py --lean | lean -DautoImplicit=false -DwarningAsError=true --stdin
 python3 -B checks.py
+python3 -B audit.py

@@ -41,6 +41,8 @@ just the order and the computed $\zeta(3)$ multiplier. For example
 regenerates [bare.txt](bare.txt) using both streams.
 The rows $n=2$ to $50$ are stored in [streamed.csv](../matching/streamed.csv)
 with a [record of the run](../matching/streamed.md).
+`bash research/qed/exchange/stream.sh` generates all 49 again and compares
+every entry, in about 75 minutes. Name some orders to repeat only those.
 
 ## 1. Put the flux in one coefficient
 
