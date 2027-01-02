@@ -1,34 +1,43 @@
-# Handoff · 31 December 2026
+# Handoff · 2 January 2027
 
-**The library stabilisation candidate is assembled on one branch.** It
-starts from `e356138` on `main` and merges all six branches saved under
-`wip/2026-12-29/`, each with its unfinished item completed. It is
-published for review as `stabilisation/library` and is not yet in `main`.
-The saved branches are untouched and can be deleted once `main` contains
-this work. The sixteen-loop census remains paused.
-Analytic QED work is separate. It lives under `research/qed/` on the
-branch `research/qed-analytic` and is not part of this candidate.
+**The library stabilisation candidate is complete and `main` contains it
+since 2 January 2027.** It starts from `e356138` and merges all six
+branches saved under `wip/2026-12-29/`, each with its unfinished item
+completed. The branch `stabilisation/library` holds the library alone and
+is kept for review. Its library, tests and tools are the same as those
+in `main`. The saved branches are untouched. The sixteen-loop census
+remains paused.
 
-### Stopped work
+Analytic QED work is separate. It lives under `research/qed/` on `main`
+and on the branch `research/qed-analytic`. That directory does not exist
+here. The library build, tests and packages never use it.
+
+### What became of the stopped work
 
 The analytic QED agents stopped on 31 December when their quota ran out.
-Every commit they made is on `research/qed-analytic`, published at
-`8f259f3`. Six checkouts also held uncommitted files. Each was saved as
-one commit on top of its own head and published under `wip/2026-12-31/`.
-The checkouts were left as they were.
+They left six uncommitted drafts, saved under `wip/2026-12-31/` on top of
+`research/qed-analytic` at `8f259f3` or earlier. All six have since been
+checked, completed and merged into the research branch. The file
+`research/qed/integration.md` on `main` says for each where the result
+lives, which command checks it and what it leaves open. The six saved
+tips remain as they were. Use the merged versions instead.
 
-| Saved branch | Tip | Sits on | Holds |
-|---|---|---|---|
-| `qed-analytic-background` | `d6ae3ec` | `8f259f3` | Edits to four files in `research/qed/background/` |
-| `qed-review-projections` | `9b6c14d` | `3ae71f3` | A new `research/qed/independent/` with eight files |
-| `qed-crossed-bulk` | `ed1653a` | `a451882` | Nine files in `research/qed/crossed/bulk/`, six of them new |
-| `qed-exchange` | `fa7e946` | `a6dc7cd` | Six files in `research/qed/exchange/`, one of them new |
-| `qed-four-photons` | `5de3489` | `db29c17` | Eight files in `research/qed/labelled/`, one of them new |
-| `qed-hundred-photons` | `9b45b16` | `8b98d0d` | A new `research/qed/tables/README.md` |
+| Saved branch | Tip | Subject |
+|---|---|---|
+| `qed-analytic-background` | `d6ae3ec` | A magnetic background at four photons |
+| `qed-review-projections` | `9b6c14d` | A second derivation of the crossed projections |
+| `qed-crossed-bulk` | `ed1653a` | The crossed diagram in four dimensions |
+| `qed-exchange` | `fa7e946` | Ultraviolet faces of the crossed diagram |
+| `qed-four-photons` | `5de3489` | A right-angle test at four photons |
+| `qed-hundred-photons` | `9b45b16` | The scalar tables through degree 204 |
 
-Each of these six tips is an interrupted draft. None was built, run or
-reviewed. Check one before merging it anywhere. The library candidate
-contains none of this work.
+**Known limitation of the history.** Three commits of this branch,
+`6a6ea33`, `8c2ce85` and `7b3403d`, show absolute home directory paths of
+the development machine in `benches/baseline.md`, `benches/baseline.py`
+and `docs/measurements/stabilisation.meta`. The last of the three removed
+them. Commits before `e356138` contain such paths too, and two archived
+review notes in `archive/v1/docs/review-2026-11/` still do. The history
+was deliberately not rewritten.
 
 ### What this pass added
 
@@ -288,8 +297,8 @@ and `make invar-full-check`. `make replay` checked the Lean library in a
 fresh kernel. The suite passed on Rust 1.85, and so did the suite of the
 packaged crate. Each run of the suite passed 545 tests and skipped
 eight. Later commits change only documentation and recorded
-measurements. `make check` and `make book` passed again on that final
-content.
+measurements. `make check` and `make book` passed again at `8be2e4a`.
+The commit of 2 January 2027 on this branch changes only this page.
 
 At the starting point `e356138` the suite passed 480 tests, including 37
 documentation tests, on both the default toolchain and Rust 1.85, with the
