@@ -9,6 +9,8 @@ three previous polynomial rows. The number of stored coefficients for
 a single target is $O(n^3)$ with $O(n^4)$ coefficient operations in the
 bulk part of the recurrence. These counts exclude integer bit costs,
 the lower-loop calculation and evaluation of the scalar moments.
+The algorithm has been [run at every order](../matching/streamed.md) from
+$n=2$ to $50$, through 100 photons.
 
 **Assumptions.** Keep all hypotheses of [the unprojected calculation](README.md).
 Use the Laurent projections of the [scalar stream](../tables/README.md)

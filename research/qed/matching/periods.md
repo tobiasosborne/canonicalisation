@@ -2,21 +2,22 @@
 
 The difficulty of the crossed diagram is very uneven. Two poles follow
 from the corners of its integration domain. Two scalar projections give
-the entire coefficient of $\zeta(3)$. The only information still needed
-from its interior is **one rational number** at each order.
+the entire coefficient of $\zeta(3)$. The only information needed
+from its interior is **one rational number** at each order. Two different
+integrations now supply it through 100 photons.
 
 The [machine-readable table](sequence.csv) keeps that distinction visible.
 Read $n$ as half the photon number. The physical observable, mass scheme
 and stripped units are fixed in the [matching argument](README.md).
-A blank value means no finite rational input was supplied.
+All 49 rows are complete.
 
 | Field | Meaning |
 | --- | --- |
 | `U0,F` | Finite one-loop and on-shell two-loop coefficients |
 | `Xd,Xs` | Predicted double and simple poles of one raw ABAB pairing |
-| `Xr` | Computed rational finite part of the same pairing, when available |
+| `Xr` | Computed rational finite part of the same pairing |
 | `R0` | Rational contribution of the two adjacent pairings and mass insertions |
-| `R` | Complete rational coefficient $R_0+X_r/(128\,4^n)$, when available |
+| `R` | Complete rational coefficient $R_0+X_r/(128\,4^n)$ |
 | `Z,P,H` | Multipliers of $\zeta(3)$, $\pi^2$ and $\pi^2\log 2$ in $D_n$ |
 
 The entries are exact fractions. The separation into these four terms
@@ -24,19 +25,21 @@ uses the basis produced by the integral calculation. It needs no
 conjecture about linear independence of real numbers.
 
 [streamed.csv](streamed.csv) stores the two ABAB poles and the rational
-finite term obtained by [scaled integration](../exchange/simplex.md).
+finite term obtained by [scaled integration](../exchange/simplex.md)
+at $n=2$ to $50$. The [run record](streamed.md) gives revision, times and
+digests.
 The ζ(3) column is calculated separately from the cuts. At orders 2
 through 8 [the direct computation](../exchange/bare.txt) also supplies
 all four entries. The loader requires equality wherever both apply.
 
 Every rational term in this file now has a **second calculation**. An
 [integral in exactly four dimensions](../crossed/bulk/README.md) with a
-different regulator gives the same $X_r$ at all stored orders, and at
-$n=50$. It uses no three-loop master and no stream data. Both methods
+different regulator gives the same $X_r$ at all 49 orders. It uses no
+three-loop master and no stream data. Its values were fixed before the
+stream reached $n=41$, so rows $41$ to $49$ were a blind test. Both methods
 share the heat kernel and the two-loop jet $V_1$, which has its own
-[independent check](../worldline/README.md). The crossed check compares
-them. The same calculation supplies a frozen prediction at the orders
-still blank above. Those blanks stay until the stream fills them.
+[independent check](../worldline/README.md). An error in $V_1$ would move
+both by the same amount.
 
 ## The cancellation
 
@@ -123,10 +126,14 @@ reach its order. [sequence.py](sequence.py) compares the resulting bytes
 with [sequence.csv](sequence.csv) and emits closed rational propositions.
 Lean checks those with `decide +kernel`, including the two residue tests,
 the separated period coefficients and the finite rational assembly
-at complete orders. The parser and statement generator remain in the
+at every order. The parser and statement generator remain in the
 trust boundary. The kernel proves the propositions on the supplied data.
 It does not establish that the data are the values of the integrals.
 
 For example, `python3 -B research/qed/matching/match.py 8` prints the
-sixteen-photon coefficient. Use `--partial` to inspect a higher-order
-projection. The ordinary interface raises an error if $X_r$ is missing.
+sixteen-photon coefficient. Any pair count from 2 to 50 works. Beyond
+$n=8$ the matching itself cannot detect a wrong $X_r$ with correct poles.
+`test_finite_term` alters $X_r$ at every order. The earlier calculations
+refuse the change through $n=6$. From there on the altered row still
+matches with all poles cancelled, and only the comparison with the
+four-dimensional value fails.

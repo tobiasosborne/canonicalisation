@@ -39,6 +39,8 @@ to generate all columns from the scalar streams or `--zeta` to print
 just the order and the computed $\zeta(3)$ multiplier. For example
 `bash research/qed/exchange/generate.sh --independent {2..8}`
 regenerates [bare.txt](bare.txt) using both streams.
+The rows $n=2$ to $50$ are stored in [streamed.csv](../matching/streamed.csv)
+with a [record of the run](../matching/streamed.md).
 
 ## 1. Put the flux in one coefficient
 
@@ -347,9 +349,12 @@ and the reference implementation stores many rational functions.
 
 ## 5. One hundred photons
 
-[hundred.txt](hundred.txt) is the same five-column format as
-[bare.txt](bare.txt) at $n=50$. [hundred.parts](hundred.parts) gives the
-three rational Laurent projections in order of Wick rank. Each line
+The last row of [streamed.csv](../matching/streamed.csv) was computed once
+more, rank by rank and with the $\zeta(3)$ channel from the scalar stream
+instead of the cuts. [hundred.txt](hundred.txt) is the result, in the same
+five-column format as [bare.txt](bare.txt) at $n=50$.
+[hundred.parts](hundred.parts) gives the three rational Laurent
+projections in order of Wick rank. Each line
 starts with $n,k,-1$ where $-1$ selects all photon power differences.
 Then come the coefficients from $\epsilon^{-3}$ through $\epsilon^0$,
 including the photon boundaries. The last line is the signed sunset
@@ -386,5 +391,6 @@ $$
 
 [hundred.py](hundred.py) uses the [two lower loops](../twoloop/diagonal.py)
 and [adjacent graph](../adjacent/bare.txt) for this comparison at
-$n=2,\ldots,8,50$. Both poles agree. This checks no finite component.
-QED.
+every row of [streamed.csv](../matching/streamed.csv), $n=2$ to $50$.
+Both poles agree. This checks no finite component. For that see the
+[integral in four dimensions](../crossed/bulk/README.md). QED.

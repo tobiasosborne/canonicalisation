@@ -20,8 +20,7 @@ from predictions import BLIND
 # check, never an implicit downgrade to one method.
 MOMENTUM = (2, 3, 4)
 MOMENT_TO = 8
-COMPLETE_TO = 34
-PROJECTED_TO = 50
+LAST = 50
 
 # u = ε z_1 / R, v = ε² z_2 / R². See OnShell.lean.
 U = (Q(-3, 4), Q(-1), Q(-2))
@@ -162,7 +161,7 @@ class Coefficient:
     two: Q
     x_double: Q
     x_simple: Q
-    x_rational: Q | None
+    x_rational: Q
     offset: Q
     zeta: Q
     pi2: Q
@@ -173,8 +172,6 @@ class Coefficient:
         return Q(1, 128 * 4**self.n)
 
     def finite(self):
-        if self.x_rational is None:
-            raise ValueError(f"missing crossed rational coefficient at n={self.n}")
         return {'1': self.offset+self.weight*self.x_rational,
                 'zeta3': self.zeta, 'pi^2': self.pi2, 'pi^2*L': self.pi2_log2}
 
@@ -206,28 +203,26 @@ def assemble(n, lower, adjacent, projections, crossed):
         raise ArithmeticError(f"pole predictions disagree at n={n}")
     offset = ct.get((0, '1'), Q()) + adjacent[2]/(64*scale)
     zeta = 7*banana/(128*scale) - (n+Q(7, 4))*g
-    row = Coefficient(n, one[0], finite, xd, xs,
-                      None if crossed is None else crossed[2],
-                      offset, zeta, -5*g/16, g/2)
-    if crossed is not None:
-        if (crossed[:2], crossed[3]) != ((xd, xs), xz):
-            raise ArithmeticError(f"crossed projection disagrees at n={n}")
-        raw = {'AABB': adjacent, 'ABAB': crossed}
-        if n in BLIND and heat(n) != raw:
-            raise ArithmeticError(f"direct coordinate-space result disagrees at n={n}")
-        if n in MOMENTUM and load(n) != raw:
-            raise ArithmeticError(f"momentum result disagrees at n={n}")
-        if row.finite() != on_shell(n, raw, (one,two)):
-            raise ArithmeticError(f"direct matching disagrees at n={n}")
+    row = Coefficient(n, one[0], finite, xd, xs, crossed[2], offset,
+                      zeta, -5*g/16, g/2)
+    if (crossed[:2], crossed[3]) != ((xd, xs), xz):
+        raise ArithmeticError(f"crossed projection disagrees at n={n}")
+    raw = {'AABB': adjacent, 'ABAB': crossed}
+    if n in BLIND and heat(n) != raw:
+        raise ArithmeticError(f"direct coordinate-space result disagrees at n={n}")
+    if n in MOMENTUM and load(n) != raw:
+        raise ArithmeticError(f"momentum result disagrees at n={n}")
+    if row.finite() != on_shell(n, raw, (one,two)):
+        raise ArithmeticError(f"direct matching disagrees at n={n}")
     return row
 
 
 def coefficients():
     """Rebuild the sequence and cross-check every overlapping input."""
-    a = read_rows(ROOT/'adjacent'/'bare.txt', PROJECTED_TO)
+    a = read_rows(ROOT/'adjacent'/'bare.txt', LAST)
     x = read_rows(ROOT/'exchange'/'bare.txt', MOMENT_TO)
-    stream = read_rows(ROOT/'matching'/'streamed.csv', COMPLETE_TO, "n,Xd,Xs,Xr")
-    cuts = read_rows(ROOT/'crossed'/'coefficients.csv', PROJECTED_TO,
+    stream = read_rows(ROOT/'matching'/'streamed.csv', LAST, "n,Xd,Xs,Xr")
+    cuts = read_rows(ROOT/'crossed'/'coefficients.csv', LAST,
                      "n,G_lead,B_lead,X_zeta3")
     if not set(MOMENTUM) <= BLIND.keys() <= x.keys() <= stream.keys() <= a.keys():
         raise ValueError("inconsistent coverage of the lower orders")
@@ -237,14 +232,14 @@ def coefficients():
         if n not in x:
             # The rational stream deliberately leaves the period to the cuts.
             x[n] = (*raw, cuts[n][2])
-    return {n: assemble(n, lower, a[n], cuts[n], x.get(n))
-            for n, lower in batch(PROJECTED_TO).items()}
+    return {n: assemble(n, lower, a[n], cuts[n], x[n])
+            for n, lower in batch(LAST).items()}
 
 
 def matched(n):
-    """Return all three finite coefficients, refusing any uncomputed input."""
-    if type(n) is not int or not 2 <= n <= COMPLETE_TO:
-        raise ValueError(f"no complete pair of skeletons at n={n}")
+    """Return the finite coefficients at one, two and three loops."""
+    if type(n) is not int or not 2 <= n <= LAST:
+        raise ValueError(f"no computed pair of skeletons at n={n}")
     row = coefficients()[n]
     return row.one, row.two, row.finite()
 
@@ -252,13 +247,9 @@ def matched(n):
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('n', type=int, nargs='?', default=2)
-    parser.add_argument('--partial', action='store_true',
-                        help="allow a formula containing the unknown crossed rational")
-    args = parser.parse_args()
-    n = args.n
-    limit = PROJECTED_TO if args.partial else COMPLETE_TO
-    if not 2 <= n <= limit:
-        parser.error(f"choose a pair count from 2 to {limit}")
+    n = parser.parse_args().n
+    if not 2 <= n <= LAST:
+        parser.error(f"choose a pair count from 2 to {LAST}")
     row = coefficients()[n]
     if n in MOMENTUM:
         print("Input from momentum space, direct moments and fixed dimensions")
@@ -266,18 +257,11 @@ def main():
         print("Input from direct moments and fixed dimensions")
     elif n <= MOMENT_TO:
         print("Input from fixed dimensions and the crossed projection")
-    elif n <= COMPLETE_TO:
+    else:
         print("Input from the scaled scalar stream and the crossed projection")
-    else:
-        print("Input from the adjacent trace and the crossed projection")
     print(f"n={n}  multiply by −a²/(8π²) for [z^{n}] L³/m⁴")
-    if row.x_rational is None:
-        print("PARTIAL — X_rational is unknown")
-        print(f"  rational  {row.offset} + X_rational * {row.weight}")
-        print(f"     zeta3  {row.zeta}\n      pi^2  {row.pi2}\n    pi^2*L  {row.pi2_log2}")
-    else:
-        for term, value in row.finite().items():
-            print(f"  {term:>8}  {value}")
+    for term, value in row.finite().items():
+        print(f"  {term:>8}  {value}")
 
 
 if __name__ == '__main__':

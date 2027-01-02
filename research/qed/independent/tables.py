@@ -10,7 +10,7 @@ ORDERS = range(2, LAST+1)
 
 
 def read(path, columns, last=LAST, bare=False):
-    """Consecutive, canonical fractions. Only Xr,R in sequence.csv may be empty."""
+    """Consecutive, canonical fractions. An open range is allowed for last=None."""
     lines = path.read_text(encoding="ascii").splitlines()
     sep = " " if bare else ","
     if not bare and (not lines or lines.pop(0) != "n," + columns):
@@ -28,13 +28,10 @@ def read(path, columns, last=LAST, bare=False):
             raise ValueError(f"{path.name}: malformed or nonconsecutive row at n={n}")
         row = {}
         for key, text in zip(names, fields[1:], strict=True):
-            if path.name == "sequence.csv" and key in ("Xr", "R") and text == "":
-                row[key] = None
-            else:
-                value = Q(text)
-                if str(value) != text:
-                    raise ValueError(f"{path.name}: noncanonical {key} at n={n}")
-                row[key] = value
+            value = Q(text)
+            if str(value) != text:
+                raise ValueError(f"{path.name}: noncanonical {key} at n={n}")
+            row[key] = value
         rows[n] = row
     return rows
 
@@ -44,8 +41,7 @@ def load(root=ROOT):
     adjacent = read(root/"adjacent"/"bare.txt", "Ad,As,Ar,Az", bare=True)
     exchange = read(root/"exchange"/"bare.txt", "Xd,Xs,Xr,X_zeta3", None, bare=True)
     sequence = read(root/"matching"/"sequence.csv", "U0,F,Xd,Xs,Xr,R0,R,Z,P,H")
-    path = root/"matching"/"streamed.csv"
-    stream = read(path, "Xd,Xs,Xr", None) if path.exists() else None
+    stream = read(root/"matching"/"streamed.csv", "Xd,Xs,Xr")
     return raw, adjacent, exchange, sequence, stream
 
 
@@ -76,15 +72,11 @@ def compare(row, wanted, label, n):
 
 
 def verify(banana, raw, adjacent, exchange, sequence, stream):
-    """Check all 49 projections and the exact available rational prefix."""
-    for rows in (banana, raw, adjacent, sequence):
+    """Check all 49 projections and the assembly of the stored rational parts."""
+    for rows in (banana, raw, adjacent, sequence, stream):
         if sorted(rows) != list(ORDERS):
             raise ValueError("incomplete projection range")
-    last = max(stream) if stream else BASELINE
-    if stream is not None and (not BASELINE <= last <= LAST or
-                               sorted(stream) != list(range(2, last+1))):
-        raise ValueError("invalid streamed range")
-    if not exchange or not BASELINE <= max(exchange) <= last or \
+    if not exchange or not BASELINE <= max(exchange) <= LAST or \
             sorted(exchange) != list(range(2, max(exchange)+1)):
         raise ValueError("invalid fixed-dimension range")
 
@@ -105,13 +97,8 @@ def verify(banana, raw, adjacent, exchange, sequence, stream):
         compare(row, {"U0": u, "F": f, "Xd": xd, "Xs": xs,
                       "Z": (crossed+2*adjacent[n]["Az"])/denom-3*g/4,
                       "P": -5*g/16, "H": g/2}, "matching", n)
-        if (row["Xr"] is not None, row["R"] is not None) != (n <= last, n <= last):
-            raise ValueError(f"mismatched rational coverage at n={n}")
-        if n <= last:
-            compare(row, {"R": row["R0"]+row["Xr"]/denom}, "assembly", n)
-            wanted = {"Xd": xd, "Xs": xs, "Xr": row["Xr"]}
-            if stream is not None:
-                compare(stream[n], wanted, "streamed", n)
-            if n in exchange:
-                compare(exchange[n], {**wanted, "X_zeta3": crossed}, "exchange", n)
-    return last
+        compare(row, {"R": row["R0"]+row["Xr"]/denom}, "assembly", n)
+        wanted = {"Xd": xd, "Xs": xs, "Xr": row["Xr"]}
+        compare(stream[n], wanted, "streamed", n)
+        if n in exchange:
+            compare(exchange[n], {**wanted, "X_zeta3": crossed}, "exchange", n)

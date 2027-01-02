@@ -21,7 +21,7 @@ QED = HERE.parents[1]
 for folder in ("subtraction", "matching"):
     sys.path.insert(0, str(QED / folder))
 from arcs import projection
-from match import COMPLETE_TO, PROJECTED_TO, read_rows
+from match import LAST, read_rows
 from subtraction import lower, regulator
 
 for folder in ("subtraction", "matching"):
@@ -54,14 +54,14 @@ def conversions():
 def periods():
     """The zeta(3) multipliers from the two cut projections."""
     rows = read_rows(
-        HERE.parent / "coefficients.csv", PROJECTED_TO, "n,G_lead,B_lead,X_zeta3"
+        HERE.parent / "coefficients.csv", LAST, "n,G_lead,B_lead,X_zeta3"
     )
     return {n: row[2] for n, row in rows.items()}
 
 
 def streams():
     """Every stored row as (source, double, simple, X_r, zeta(3) or None)."""
-    stored = read_rows(QED / "matching/streamed.csv", COMPLETE_TO, "n,Xd,Xs,Xr")
+    stored = read_rows(QED / "matching/streamed.csv", LAST, "n,Xd,Xs,Xr")
     rows = [(n, "streamed.csv", *row, None) for n, row in stored.items()]
     n, *row = (QED / "exchange/hundred.txt").read_text().split()
     if len(row) != 4:
